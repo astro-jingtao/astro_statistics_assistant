@@ -1126,7 +1126,7 @@ def plot_confusion_matrix(y_A,
     if labels is None:
         labels = [f'C{i}' for i in range(n)]
 
-    fig, ax = plt.subplots(figsize=figsize)
+    
 
     # 1. 热力图
     im = ax.imshow(cm_joint, cmap=cmap, aspect='auto')
@@ -1180,4 +1180,4 @@ def plot_confusion_matrix(y_A,
                     backgroundcolor='yellow')
 
     plt.tight_layout()
-    return fig, ax
+    return ax

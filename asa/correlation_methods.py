@@ -24,6 +24,7 @@ from .utils import all_asarray, remove_bad
 
 USE_EX = True
 
+# TODO: plot method use RF importance and correlation coefficient
 
 def get_RF_importance(x,
                       y,

@@ -412,11 +412,17 @@ class TestDataset:
         with pytest.raises(ValueError) as excinfo:
             subsample = dataset.get_subsample('dd & [x > 3]', debug=False)
             assert "dd is not an inequality" in str(excinfo.value)
-        
+
         with pytest.raises(NameError) as excinfo:
             dd = 5
             subsample = dataset.get_subsample('dd + 5 > 3', debug=True)
             assert "name 'dd' is not defined" in str(excinfo.value)
+
+        dataset['x'] = x > 5
+        dataset['y'] = z < 10
+
+        assert np.array_equal(dataset.get_subsample('x & y'),
+                              np.array((x > 5) & (z < 10)))
 
 
 class TestDatasetInequality:

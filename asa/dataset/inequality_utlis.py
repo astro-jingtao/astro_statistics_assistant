@@ -19,5 +19,7 @@ def parse_and_or(string):
     return [s for s in splitted if s != '']
 
 
-def is_inequality(string):
+def is_inequality(string, allow_and_or=False):
+    if allow_and_or:
+        return re.search(r'(<=|>=|<|>|==|~|&|\||\[|\])', string) is not None
     return re.search(r'(<=|>=|<|>|==)', string) is not None

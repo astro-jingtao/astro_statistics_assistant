@@ -511,7 +511,7 @@ class BasicDataset:
         # sourcery skip: lift-return-into-if, remove-unnecessary-else
 
         if not self.is_legal_name(string):
-            if is_inequality(string):
+            if is_inequality(string, allow_and_or=True):
                 _subsample = self.inequality_to_subsample(string, debug=debug)
             else:
                 raise ValueError(f'{string} is not a legal name or inequality')
