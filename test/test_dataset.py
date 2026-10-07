@@ -1,6 +1,7 @@
 import pytest
 import numpy as np
 import astropy.units as u
+import pandas as pd
 from asa.dataset import Dataset, Labels
 from asa.dataset.inequality_utlis import parse_inequality, parse_and_or, parse_op
 import asa.uncertainty as unc
@@ -342,56 +343,44 @@ class TestDataset:
 
         # raise: names already exist
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='x already exists'):
             dataset.add_col(x * 2, 'x')
-            assert "x already exists in the dataset" in str(excinfo.value)
 
         # raise: scaler for multiple columns
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='scalar if new_names'):
             dataset.add_col(5, ['t', 'u'])
-            assert "new_cols can only be a scalar if new_names has length 1" in str(
-                excinfo.value)
 
         # raise: n_features not match - 1D array
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='1 columns, but 2 names'):
             dataset.add_col(x * 2, ['t', 'u'])
-            assert "1 columns, but 2 names" in str(excinfo.value)
 
         # raise: n_features not match - 2D array
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='3 columns, but 2 names'):
             dataset.add_col(np.c_[x * 2, y * 3, z * 4], ['t', 'u'])
-            assert "3 columns, but 2 names" in str(excinfo.value)
 
         # raise: length not match - 1D array
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='9, but the dataset has 10'):
             dataset.add_col(x[:-1] * 2, 't')
-            assert f"new_cols has length {len(x) - 1}, but the dataset has {len(x)} rows" in str(
-                excinfo.value)
 
         # raise: length not match - 2D array
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='9 rows, but the dataset has 10'):
             dataset.add_col(np.c_[x[:-1] * 2, y[:-1] * 3, z[:-1] * 4],
                             ['t', 'u', 'v'])
-            assert f"new_cols has length {len(x) - 1}, but the dataset has {len(x)} rows" in str(
-                excinfo.value)
 
         # raise: have not set unit for column
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='add a column with unit'):
             dataset.add_col(x * u.cm, 't')
-            assert "You are trying to add a column with unit" in str(
-                excinfo.value)
 
         # raise: wrong denmension
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='Unexpected ndim of new_cols'):
             dataset.add_col(np.ones((2, 3, 2)), 't')
-            assert "Unexpected ndim of new_cols: 3" in str(excinfo.value)
 
     def test_short_name(self):
         dataset, x, y, z = gen_dataset()
@@ -575,7 +564,217 @@ class TestDatasetInequality:
         ]
 
 
-class TestLabels:
+class TestBasicDatasetMore:
+
+    def test_construct_from_dataframe(self):
+        _, x, y, z = gen_dataset()
+        df = pd.DataFrame(np.array([x, y, z]).T)
+        dataset = Dataset(df)
+        # DataFrame int columns are cast to strings by names
+        assert list(dataset.names) == ['0', '1', '2']
+
+        dataset = Dataset(df, names=['x', 'y', 'z'])
+        assert list(dataset.names) == ['x', 'y', 'z']
+
+        # auto names when names is None for array input
+        dataset = Dataset(np.array([x, y, z]).T)
+        assert list(dataset.names) == ['x0', 'x1', 'x2']
+
+    def test_init_parameter_bad_type(self):
+        _, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='labels should be dict or list'):
+            Dataset(np.array([x, y, z]).T, ['x', 'y', 'z'], labels=5)
+
+    def test_iteration_and_contains(self):
+        dataset, x, y, z = gen_dataset()
+        assert list(dataset) == ['x', 'y', 'z']
+        assert 'x' in dataset
+        assert 'not_in' not in dataset
+
+    def test_setitem_error_and_index(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='tuple of length 2'):
+            dataset[0, 0, 0] = 1
+        with pytest.raises(ValueError, match='key\\[0\\] can not be string'):
+            dataset['x', 0] = 1
+
+        # integer second key
+        dataset[0:2, 1] = [99, 99]
+        assert np.array_equal(dataset['y'][:2], [99, 99])
+
+        # pure integer indexing
+        dataset[0] = [1, 2, 3]
+        assert np.array_equal(dataset[0], [1, 2, 3])
+
+    def test_repr_and_str(self):
+        dataset, x, y, z = gen_dataset()
+        text = repr(dataset)
+        assert 'Dataset summary' in text
+        assert 'Data shape' in text
+        assert 'x label' in text
+
+    def test_update_unit_labels_and_ranges(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.update_unit_labels({'x': '[cm]'})
+        dataset.update_ranges({'x': [0, 5]})
+
+        assert dataset.unit_labels['x'] == '[cm]'
+        assert dataset.get_range_by_name('x') == [0, 5]
+
+    def test_summary_with_stats(self, capsys):
+        dataset, x, y, z = gen_dataset()
+        dataset.summary(stats_info=True)
+        out = capsys.readouterr().out
+        assert 'Dataset summary' in out
+        assert 'mean' in out  # describe() output
+
+    def test_add_row(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.add_row([100, 200, 300])
+        assert dataset.shape[0] == 11
+        assert np.array_equal(dataset[-1], [100, 200, 300])
+
+    def test_add_col_multiple_quantity_raises(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='Multiple columns with unit'):
+            dataset.add_col(np.c_[x, y] * u.cm, ['t', 'u'])
+
+    def test_del_col_by_name_and_index(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.del_col('x')
+        assert list(dataset.names) == ['y', 'z']
+
+        dataset, x, y, z = gen_dataset()
+        dataset.del_col(['x', 'y'])
+        assert list(dataset.names) == ['z']
+
+        dataset, x, y, z = gen_dataset()
+        dataset.del_col(0)
+        assert list(dataset.names) == ['y', 'z']
+
+    def test_del_row(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.del_row([0, 1])
+        assert dataset.shape[0] == 8
+        # index is reset after deletion
+        assert np.array_equal(dataset[0], [2, 4, 6])
+
+    def test_get_snr_err_not_found_raises(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='can not find err_name'):
+            dataset.get_data_by_name('x_snr')
+        with pytest.raises(ValueError, match='can not find err_name'):
+            dataset.get_data_by_name('x_err')
+
+    def test_get_range_by_name_op_names(self):
+        _, x, y, z = gen_dataset()
+        dataset = Dataset(np.array([x, y, z]).T, ['x', 'y', 'z'],
+                          ranges={'log10@x': [0, 1], 'y': None})
+
+        # explicit op-name range wins over transforming the base range
+        assert dataset.get_range_by_name('log10@x') == [0, 1]
+        # no base range -> None
+        assert dataset.get_range_by_name('log10@z') is None
+        assert dataset.get_range_by_name('z') is None
+
+    def test_get_subsample_array_and_int_index(self):
+        dataset, x, y, z = gen_dataset()
+        bool_mask = np.array([True] + [False] * 9)
+        assert np.array_equal(dataset.get_subsample(bool_mask), bool_mask)
+
+        int_index = np.array([0, 2, 4])
+        out = dataset.get_subsample(int_index)
+        assert out.dtype == bool
+        assert out.sum() == 3
+
+    def test_random_subsample_too_large_raises(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='N should not be larger'):
+            dataset.random_subsample(11)
+        # ...but only w.r.t. the input subsample
+        with pytest.raises(ValueError, match='N should not be larger'):
+            dataset.random_subsample(5, input_subsample='x<3')
+
+    def test_get_subsample_each_bin_1d(self):
+        rng = np.random.default_rng(0)
+        data = rng.normal(size=200)
+        dataset = Dataset(np.c_[data, data * 2], ['x', 'y'],
+                          ['x label', 'y label'])
+
+        subsample_each, title_each = dataset.get_subsample_each_bin_by_name(
+            'x', bins=4)
+        assert len(subsample_each) == 4
+        assert len(title_each) == 4
+        total = np.zeros(200, dtype=bool)
+        for sub in subsample_each:
+            total |= sub
+        # bins cover all non-nan points
+        assert total.sum() == 200
+        assert '[0.00,' in title_each[0] or '[' in title_each[0]
+
+    def test_get_subsample_each_bin_1d_list_shape(self):
+        rng = np.random.default_rng(1)
+        data = rng.normal(size=100)
+        dataset = Dataset(np.c_[data], ['x'])
+        subsample_each, title_each = dataset.get_subsample_each_bin_by_name(
+            'x', bins=4, list_shape=(2, 2))
+        assert len(subsample_each) == 2
+        assert len(subsample_each[0]) == 2
+        assert len(title_each[0]) == 2
+
+    def test_get_subsample_each_bin_2d(self):
+        rng = np.random.default_rng(2)
+        xx = rng.normal(size=300)
+        yy = rng.normal(size=300)
+        dataset = Dataset(np.c_[xx, yy], ['x', 'y'])
+
+        subsample_each, title_each, edges = \
+            dataset.get_subsample_each_bin_by_name(['x', 'y'],
+                                                   bins=3,
+                                                   return_edges=True)
+        assert len(subsample_each) == 9
+        assert len(edges) == 2
+
+        total = np.zeros(300, dtype=bool)
+        for sub in subsample_each:
+            total |= sub
+        assert total.sum() == 300
+
+    def test_get_subsample_each_bin_too_many_names(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='more than two names'):
+            dataset.get_subsample_each_bin_by_name(['x', 'y', 'z'])
+
+    def test_get_linear_combination_string(self):
+        dataset, x, y, z = gen_dataset()
+        s = dataset.get_linear_combination_string([1.234, -2.0, 0.5],
+                                                  ['x', 'y', 'z'])
+        assert 'x label' in s
+        assert '1.23' in s
+        assert '- 2.00' in s
+        assert 'z label' in s
+
+    def test_get_func_combination_string(self):
+        dataset, x, y, z = gen_dataset()
+        s = dataset.get_func_combination_string(['x', 'y'], 'RF')
+        assert s == 'RF(x label, y label)'
+
+    def test_inequality_debug_prints(self, capsys):
+        dataset, x, y, z = gen_dataset()
+        out = dataset.inequality_to_subsample('x > 3 & y > 5', debug=True)
+        captured = capsys.readouterr().out
+        assert 'command:' in captured
+        assert out.sum() == (x > 3).sum()  # y > 5 never true for y in 0..18
+
+    def test_inequality_single_debug_prints(self, capsys):
+        dataset, x, y, z = gen_dataset()
+        dataset.inequality_to_subsample_single('x > 5', debug=True)
+        captured = capsys.readouterr().out
+        assert 'inequality_to_subsample_single begin' in captured
+        assert 'inequality_to_subsample_single end' in captured
+
+
+
 
     def test_get_label_by_name(self):
         labels = Labels({

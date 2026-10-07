@@ -278,6 +278,9 @@ class BasicDataset:
         self.data.loc[:, new_names] = new_cols
 
     def add_row(self, new_rows) -> None:
+        # atleast_2d so a flat single row ([v1, v2, ...]) is not mistaken
+        # for one column of several rows by pd.DataFrame
+        new_rows = np.atleast_2d(np.asarray(new_rows))
         self.data = pd.concat(
             [self.data, pd.DataFrame(new_rows, columns=self.names)],
             axis=0,
