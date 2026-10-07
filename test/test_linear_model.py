@@ -1,8 +1,23 @@
 import numpy as np
-from asa.linear_model import get_OLS_nd
+import pytest
+
+from asa.linear_model import (get_ODR, get_ODR_nd, get_OLS, get_OLS_bs,
+                              get_OLS_nd, get_WLS, get_WLS_nd,
+                              get_ans_posterior, get_err_str,
+                              get_linear_model, get_linear_regression,
+                              get_string, get_with_err_str, mcmc_posterior,
+                              maximum_likelihood, xy2logxy)
 
 
-class TestLinearModel:
+def make_line(n=300, k=2.0, b=1.0, noise=0.1, seed=0):
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(0, 10, n)
+    y = k * x + b + noise * rng.normal(size=n)
+    return x, y
+
+
+class TestGetOLS:
+
     def test_get_OLS_nd(self):
         X = np.random.normal(size=(1000, 3))
         y = X @ np.array([1, 0.1, -1]) + np.random.normal(size=1000) + 0.5
@@ -14,3 +29,331 @@ class TestLinearModel:
                            np.array([0.5, 1, 0.1, -1]),
                            rtol=0.1,
                            atol=0.05)
+
+    def test_recovers_line(self):
+        x, y = make_line()
+        res = get_OLS(x, y)
+        assert np.isclose(res['k'][0], 2.0, atol=0.05)
+        assert np.isclose(res['b'][0], 1.0, atol=0.05)
+        assert res['std'] < 0.2
+        assert np.allclose(res['func'](x), 2 * x + 1, atol=0.2)
+        assert res['k'][1] > 0
+        assert res['b'][1] > 0
+
+    def test_return_res(self):
+        x, y = make_line()
+        results = get_OLS(x, y, return_res=True)
+        assert hasattr(results, 'params')
+
+
+class TestGetOLSBootstrap:
+
+    def test_bootstrap_recovers_line(self):
+        np.random.seed(0)
+        x, y = make_line(n=200)
+        res = get_OLS_bs(x, y, bs_N=0.8, bs_times=100)
+        assert np.isclose(res['k'][0], 2.0, atol=0.1)
+        assert np.isclose(res['b'][0], 1.0, atol=0.1)
+        # interval brackets the point estimate
+        assert res['k'][1] < res['k'][0] < res['k'][2]
+        assert res['b'][1] < res['b'][0] < res['b'][2]
+        assert res['std'][1] < res['std'][0] < res['std'][2]
+        y_l, y_u = res['func_interval'](5.0)
+        # the band brackets the fitted line and has positive width
+        assert y_l < res['func'](5.0) < y_u
+        assert y_u - y_l > 0
+        assert np.isclose(res['func'](5.0), 11.0, atol=0.1)
+
+    def test_bs_N_as_int(self):
+        np.random.seed(1)
+        x, y = make_line(n=100)
+        res = get_OLS_bs(x, y, bs_N=80, bs_times=50)
+        assert np.isclose(res['k'][0], 2.0, atol=0.1)
+
+    def test_return_res_list(self):
+        np.random.seed(2)
+        x, y = make_line(n=100)
+        res_lst = get_OLS_bs(x, y, bs_N=0.8, bs_times=10, return_res=True)
+        assert len(res_lst) == 10
+        assert all(hasattr(r, 'params') for r in res_lst)
+
+
+class TestGetWLS:
+
+    def test_downweights_outliers(self):
+        rng = np.random.default_rng(3)
+        n = 200
+        x = rng.uniform(0, 10, n)
+        y = 2 * x + 1 + 0.1 * rng.normal(size=n)
+        y_err = np.full(n, 0.1)
+        # five strong outliers with huge errors
+        y[:5] += 20
+        y_err[:5] = 100
+
+        res = get_WLS(x, y, y_err)
+        assert np.isclose(res['k'][0], 2.0, atol=0.05)
+        assert np.isclose(res['b'][0], 1.0, atol=0.05)
+
+    def test_return_res(self):
+        x, y = make_line()
+        results = get_WLS(x, y, np.full_like(x, 0.1), return_res=True)
+        assert hasattr(results, 'params')
+
+
+class TestGetWLSnd:
+
+    def test_recovers_plane(self):
+        rng = np.random.default_rng(4)
+        n = 200
+        X = rng.uniform(0, 10, size=(n, 2))
+        y = 2 * X[:, 0] - 1 * X[:, 1] + 3 + 0.05 * rng.normal(size=n)
+        y_err = np.full(n, 0.05)
+
+        results, func = get_WLS_nd(X, y, y_err)
+        assert np.allclose(results.params, [3, 2, -1], atol=0.1)
+        assert func(X).shape == (n, )
+
+
+class TestGetODR:
+
+    def test_slope_between_ols_slopes(self):
+        x, y = make_line(noise=0.5, seed=5)
+        x_err = np.full_like(x, 0.5)
+        y_err = np.full_like(x, 0.5)
+
+        res = get_ODR(x, y, x_err, y_err)
+        k_xy = get_OLS(x, y)['k'][0]
+        k_yx = 1 / get_OLS(y, x)['k'][0]
+
+        # symmetric errors: ODR slope lies between the two OLS views
+        assert k_yx - 0.05 <= res['k'][0] <= k_xy + 0.05
+        assert res['k'][1] > 0
+        assert res['b'][1] > 0
+        # inverse view is consistent
+        assert np.allclose(res['func_yx'](res['func_xy'](x)), x, atol=1e-6)
+        assert res['y_std'] > 0
+        assert res['d_std'] <= res['y_std'] + 1e-12
+
+    def test_default_errors(self):
+        x, y = make_line(seed=6)
+        res = get_ODR(x, y)
+        assert np.isclose(res['k'][0], 2.0, atol=0.2)
+
+    def test_return_res(self):
+        x, y = make_line(seed=7)
+        results = get_ODR(x, y, return_res=True)
+        assert hasattr(results, 'beta')
+
+
+class TestGetODRnd:
+
+    def test_recovers_plane(self):
+        rng = np.random.default_rng(8)
+        n = 150
+        X = rng.uniform(0, 10, size=(n, 2))
+        y = 2 * X[:, 0] - X[:, 1] + 3 + 0.05 * rng.normal(size=n)
+        X_err = np.full_like(X, 0.05)
+        y_err = np.full(n, 0.05)
+
+        res = get_ODR_nd(X, y, X_err, y_err)
+        k0, _ = res['coeffs'][0]
+        k1, _ = res['coeffs'][1]
+        b, b_err = res['intercept']
+        assert np.isclose(k0, 2, atol=0.05)
+        assert np.isclose(k1, -1, atol=0.05)
+        assert np.isclose(b, 3, atol=0.1)
+        assert b_err > 0
+        assert res['func_xy'](X).shape == (n, )
+        assert res['y_std'] < 0.2
+
+    def test_features_samples_mode(self):
+        rng = np.random.default_rng(9)
+        n = 150
+        X = rng.uniform(0, 10, size=(n, 2))
+        y = 1.5 * X[:, 0] + 0.5 * X[:, 1] + 2 + 0.05 * rng.normal(size=n)
+
+        res = get_ODR_nd(X.T, y, input_mode='features_samples')
+        k0, _ = res['coeffs'][0]
+        k1, _ = res['coeffs'][1]
+        assert np.isclose(k0, 1.5, atol=0.1)
+        assert np.isclose(k1, 0.5, atol=0.1)
+        # prediction accepts (n, p) and (p, n) inputs
+        assert np.allclose(res['func_xy'](X), res['func_xy'](X.T))
+
+    def test_default_errors(self):
+        rng = np.random.default_rng(10)
+        X = rng.uniform(0, 10, size=(100, 2))
+        y = 1 * X[:, 0] + 2 * X[:, 1] + 1
+        res = get_ODR_nd(X, y)
+        assert np.isclose(res['coeffs'][0][0], 1, atol=0.1)
+
+    def test_x_must_be_2d(self):
+        with pytest.raises(ValueError, match='X must be a 2D array'):
+            get_ODR_nd(np.arange(10.0), np.arange(10.0))
+
+    def test_bad_input_mode(self):
+        X = np.ones((10, 2))
+        with pytest.raises(ValueError, match='input_mode'):
+            get_ODR_nd(X, np.ones(10), input_mode='wrong')
+
+    def test_y_length_mismatch(self):
+        X = np.ones((10, 2))
+        with pytest.raises(ValueError, match='same number of samples'):
+            get_ODR_nd(X, np.ones(5))
+
+    def test_return_res(self):
+        rng = np.random.default_rng(16)
+        X = rng.uniform(0, 10, size=(50, 2))
+        y = 1 * X[:, 0] + 2 * X[:, 1] + 1
+        results = get_ODR_nd(X, y, return_res=True)
+        assert hasattr(results, 'beta')
+
+
+class TestGetLinearRegression:
+
+    def test_all_six_models(self):
+        x, y = make_line(seed=11)
+        x_err = np.full_like(x, 0.2)
+        y_err = np.full_like(x, 0.2)
+        res = get_linear_regression(x, y, x_err, y_err)
+        assert set(res.keys()) == {
+            'OLS_xy', 'OLS_yx', 'WLS_xy', 'WLS_yx', 'ODR_nw', 'ODR_w'
+        }
+        for key in ['OLS_xy', 'WLS_xy', 'ODR_nw', 'ODR_w']:
+            assert np.isclose(res[key]['k'][0], 2.0, atol=0.3), key
+        # yx models predict x from y: slope is in x-per-y units
+        for key in ['OLS_yx', 'WLS_yx']:
+            assert np.isclose(res[key]['k'][0], 0.5, atol=0.1), key
+
+
+class TestXY2LogXY:
+
+    def test_known_values(self):
+        x = np.array([100.0, 1000.0])
+        y = np.array([10.0, 20.0])
+        x_err = np.array([10.0, 100.0])
+        y_err = np.array([1.0, 2.0])
+        logx, logy, logx_err, logy_err = xy2logxy(x, y, x_err, y_err)
+        assert np.allclose(logx, [2, 3])
+        assert np.allclose(logy, [1, np.log10(20)])
+        assert np.allclose(logx_err, x_err / (x * np.log(10)))
+        assert np.allclose(logy_err, y_err / (y * np.log(10)))
+
+    def test_no_invalid_value_warning_suppresses(self):
+        x = np.array([0.0, 100.0])
+        y = np.array([10.0, -20.0])
+        x_err = np.array([1.0, 10.0])
+        y_err = np.array([1.0, 2.0])
+        # invalid (log of negative) is suppressed by the flag; divide
+        # (log of zero) is a different numpy error category, so ignore
+        # it here for the call and check the values it produces
+        with np.errstate(divide='ignore'):
+            with np.errstate(invalid='raise'):
+                logx, logy, _, _ = xy2logxy(x, y, x_err, y_err,
+                                            no_invalid_value_warning=True)
+        assert np.isneginf(logx[0])
+        assert np.isnan(logy[1])
+
+
+class TestStrings:
+
+    def test_get_string_xy(self):
+        s = get_string(2.0, 1.0, x_name='M', y_name='v', k_err=0.1, b_err=0.2)
+        assert s == 'v = 2.00$\\pm$0.10M + 1.00$\\pm$0.20'
+
+    def test_get_string_yx_negative_b(self):
+        s = get_string(1.5,
+                       -2.0,
+                       order='yx',
+                       x_name='M',
+                       y_name='v',
+                       format='.1f')
+        assert s == 'M = 1.5v - 2.0'
+
+    def test_get_err_str_styles(self):
+        assert get_err_str(0.10) == '$\\pm$0.10'
+        assert get_err_str(0.10, style='pm_unicode') == '+/-0.10'
+        assert get_err_str(0.10, style='bracket') == '(0.10)'
+        assert get_err_str(None) == ''
+        with pytest.raises(ValueError, match='style must be'):
+            get_err_str(0.1, style='other')
+
+    def test_get_with_err_str(self):
+        assert get_with_err_str(2.0, 0.1) == '2.00$\\pm$0.10'
+        assert get_with_err_str(2.0, None, format='.1f') == '2.0'
+
+
+class TestPosterior:
+
+    def test_get_ans_posterior_recovers_beta(self):
+        rng = np.random.default_rng(12)
+        n = 200
+        X = np.column_stack([rng.uniform(0, 10, n), np.ones(n)])
+        y = X @ np.array([2.0, 1.0]) + 0.1 * rng.normal(size=n)
+
+        beta, Sigma = get_ans_posterior(X, y)
+        assert np.allclose(beta, [2.0, 1.0], atol=0.1)
+        assert Sigma.shape == (2, 2)
+
+    def test_get_ans_posterior_with_err(self):
+        rng = np.random.default_rng(13)
+        n = 200
+        X = np.column_stack([rng.uniform(0, 10, n), np.ones(n)])
+        y_err = np.full(n, 0.1)
+        y = X @ np.array([2.0, 1.0]) + 0.1 * rng.normal(size=n)
+
+        beta, _ = get_ans_posterior(X, y, y_err)
+        assert np.allclose(beta, [2.0, 1.0], atol=0.1)
+
+    def test_maximum_likelihood(self):
+        rng = np.random.default_rng(14)
+        n = 200
+        x = rng.uniform(0, 10, n)
+        x_err = np.full(n, 0.05)
+        y_err = np.full(n, 0.05)
+        y = 2 * x + 1 + 0.05 * rng.normal(size=n)
+
+        soln = maximum_likelihood(x, y, x_err, y_err)
+        k, b, sig_int = soln.x
+        assert np.isclose(k, 2.0, atol=0.1)
+        assert np.isclose(b, 1.0, atol=0.1)
+        assert sig_int < 0.2
+
+    def test_mcmc_posterior(self):
+        rng = np.random.default_rng(15)
+        n = 100
+        x = rng.uniform(0, 10, n)
+        x_err = np.full(n, 0.05)
+        y_err = np.full(n, 0.05)
+        y = 2 * x + 1 + 0.05 * rng.normal(size=n)
+
+        sampler = mcmc_posterior(x,
+                                 y,
+                                 x_err,
+                                 y_err,
+                                 k_range=(1, 3),
+                                 b_range=(0, 2),
+                                 sig_int_range=(0, 0.5),
+                                 emcee_kwargs={
+                                     'nwalkers': 8,
+                                     'steps': 400,
+                                     'progress': False
+                                 })
+        chain = sampler.get_chain()
+        assert chain.shape == (400, 8, 3)
+        k_mean = chain[200:, :, 0].mean()
+        assert 1.5 < k_mean < 2.5
+
+    def test_mcmc_default_kwargs(self):
+        rng = np.random.default_rng(17)
+        n = 30
+        x = rng.uniform(0, 10, n)
+        x_err = np.full(n, 0.05)
+        y_err = np.full(n, 0.05)
+        y = 2 * x + 1
+
+        sampler = mcmc_posterior(x, y, x_err, y_err,
+                                 k_range=(1, 3),
+                                 b_range=(0, 2),
+                                 sig_int_range=(0, 0.5))
+        assert sampler.get_chain().shape[2] == 3
