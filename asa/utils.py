@@ -174,7 +174,7 @@ def auto_set_range(*args, _range=None, auto_p=None):
         for i, r in enumerate(_range):
             if r is None:
                 _range[i] = set_range_default(args[i])
-            elif r == 'auto':
+            elif isinstance(r, str) and r == 'auto':
                 p = auto_p[i]
                 x = args[i]
                 _range[i] = [np.percentile(x, p[0]), np.percentile(x, p[1])]
