@@ -25,21 +25,35 @@ class LOESS2D:
         w: ndarray with shape (N, )
             weight for each point
         boxsize: optional
-            if assigned a value, the distance is calculated in a periodic box
+            if assigned a value, the distance is calculated in a periodic box;
+            coordinates must lie in [0, boxsize) as scipy requires, and in
+            this mode quantile normalization is skipped (x is only scaled
+            by xy_ratio)
         xy_ratio:
             weight in the calculation of distance
             d = sqrt(xy_ratio * (x_1 - x_2)^2 + (y_1 - y_2)^2)^2
         """
         # Record the transformation for x and y coordinates
-        self._xnorm = self._gen_norm(x, xy_ratio)
-        self._ynorm = self._gen_norm(y)
+        if boxsize is None:
+            self._xnorm = self._gen_norm(x, xy_ratio)
+            self._ynorm = self._gen_norm(y)
+            tree_boxsize = None
+        else:
+            # Quantile normalization centers ~half the data at negative
+            # values, which a periodic KDTree cannot accept; in a periodic
+            # box use the raw coordinates (x scaled by xy_ratio, the box
+            # in x scaled the same way) and require them to lie in
+            # [0, boxsize) as scipy does.
+            self._xnorm = lambda v: v * xy_ratio
+            self._ynorm = lambda v: v
+            tree_boxsize = np.asarray(boxsize) * np.array([xy_ratio, 1])
         self._xn = self._xnorm(x)
         self._yn = self._ynorm(y)
         self._val = val.copy()
         self._w = np.ones_like(x) if w is None else w.copy()
         self._tree = KDTree(np.column_stack((self._xn, self._yn)),
                             copy_data=True,
-                            boxsize=boxsize)
+                            boxsize=tree_boxsize)
         self._n_nbr = int(n_nbr) if n_nbr >= 1 else int(n_nbr * len(x))
         if self._n_nbr > len(x):
             raise ValueError(
@@ -64,6 +78,10 @@ class LOESS2D:
         to avoid the impact of outliners.
         """
         xl, x_med, xu = np.quantile(arr, [0.17, 0.5, 0.84])
+        if xu == xl:
+            # Degenerate coordinate: no spread, the axis contributes no
+            # distance (avoids 0/0 -> NaN coordinates for KDTree).
+            return lambda x: np.zeros_like(np.asarray(x, dtype=float))
         return lambda x: (x - x_med) / (xu - xl) * ratio
 
 
