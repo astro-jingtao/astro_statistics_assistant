@@ -311,7 +311,7 @@ def _trend_get_lower_upper(y_bin, method, args, statistic):
         q_low, q_up, m = args
         _low, _up = statistic[f'y_q:{q_low}'], statistic[f'y_q:{q_up}']
         iqr = _up - _low
-        return q_low - m * iqr, q_up + m * iqr
+        return _low - m * iqr, _up + m * iqr
     elif method in TREND_STD_MEAN_ALIASES:
         _d = args * statistic['y_std_mean']
         return y_bin - _d, y_bin + _d

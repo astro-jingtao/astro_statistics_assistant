@@ -37,7 +37,8 @@ def xy2ij_imshow(x, y, img_shape, extent, origin):
     if origin == 'upper':
         i = img_shape[0] - i
 
-    return int(i), int(j)
+    # scalar output; squeeze first to avoid deprecated array -> int casting
+    return int(np.squeeze(i)), int(np.squeeze(j))
 
 
 def get_subplots(nrows,

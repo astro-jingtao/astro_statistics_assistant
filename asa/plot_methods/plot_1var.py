@@ -137,8 +137,12 @@ def plot_hist(x,
 
         # Create normalization and colormap
         norm = _mcolors.Normalize(vmin=_vmin, vmax=_vmax)
-        _cmap = _cm.get_cmap(cmap) if (isinstance(cmap, str)
-                                       or cmap is None) else cmap
+        if isinstance(cmap, str) or cmap is None:
+            # matplotlib.cm.get_cmap is removed in matplotlib >= 3.9
+            cmap_name = cmap if cmap is not None else plt.rcParams['image.cmap']
+            _cmap = plt.colormaps.get_cmap(cmap_name)
+        else:
+            _cmap = cmap
 
         # Map z values to colors
         mapped_colors = _cmap(norm(z_val))
