@@ -3,6 +3,7 @@ import numpy as np
 import astropy.units as u
 import pandas as pd
 from asa.dataset import Dataset, Labels
+from asa.dataset.labels import _get_label_by_name
 from asa.dataset.inequality_utlis import parse_inequality, parse_and_or, parse_op
 import asa.uncertainty as unc
 
@@ -796,3 +797,24 @@ class TestBasicDatasetMore:
 
         labels.labels["log10@x"] = 'log10x'
         assert labels.get('log10@x', with_unit=False) == 'log10x'
+
+    def test_dict_like_interface(self):
+        labels = Labels({'x': 'x label', 'y': 'y label'}, units={'x': '[a]'})
+        assert labels['x'] == 'x label'
+        labels['z'] = 'z label'
+        assert labels['z'] == 'z label'
+        assert set(labels.keys()) == {'x', 'y', 'z'}
+        assert 'x label' in list(labels.values())
+        assert ('x', 'x label') in list(labels.items())
+
+
+class TestGetLabelByNameHelper:
+
+    def test_default_op_map(self):
+        # no explicit op_map_label: the module default is used
+        out = _get_label_by_name('log10@x', {'x': 'x label'}, '')
+        assert out == r'$\log$x label'
+
+    def test_unknown_name_falls_back_to_name(self):
+        out = _get_label_by_name('unknown', {}, '')
+        assert out == 'unknown'

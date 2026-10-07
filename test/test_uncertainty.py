@@ -1,5 +1,52 @@
 import numpy as np
+import pytest
 import asa.uncertainty as unc
+
+
+class TestSampleBasedPropagation:
+
+    def test_args_propagation(self):
+        np.random.seed(0)
+        func = lambda x, y: x + y  # noqa: E731
+        samples = unc.sample_based_propagation(func, [(5, 1), (3, 0.5)],
+                                               args_pos=[0, 1],
+                                               n_samples=20000)
+        assert samples.shape == (20000, )
+        assert np.isclose(samples.mean(), 8, atol=0.05)
+        assert np.isclose(samples.std(), np.sqrt(1 + 0.25), atol=0.05)
+
+    def test_args_scalar_and_array(self):
+        np.random.seed(1)
+        func = lambda x, c: x + c  # noqa: E731
+        x = np.array([1.0, 2.0])
+        x_err = np.array([0.1, 0.2])
+        samples = unc.sample_based_propagation(func, [(x, x_err), 10],
+                                               args_pos=[0],
+                                               n_samples=1000)
+        assert samples.shape == (1000, 2)
+        assert np.allclose(samples.mean(axis=0), [11, 12], atol=0.05)
+
+    def test_kwargs_propagation(self):
+        np.random.seed(2)
+        func = lambda x=0, y=0: x * y  # noqa: E731
+        samples = unc.sample_based_propagation(func,
+                                               [],
+                                               kwargs={'x': (2, 0.1),
+                                                       'y': (3, 0.1)},
+                                               kwargs_key={'x': 0, 'y': 0},
+                                               n_samples=5000)
+        assert samples.shape == (5000, )
+        assert np.isclose(samples.mean(), 6, atol=0.05)
+
+    def test_ndim_mismatch_raises(self):
+        func = lambda x: x  # noqa: E731
+        with pytest.raises(ValueError, match='different for argument 0'):
+            unc.sample_based_propagation(func, [(np.array([1.0, 2.0]), 0.1)],
+                                         args_pos=[0])
+        with pytest.raises(ValueError, match='keyword argument'):
+            unc.sample_based_propagation(func, [],
+                                         kwargs={'x': (np.array([1.0]), 0.1)},
+                                         kwargs_key={'x': 0})
 
 
 class TestOneElement:

@@ -39,7 +39,11 @@ class ContourChecker:
 
         # get_paths() returns a list of Path objects directly
         paths = contour.get_paths()
-            
+
+        # a level outside the data range yields an empty placeholder path
+        # (no vertices, codes=None); only paths with vertices are contours
+        paths = [p for p in paths if len(p.vertices)]
+
         if not paths:
             print(
                 "Warning: No contour found at this level. All points will be considered outside."
@@ -48,8 +52,8 @@ class ContourChecker:
             return None
 
         for p in paths:
-            # if not closed
-            if p.codes[-1] != mpath.Path.CLOSEPOLY:
+            # if not closed; paths without explicit codes are open
+            if p.codes is None or p.codes[-1] != mpath.Path.CLOSEPOLY:
                 plt.close()
                 raise ValueError("Contour path is not closed")
         plt.close()  # Close the figure to avoid displaying the contour plot

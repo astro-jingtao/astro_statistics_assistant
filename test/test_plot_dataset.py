@@ -195,3 +195,48 @@ class TestCornerFacade:
         # so x0_err (all 0.1) is excluded
         fig = ds.corner(['x0', 'x1', 'y0'])
         assert fig is not None
+
+    def test_corner_with_existing_axes(self, ds):
+        # the fig/axes parameter is Bcorner's overplot path: reuse a
+        # figure that already carries a corner layout of the same shape
+        fig = ds.corner(['x0', 'x1'])
+        out = ds.corner(['x0', 'x1'], axes=fig.axes[0])
+        assert out is not None
+
+
+class TestFacadeVariants:
+
+    def test_all_facades_broadcast_false(self, ds):
+        for method in [ds.trend, ds.contour, ds.scatter, ds.heatmap,
+                       ds.sample_to_point]:
+            kwargs = {'quiet': True} if method == ds.contour else {}
+            if method == ds.heatmap:
+                kwargs['z_name'] = 'x1'
+                kwargs['bins'] = 5
+            fig, axes = method(['x0', 'x1'], ['y0', 'y1'],
+                               broadcast=False, **kwargs)
+            assert drawn_count(axes) == 2
+
+    def test_axes_provided(self, ds):
+        fig, axes = plt.subplots(2, 2)
+        fig2, axes2 = ds.scatter(['x0', 'x1'], ['y0', 'y1'], axes=axes)
+        assert drawn_count(axes) == 4
+        assert fig2 is fig
+
+        single = fig.add_subplot(2, 2, 4)
+        fig3, axes3 = ds.trend('x0', 'y0', axes=single)
+        assert drawn_count(axes3) == 1
+
+    def test_no_broadcast_each_kwargs(self, ds):
+        fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'],
+                             broadcast=False, bins_each=[5, 15])
+        assert drawn_count(axes) == 2
+
+    def test_scatter_err_names_as_list(self, ds):
+        rng = np.random.default_rng(20)
+        ds['x0_err_lo'] = np.abs(rng.normal(size=ds.shape[0]) * 0.05)
+        ds['x0_err_hi'] = np.abs(rng.normal(size=ds.shape[0]) * 0.07)
+        fig, axes = ds.scatter('x0', 'y0',
+                               xerr_name=['x0_err_lo', 'x0_err_hi'])
+        ax = axes.flatten()[0]
+        assert len(ax.containers) >= 1

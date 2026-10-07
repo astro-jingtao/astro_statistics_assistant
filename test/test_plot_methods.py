@@ -536,3 +536,96 @@ class TestPlotConfusionMatrix:
         plot_confusion_matrix(y_A, y_B, labels=['no', 'yes'], ax=ax)
         assert ax.has_data()
         assert len(ax.texts) == 12  # 4 main + 8 conditional
+
+    def test_default_labels_and_axis(self):
+        rng = np.random.default_rng(15)
+        y_A = rng.integers(0, 3, 100)
+        plot_confusion_matrix(y_A, y_A)  # current axes, generated labels
+        assert plt.gca().has_data()
+
+
+class TestDefaultAxesBranches:
+    """Exercise the ax=None -> plt.gca() defaults of the plotting API."""
+
+    def test_plot_trend_uses_gca(self):
+        x, y = make_xy(n=200)
+        plot_trend(x, y, bins=5)
+        assert plt.gca().has_data()
+        plt.close('all')
+
+    def test_plot_trend_median_x_and_statistic_free(self):
+        # y_method/yerr/fbetween all disabled: nothing is drawn
+        x, y = make_xy(n=300)
+        plot_trend(x, y, bins=5, x_method='median', y_method=None,
+                   yerr_method=None, fbetween_method=None)
+        assert len(plt.gca().lines) == 0
+        plt.close('all')
+
+    def test_plot_scatter_uses_gca_and_c_kwarg(self):
+        x, y = make_xy(n=100)
+        plot_scatter(x, y, c='blue')
+        assert len(plt.gca().collections) == 1
+        plt.close('all')
+
+    def test_plot_scatter_kde_ignored_with_z(self, capsys):
+        rng = np.random.default_rng(16)
+        x, y = make_xy(n=200, seed=16)
+        z = rng.normal(size=x.size)
+        plot_scatter(x, y, z=z, is_z_kde=True, ax=None)
+        assert 'is_z_kde is ignored' in capsys.readouterr().out
+        plt.close('all')
+
+    def test_plot_scatter_color_ignored_with_z(self, capsys):
+        rng = np.random.default_rng(17)
+        x, y = make_xy(n=200, seed=17)
+        z = rng.normal(size=x.size)
+        plot_scatter(x, y, z=z, color='red')
+        assert 'color is ignored' in capsys.readouterr().out
+        plt.close('all')
+
+    def test_plot_scatter_smooth_z(self):
+        rng = np.random.default_rng(18)
+        x = rng.uniform(0, 10, 200)
+        y = rng.uniform(0, 10, 200)
+        z = 2 * x + y
+        plot_scatter(x, y, z=z, if_smooth_z=True, n_smooth=10)
+        assert len(plt.gca().collections) == 1
+        plt.close('all')
+
+    def test_other_gca_defaults(self):
+        rng = np.random.default_rng(19)
+        x, y = make_xy(n=200, seed=19)
+        plot_contour(x, y, quiet=True)
+        assert plt.gca().has_data()
+        plt.close('all')
+
+        plot_heatmap(x, y, x, bins=5)
+        assert plt.gca().has_data()
+        plt.close('all')
+
+        plot_sample_to_point(x, y, center_type='median',
+                             error_type='quantile')
+        assert len(plt.gca().containers) == 1
+        plt.close('all')
+
+        plot_errorbar(x, y)
+        assert len(plt.gca().containers) == 1
+        plt.close('all')
+
+        y_flat = rng.normal(size=200)
+        plot_volcano([0.8 * y_flat + 0.2 * rng.normal(size=200)], y_flat)
+        assert plt.gca().has_data()
+        plt.close('all')
+
+    def test_ax_magic_uses_gca(self):
+        plt.figure()
+        ax_fill_between(1, 2)
+        ax_fill_betweenx(1, 2)
+        assert len(plt.gca().collections) == 2
+        plt.close('all')
+
+    def test_plot_map_uses_gca(self):
+        plt.figure()
+        im = imshow(np.random.default_rng(20).normal(size=(5, 5)))
+        assert im is not None
+        plt.close('all')

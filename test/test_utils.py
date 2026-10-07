@@ -5,7 +5,8 @@ import pytest
 
 from asa.utils import (balance_class, is_bool, is_float, is_int, list_reshape,
                        remove_bad, to_little_endian, auto_set_range,
-                       all_subsample, deduplicate)
+                       all_subsample, deduplicate, get_kwargs_each, get_ndim,
+                       get_shape, set_default_kwargs, ensure_parameter_spec)
 
 
 class TestUtils:
@@ -363,3 +364,70 @@ class TestDeduplicate:
         with pytest.raises(ValueError) as excinfo:
             deduplicate([1., 2., 1., 3.])
             assert 'Input array must be sorted' in str(excinfo.value)
+
+
+class TestUtilsMore:
+
+    def test_is_float_bad_type(self):
+        with pytest.raises(ValueError, match="type should be"):
+            is_float(1.0, _type='bad')
+
+    def test_auto_set_range_auto_p_per_arg(self):
+        x = np.arange(100, dtype=float)
+        y = np.arange(100, dtype=float) * 2
+        out = auto_set_range(x, y, _range='auto', auto_p=[None, (5, 95)])
+        assert len(out) == 2
+        assert np.isclose(out[1][0], np.percentile(y, 5))
+
+    def test_auto_set_range_bad_auto_p(self):
+        x = np.arange(10, dtype=float)
+        y = np.arange(10, dtype=float)
+        with pytest.raises(ValueError, match='auto_p'):
+            auto_set_range(x, y, _range='auto', auto_p=[1, 2, 3])
+
+    def test_auto_set_range_bad_range_element(self):
+        x = np.arange(10, dtype=float)
+        y = np.arange(10, dtype=float)
+        with pytest.raises(ValueError, match='_range element'):
+            auto_set_range(x, y, _range=[[0, 1], 'xx'])
+
+    def test_auto_set_range_bad_range(self):
+        x = np.arange(10, dtype=float)
+        y = np.arange(10, dtype=float)
+        with pytest.raises(ValueError, match='_range'):
+            auto_set_range(x, y, _range=[0, 1, 2])
+
+    def test_get_kwargs_each(self):
+        fixed = {'a': 1}
+        changed = {'b': [[1, 2], [3, 4]]}
+        out = get_kwargs_each(fixed, changed, (2, 2))
+        assert out == [[{'a': 1, 'b': 1}, {'a': 1, 'b': 2}],
+                       [{'a': 1, 'b': 3}, {'a': 1, 'b': 4}]]
+
+    def test_remove_bad_report(self, capsys):
+        x = np.array([1.0, np.nan, 3.0])
+        remove_bad([x], report=True)
+        assert 'Bad sample detected' in capsys.readouterr().out
+
+    def test_get_ndim_and_shape(self):
+        assert get_ndim([[1, 2], [3, 4]]) == 2
+        assert get_shape([[1, 2], [3, 4]]) == (2, 2)
+
+    def test_set_default_kwargs(self):
+        out = set_default_kwargs(None, color='red')
+        assert out == {'color': 'red'}
+        out = set_default_kwargs({'color': 'blue', 'ls': '-'}, color='red')
+        assert out == {'color': 'blue', 'ls': '-'}
+        with pytest.raises(TypeError, match='dict-like'):
+            set_default_kwargs(['not', 'a', 'mapping'])
+
+    def test_ensure_parameter_spec(self):
+        def f(a, b=5):
+            return a, b
+
+        ensure_parameter_spec(f, 'b')
+        ensure_parameter_spec(f, 'b', expected_default=5)
+        with pytest.raises(ValueError, match='missing the required parameter'):
+            ensure_parameter_spec(f, 'c')
+        with pytest.raises(ValueError, match='default value'):
+            ensure_parameter_spec(f, 'b', expected_default=7)

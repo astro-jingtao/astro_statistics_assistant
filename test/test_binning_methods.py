@@ -232,3 +232,38 @@ class TestGetEPDFFunc:
         bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
 
         assert np.allclose(f(bin_centers), pdf, atol=1e-10)
+
+
+class TestBin1dMore:
+
+    def test_string_statistics_normalised(self):
+        x = np.random.normal(size=100)
+        y = np.random.normal(size=100)
+
+        _, _, _, stat_str = bin_1d(x, y, x_statistic='mean',
+                                   y_statistic='median', bins=5)
+        assert 'x_mean' in stat_str and 'y_median' in stat_str
+
+        _, _, _, stat_default = bin_1d(x, y, x_statistic=None, bins=5)
+        assert 'y_mean' in stat_default and 'x_mean' not in stat_default
+
+    def test_quantile_bins_fallback(self, capsys):
+        # duplicated x values collapse quantile edges -> falls back to
+        # a plain bin count with a warning
+        x = np.array([1.0] * 50 + [2.0] * 50)
+        y = np.arange(100, dtype=float)
+        x_center, edges, _, stat = bin_1d(x, y, bins=10, quantile=True)
+        assert 'quantile bins have non-unique values' in capsys.readouterr(
+        ).out
+        assert len(edges) == 11
+
+
+class TestGetEpdfFunc:
+
+    def test_return_data(self):
+        x = np.random.normal(size=200)
+        f, bin_centers_ext, pdf_ext = get_epdf_func(x, bins=10,
+                                                    return_data=True)
+        assert len(bin_centers_ext) == 12
+        assert len(pdf_ext) == 12
+        assert pdf_ext[0] == 0 and pdf_ext[-1] == 0
