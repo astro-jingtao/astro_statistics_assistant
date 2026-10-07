@@ -117,7 +117,8 @@ class PlotDataset(BasicDataset):
                      **kwargs)
 
         if title is None:
-            title = self.get_label_by_name(z_name)
+            # z_name can be None (z = ones); no label to derive then
+            title = None if z_name is None else self.get_label_by_name(z_name)
 
         self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
                                 xlim, ylim)
