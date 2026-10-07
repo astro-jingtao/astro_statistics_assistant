@@ -4,5 +4,6 @@ __pycache__
 .vscode
 scratch
 .history
+.coverage
 test/.coverage
 test/htmlcov
