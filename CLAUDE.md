@@ -35,6 +35,13 @@ Committing without `nbstripout` installed will cause git to error.
 
 Detailed architecture documentation is in [docs/architecture.md](docs/architecture.md). Read that file to understand the data layer, linear regression, plotting, core statistical utilities, ML/feature selection modules, and key coding conventions used throughout the codebase.
 
+<!-- agent-skill:asa-usage/consult-asa-usage-skill -->
+When writing analysis, statistics, or plotting code with the asa
+library, consult the asa-usage skill first (module map, usage
+recipes, verified pitfalls) instead of hand-rolling equivalent
+numpy/pandas logic.
+<!-- /agent-skill:asa-usage/consult-asa-usage-skill -->
+
 ## Autonomous-run byproducts
 
 Byproducts of autonomous-execution runs (ledger `state.md`, final report) always go to the private root `.claude/private/autonomous/` in this project — never to the public `.claude/autonomous/` root, and never committed to the repository. Standing rule decided at the 2026-10-08 handshake.

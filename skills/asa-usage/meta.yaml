@@ -1,0 +1,18 @@
+# asa-usage 的外部元信息（不随部署 link 走；skill 本体必须离开此文件仍完整）
+requires:
+  - kind: python-package
+    name: asa
+    home: project-env
+    # skill 教 agent 在目标项目里使用 asa——包活在目标项目环境（本仓库自身即源码仓，
+    # pip install -e .）；部署期不探测，运行期在用点自检（import asa），缺失按项目自身安装方式补齐
+claude-md:
+  - id: consult-asa-usage-skill
+    scope: project
+    content: |
+      When writing analysis, statistics, or plotting code with the asa
+      library, consult the asa-usage skill first (module map, usage
+      recipes, verified pitfalls) instead of hand-rolling equivalent
+      numpy/pandas logic.
+    note: land near the existing architecture pointer in the project CLAUDE.md
+notes:
+  - The skill teaches using the library, not developing it; development workflow (tests, coverage, docs) lives in the project's own CLAUDE.md.
