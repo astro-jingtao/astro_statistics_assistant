@@ -1,4 +1,6 @@
 '''
+2D LOESS (locally weighted regression) smoothing of scattered samples and maps.
+
 Modified from the original implementation of Kai Wang (王凯, https://www.kosmoswalker.com/).
 '''
 
@@ -7,6 +9,17 @@ from scipy.spatial import KDTree
 
 
 class LOESS2D:
+    """2D LOESS smoother for scattered (x, y, val) samples.
+
+    The smoothed value at a query point is the weighted average of its
+    n_nbr nearest neighbours (found with a KDTree built in normalized
+    coordinates), using tricube weights of the normalized distances times
+    the per-point weights w. Without boxsize, coordinates are normalized by
+    their 17/50/84 quantile spread (an axis with coincident quantiles
+    contributes zero distance); with boxsize the periodic KDTree is used on
+    the raw coordinates (x scaled by xy_ratio) and normalization is
+    skipped. See __init__ for the parameters.
+    """
 
     def __init__(self,
                  x,
@@ -63,6 +76,14 @@ class LOESS2D:
             print("# of neightbours for smoothing: %d" % self._n_nbr)
 
     def __call__(self, x, y):
+        """
+        Evaluate the smoothed value at each query point (x, y).
+
+        The neighbours are looked up in normalized coordinates and their
+        values are averaged with tricube weights of the normalized
+        distances, further multiplied by the per-point weights w. x and y
+        must be 1D arrays of equal length.
+        """
         x_norm = self._xnorm(x)
         y_norm = self._ynorm(y)
         d_nbr, i_nbr = self._tree.query(np.column_stack((x_norm, y_norm)),
@@ -86,6 +107,13 @@ class LOESS2D:
 
 
 def loess_smooth(Z, W=None, n_nbr=0.5, mask=None):
+    '''Smooth a 2D map by LOESS over the pixels selected by mask.
+
+    The pixels where mask is True (default: all) provide the sample
+    coordinates (their row and column indices), values Z and weights W of
+    the LOESS2D fit, which is then evaluated at every pixel of the map,
+    returning an array with the shape of Z.
+    '''
 
     if W is None:
         W = np.ones_like(Z)

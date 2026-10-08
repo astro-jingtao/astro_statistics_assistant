@@ -1,3 +1,13 @@
+'''Plotting facade on top of BasicDataset.
+
+PlotDataset binds the plot functions of asa.plot_methods to dataset column
+names: it resolves names (including '{op}@{name}' transforms and subsample
+strings) to numpy arrays, applies subsamples, sets default axis labels,
+titles and ranges from the dataset metadata, and broadcasts plots over
+x_names x y_names grids. Public entry points are trend, scatter, heatmap,
+contour, sample_to_point and corner.
+'''
+
 import itertools
 
 import matplotlib.pyplot as plt
@@ -12,6 +22,14 @@ from .basic_dataset import BasicDataset
 
 
 class PlotDataset(BasicDataset):
+    '''BasicDataset with name-based plotting built on asa.plot_methods.
+
+    The public facades (trend, scatter, heatmap, contour, sample_to_point,
+    corner) resolve column names to numpy arrays and hand them to the
+    matching plot_* function, then apply default axis properties from the
+    dataset metadata. All values passed to the plot functions should be
+    numpy arrays, not Series.
+    '''
 
     # -- Note -- that all values passed to plot_xxx should be numpy array, not series
 
@@ -27,6 +45,9 @@ class PlotDataset(BasicDataset):
                  units=None,
                  snr_postfix='snr',
                  err_postfix='err') -> None:
+        '''Initialize like BasicDataset and register the method_mapping used
+        by plot_xygeneral / plot_xygeneral_no_broadcast (kind string ->
+        private plot implementation).'''
 
         super().__init__(data,
                          names=names,
@@ -57,6 +78,25 @@ class PlotDataset(BasicDataset):
                ylim=None,
                legend_kwargs=None,
                **kwargs):
+        '''
+        Plot a trend line of y_name versus x_name on ax.
+
+        subsample: None, str or ndarray
+            Samples to plot (see get_subsample); None plots all samples.
+
+        xlabel, ylabel, title, xlim, ylim:
+            Per-axes options; see _set_ax_properties for the None / False /
+            string / list conventions.
+
+        legend_kwargs: dict or None
+            Passed to ax.legend() when a 'label' was given inside
+            errorbar_kwargs, fbetween_kwargs or plot_kwargs.
+
+        weights: str or array-like or None
+            Sample weights; a str is resolved as a column name.
+
+        **kwargs are forwarded to plot_methods.plot_trend.
+        '''
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
@@ -93,6 +133,26 @@ class PlotDataset(BasicDataset):
                  xlim=None,
                  ylim=None,
                  **kwargs):
+        '''
+        Plot a heatmap of z_name over the (x_name, y_name) plane on ax.
+
+        z_name: str or None
+            Column used as z. If None, z = ones, i.e. the heatmap shows the
+            sample density (a message is printed) and no default title is
+            derived.
+
+        subsample: None, str or ndarray
+            Samples to plot (see get_subsample); None plots all samples.
+
+        xlabel, ylabel, title, xlim, ylim:
+            Per-axes options; see _set_ax_properties. A None title defaults
+            to the label of z_name (when z_name is given).
+
+        weights: str or array-like or None
+            Sample weights; a str is resolved as a column name.
+
+        **kwargs are forwarded to plot_methods.plot_heatmap.
+        '''
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
@@ -135,11 +195,22 @@ class PlotDataset(BasicDataset):
                  ylim=None,
                  **kwargs):
         '''
+        Plot a contour (density) map of (x_name, y_name) on ax.
+
+        When no 'range' kwarg is given, the plot range defaults to
+        _get_default_range (the declared ranges, falling back to the
+        finite data extrema).
+
+        weights: str or array-like or None
+            Sample weights; a str is resolved as a column name.
+
+        **kwargs are forwarded to plot_methods.plot_contour.
+
         xlabel:
             If False, do not set xlabel
             If None, set from self.labels
             If string, set as xlabel
-        
+
         ylabel:
             If False, do not set ylabel
             If None, set from self.labels
@@ -181,6 +252,9 @@ class PlotDataset(BasicDataset):
                                 xlim, ylim)
 
     def _get_default_range(self, x_name, y_name):
+        '''Return the default plot range [[x_min, x_max], [y_min, y_max]] for
+        two names: the declared range when set, otherwise the extrema of the
+        finite (non-bad) values.'''
         xrange = self.get_range_by_name(x_name)
         if xrange is None:
             x = self.get_data_by_name(x_name)
@@ -196,6 +270,18 @@ class PlotDataset(BasicDataset):
     # TODO: set font size
     def _set_ax_properties(self, ax, x_name, y_name, xlabel, ylabel, title,
                            xlim, ylim):
+        '''
+        Apply default title, axis labels and limits to a plotted axes.
+
+        For each of title, xlabel, ylabel, xlim and ylim:
+            False: explicitly skip setting the property
+            None: fall back to the dataset metadata (the column label, or
+                the declared range; a missing range leaves the limit
+                untouched)
+            any other value: passed to the corresponding ax.set_* method
+
+        title treats None and False alike (both leave the title unset).
+        '''
         if (title is not False) and (title is not None):
             ax.set_title(title)
 
@@ -238,8 +324,34 @@ class PlotDataset(BasicDataset):
                  ylim=None,
                  legend_kwargs=None,
                  **kwargs):
+        '''
+        Plot a scatter of y_name versus x_name on ax.
+
+        z_name: str or None
+            Column used to color the points, if any.
+
+        xerr_name, yerr_name: str or list of str or None
+            Uncertainty column(s) drawn as error bars; a list of names gives
+            one array per name (e.g. separate lower and upper errors).
+
+        subsample: None, str or ndarray
+            Samples to plot (see get_subsample); None plots all samples.
+
+        xlabel, ylabel, title, xlim, ylim:
+            Per-axes options; see _set_ax_properties for the None / False /
+            string / list conventions.
+
+        legend_kwargs: dict or None
+            Passed to ax.legend() when a 'label' kwarg was given.
+
+        weights: str or array-like or None
+            Sample weights; a str is resolved as a column name.
+
+        **kwargs are forwarded to plot_methods.plot_scatter.
+        '''
 
         def get_err_by_name(name):
+            '''Resolve an error spec (None | name | list of names) to data arrays.'''
             if name is None:
                 return None
             elif isinstance(name, (list, tuple)):
@@ -248,6 +360,7 @@ class PlotDataset(BasicDataset):
                 return self.get_data_by_name(name)
 
         def get_err_subsample(err, subsample):
+            '''Apply a subsample to an error spec resolved by get_err_by_name.'''
             if err is None:
                 return None
             elif isinstance(err, (list, tuple)):
@@ -299,6 +412,21 @@ class PlotDataset(BasicDataset):
                          xlim=None,
                          ylim=None,
                          **kwargs):
+        '''
+        Plot y_name versus x_name as connected sample-to-point paths on ax.
+
+        subsample: None, str or ndarray
+            Samples to plot (see get_subsample); None plots all samples.
+
+        xlabel, ylabel, title, xlim, ylim:
+            Per-axes options; see _set_ax_properties for the None / False /
+            string / list conventions.
+
+        weights: str or array-like or None
+            Sample weights; a str is resolved as a column name.
+
+        **kwargs are forwarded to plot_methods.plot_sample_to_point.
+        '''
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
 
@@ -323,6 +451,30 @@ class PlotDataset(BasicDataset):
                                     axes=None,
                                     subplots_kwargs=None,
                                     **kwargs):
+        '''
+        Plot one panel per (x_names[i], y_names[i]) pair, without
+        broadcasting.
+
+        kind: str
+            Key of method_mapping selecting the plot implementation
+            ('trend', 'contour', 'scatter', 'heatmap', 'sample_to_point').
+
+        x_names, y_names: str or list of str
+            Paired column names; both must have the same length.
+
+        axes: matplotlib Axes or array of Axes or None
+            Panels to plot into; new panels are created with auto_subplots
+            when None.
+
+        subplots_kwargs: dict or None
+            Forwarded to auto_subplots when axes are created.
+
+        Kwargs not ending in '_each' are shared by all panels; a
+        '{key}_each' value is a list with one entry per panel, passed as
+        'key' to panel i.
+
+        Returns (fig, axes).
+        '''
 
         # TODO: return all extra returns by each method
 
@@ -372,6 +524,32 @@ class PlotDataset(BasicDataset):
                        axes=None,
                        subplots_kwargs=None,
                        **kwargs):
+        '''
+        Plot the x_names x y_names grid, one panel per combination.
+
+        kind: str
+            Key of method_mapping selecting the plot implementation.
+
+        x_names, y_names: str or list of str
+            Column names; x varies along the columns of the grid and y
+            along its rows (panel (i, j) plots x_names[j] vs y_names[i]).
+
+        axes: matplotlib Axes or array of Axes or None
+            Panels to plot into, consumed in row-major order; a grid is
+            created with auto_subplots when None (n1 x n2 panels for the
+            full grid, otherwise n1 * n2 panels in a square-ish grid).
+
+        subplots_kwargs: dict or None
+            Forwarded to auto_subplots when axes are created.
+
+        Kwargs not ending in '_each' are shared by all panels; a
+        '{key}_each' value is indexed per panel: [i][j] in the full-grid
+        case, [0][j] when only x_names varies, [0][i] when only y_names
+        varies. A flat list is promoted to 2D (so a list whose first entry
+        is itself a list is treated as already 2D).
+
+        Returns (fig, axes).
+        '''
 
         # TODO: bin by the third variable
         # TODO: return all extra returns by each method
@@ -451,6 +629,21 @@ class PlotDataset(BasicDataset):
               axes=None,
               subplots_kwargs=None,
               **kwargs):
+        '''
+        Plot trend panels for the given x/y column names.
+
+        broadcast: bool
+            If True, plot all x × y combinations (plot_xygeneral).
+            If False, plot consecutive (x, y) pairs
+            (plot_xygeneral_no_broadcast).
+
+        axes, subplots_kwargs, **kwargs:
+            Passed to plot_xygeneral / plot_xygeneral_no_broadcast; kwargs
+            reach the underlying plot function (e.g. 'weights', which may
+            be a column name).
+
+        Returns (fig, axes).
+        '''
 
         if broadcast:
             return self.plot_xygeneral('trend',
@@ -488,7 +681,8 @@ class PlotDataset(BasicDataset):
         
         broadcast: bool
             If True, broadcast the plot to all combinations of x and y.
-            If False, plot each combination separately.
+            If False, plot consecutive (x, y) pairs, which requires x_names
+            and y_names to have the same length.
 
         axes: matplotlib.axes.Axes or array of Axes
             The axes to plot on. If None, create new axes
@@ -498,6 +692,11 @@ class PlotDataset(BasicDataset):
 
         **kwargs:
             The kwargs for self.plot_xygeneral or self.plot_xygeneral_no_broadcast
+
+        Returns
+        -------
+        fig, axes
+            The figure and the axes array holding the panels.
         """
 
         if broadcast:
@@ -517,7 +716,22 @@ class PlotDataset(BasicDataset):
                 **kwargs)
 
     def corner(self, names=None, axes=None, **kwargs):
-        # TODO: doc string
+        '''
+        Plot a corner plot of the given columns.
+
+        names: str or list of str or None
+            Columns to include; all columns when None.
+
+        axes: array of Axes or None
+            Existing axes to draw into (converted with np.atleast_1d); a new
+            figure is created when None.
+
+        The 'labels' kwarg defaults to the dataset display labels of names
+        unless explicitly given.
+
+        Returns the object returned by plot_methods.plot_corner, which
+        receives the data as an (n_samples, n_names) array.
+        '''
         if names is None:
             names = self.names
 
@@ -540,6 +754,21 @@ class PlotDataset(BasicDataset):
                 axes=None,
                 subplots_kwargs=None,
                 **kwargs):
+        '''
+        Plot scatter panels for the given x/y column names.
+
+        broadcast: bool
+            If True, plot all x × y combinations (plot_xygeneral).
+            If False, plot consecutive (x, y) pairs
+            (plot_xygeneral_no_broadcast).
+
+        axes, subplots_kwargs, **kwargs:
+            Passed to plot_xygeneral / plot_xygeneral_no_broadcast; kwargs
+            reach the underlying plot function (e.g. 'z_name', 'xerr_name',
+            'yerr_name' and 'weights', which may be a column name).
+
+        Returns (fig, axes).
+        '''
 
         if broadcast:
             return self.plot_xygeneral('scatter',
@@ -564,6 +793,21 @@ class PlotDataset(BasicDataset):
                 axes=None,
                 subplots_kwargs=None,
                 **kwargs):
+        '''
+        Plot heatmap panels for the given x/y column names.
+
+        broadcast: bool
+            If True, plot all x × y combinations (plot_xygeneral).
+            If False, plot consecutive (x, y) pairs
+            (plot_xygeneral_no_broadcast).
+
+        axes, subplots_kwargs, **kwargs:
+            Passed to plot_xygeneral / plot_xygeneral_no_broadcast; kwargs
+            reach the underlying plot function (e.g. 'z_name' and
+            'weights', which may be a column name).
+
+        Returns (fig, axes).
+        '''
 
         if broadcast:
             return self.plot_xygeneral('heatmap',
@@ -588,6 +832,21 @@ class PlotDataset(BasicDataset):
                         axes=None,
                         subplots_kwargs=None,
                         **kwargs):
+        '''
+        Plot sample-to-point panels for the given x/y column names.
+
+        broadcast: bool
+            If True, plot all x × y combinations (plot_xygeneral).
+            If False, plot consecutive (x, y) pairs
+            (plot_xygeneral_no_broadcast).
+
+        axes, subplots_kwargs, **kwargs:
+            Passed to plot_xygeneral / plot_xygeneral_no_broadcast; kwargs
+            reach the underlying plot function (e.g. 'weights', which may
+            be a column name).
+
+        Returns (fig, axes).
+        '''
         if broadcast:
             return self.plot_xygeneral('sample_to_point',
                                        x_names,
@@ -606,6 +865,27 @@ class PlotDataset(BasicDataset):
 
 
 def auto_subplots(n1, n2=None, figshape=None, figsize=None, dpi=400):
+    '''
+    Create a figure with a grid of axes.
+
+    n1: int
+        Number of panels, or of grid columns when n2 is given.
+
+    n2: int or None
+        Number of grid rows (vertical); when None, a square grid with
+        ceil(sqrt(n1)) rows and columns is created to cover n1 panels.
+
+    figshape: tuple or None
+        (rows, columns) of the grid; overrides the automatic shape.
+
+    figsize: tuple or None
+        Figure size in inches; defaults to 4 inches per panel.
+
+    dpi: int
+        Figure dpi (default 400).
+
+    Returns (fig, axes), with axes always an array even for a single panel.
+    '''
     if figshape is None:
         if n2 is None:
             figshape = (int(np.ceil(np.sqrt(n1))), int(np.ceil(np.sqrt(n1))))

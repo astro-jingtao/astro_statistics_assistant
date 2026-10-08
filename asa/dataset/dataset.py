@@ -1,3 +1,12 @@
+'''Dataset facade adding machine-learning workflows to PlotDataset.
+
+Dataset wraps the random-forest importance, LDA projection and feature
+combination search functions of asa.correlation_methods /
+asa.projection_methods / asa.feature_selection_methods, binding them to
+dataset columns by name and handling subsampling and bad-value treatment
+through _prepare_ML_data.
+'''
+
 import warnings
 
 import numpy as np
@@ -14,6 +23,13 @@ from .plot_dataset import PlotDataset
 
 
 class Dataset(PlotDataset):
+    '''PlotDataset extended with machine-learning facade methods.
+
+    The get_RF_importance*, get_LDA_projection and search_combination_*
+    methods bind the corresponding asa functions to dataset columns by name,
+    guess the problem type from y when not given, and render results as
+    dataset display strings.
+    '''
 
     # -- Note -- that all values passed to plot_xxx should be numpy array, not series
 
@@ -33,11 +49,21 @@ class Dataset(PlotDataset):
                                     f_bootstrap=0.8,
                                     **kwargs):
         '''
+        Repeat get_RF_importance on bootstrap resamples.
+
         N_bootstrap: int
-            The times of bootstrap
+            The number of bootstrap rounds
+
         f_bootstrap: float or int
             If < 1, the fraction of samples used in each bootstrap
-            If int, the fraction of samples used in each bootstrap
+            If >= 1, the number of samples used in each bootstrap
+
+        All other parameters are forwarded to get_RF_importance on each
+        round.
+
+        Returns (importance_list, test_score_list): the per-round feature
+        importances and test scores as numpy arrays of shape
+        (N_bootstrap, n_features) and (N_bootstrap,).
         '''
 
         # TODO: return more
@@ -83,6 +109,8 @@ class Dataset(PlotDataset):
         # TODO: auto tune hyperparameters
         # TODO: auto get label name
         '''
+        Random-forest feature importance of y_name against x_names.
+
         problem_type: str or None
             'classification' or 'regression'
             If None, try to guess
@@ -93,20 +121,25 @@ class Dataset(PlotDataset):
 
         subsample: str or np.ndarray or None
             If None, use all samples
-        
+
         bad_treatment: str
-            'drop' or 'ignore'
-        
+            How to treat bad (NaN/Inf) values; only 'drop' (dropping the
+            affected rows) is currently implemented
+
         auto_balance: bool
             If True, balance the class by random undersampling
             It only works for classification
-        
+
         check_res: bool
             If True, print the train/test score
-        
+
         return_more: bool
             If True, return more results
-            IF False, only return feature_importance and score_test
+            If False, only return feature_importance and score_test
+
+        Returns (feature_importance, score_test), or with return_more=True
+        the full result of the underlying call: (feature_importance,
+        score_test, score_train, rf, X_train, X_test, y_train, y_test).
         '''
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
@@ -153,6 +186,34 @@ class Dataset(PlotDataset):
                            string_format='.2f',
                            plot=False,
                            return_more=False):
+        '''
+        Linear discriminant analysis (LDA) projection of x_names, supervised
+        by y_name.
+
+        n_components: int
+            Number of LDA components to keep.
+
+        subsample: str or np.ndarray or None
+            Passed to _prepare_ML_data; None uses all samples.
+
+        bad_treatment: str
+            Passed to _prepare_ML_data; only 'drop' is implemented.
+
+        string_format: str
+            Format used for the coefficients in the axis labels.
+
+        plot: bool
+            Currently unused.
+
+        return_more: bool
+            If True, also return the fitted LDA object.
+
+        Returns (axis_label_list, lda_project), where lda_project(X)
+        projects samples onto the LDA axes (X @ lda.scalings_) and each
+        axis label is a linear combination string of x_names built from
+        lda.scalings_. With return_more=True, returns (axis_label_list,
+        lda_project, lda).
+        '''
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
                                       bad_treatment)
@@ -163,6 +224,7 @@ class Dataset(PlotDataset):
                                     return_more=True)
 
         def lda_project(X):
+            '''Project samples onto the LDA axes (X @ scalings_).'''
             return X @ lda.scalings_
 
         axis_label_list = []
@@ -189,6 +251,51 @@ class Dataset(PlotDataset):
                                is_sigma_clip=False,
                                sigma=3,
                                return_more=False):
+        '''
+        Search the best OLS linear combination of x_names for y_name.
+
+        Wraps feature_selection_methods.search_combination_OLS on the
+        prepared data and renders the winning combination(s) as linear
+        combination display strings (their leading coefficient is the
+        intercept term).
+
+        n_components: int
+            Number of features in each candidate combination.
+
+        allowe_small_n: bool
+            Passed through to the underlying search.
+
+        subsample: str or np.ndarray or None
+            Passed to _prepare_ML_data; None uses all samples.
+
+        bad_treatment: str
+            Passed to _prepare_ML_data; only 'drop' is implemented.
+
+        string_format: str
+            Format used for the coefficients in the display strings.
+
+        plot: bool
+            If True, raises NotImplementedError (plotting is not
+            implemented).
+
+        metric: str
+            Model-selection metric, default 'mse_resid'.
+
+        is_sigma_clip: bool
+            Whether to sigma-clip before fitting.
+
+        sigma: float
+            Clip level used when is_sigma_clip is True.
+
+        return_more: bool
+            If True, return the strings of all candidate combinations plus
+            the full search results.
+
+        Returns (best_string, best_combination, best_results), or with
+        return_more=True (strings, best_combination, best_results, results,
+        rank, res_metric) where strings maps each combination to its display
+        string.
+        '''
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
                                       bad_treatment)
@@ -241,6 +348,52 @@ class Dataset(PlotDataset):
                               param_distributions=None,
                               drop_estimator=False,
                               CVS_kwargs=None):
+        '''
+        Search the best random-forest combination of x_names for y_name.
+
+        Dispatches to search_combination_RF_cls or search_combination_RF_reg
+        according to problem_type, and renders the resulting combinations
+        as 'RF(...)' display strings.
+
+        problem_type: str or None
+            'classification' or 'regression'
+            If None, try to guess from y
+
+        metric: str or None
+            Model-selection metric; defaults to 'balanced_accuracy' for
+            classification and 'mse_resid' for regression.
+
+        auto_balance: bool
+            If True, balance the class by random undersampling
+            It only works for classification
+
+        max_sample: int or None
+            The maximum number of samples used in the random forest
+            If None, unlimited
+
+        subsample: str or np.ndarray or None
+            Passed to _prepare_ML_data; None uses all samples.
+
+        bad_treatment: str
+            Passed to _prepare_ML_data; only 'drop' is implemented.
+
+        plot: bool
+            If True, raises NotImplementedError (plotting is not
+            implemented).
+
+        n_components, allowe_small_n, CVS_method, param_grid,
+        param_distributions, drop_estimator, CVS_kwargs:
+            Forwarded to the underlying search function.
+
+        return_more: bool
+            If True, return the strings of all candidate combinations plus
+            the full search results.
+
+        Returns (best_string, best_combination, best_results), or with
+        return_more=True (strings, best_combination, best_results, results,
+        rank, res_metric) where strings maps each combination to its display
+        string.
+        '''
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
                                       bad_treatment)
@@ -313,6 +466,9 @@ class Dataset(PlotDataset):
             return best_string, best_combination, best_results
 
     def _prepare_ML_data(self, x_names, y_name, subsample, bad_treatment):
+        '''Extract the x/y columns by name, apply the subsample and drop rows
+        with bad (NaN/Inf) values. Warns when y_name is in x_names and
+        converts a bool y to int; only bad_treatment='drop' is implemented.'''
         x_names = string_to_list(x_names)
         if y_name in x_names:
             warnings.warn(f'y_name: {y_name} is in x_names: {x_names}')
@@ -335,6 +491,11 @@ class Dataset(PlotDataset):
 
 
 def guess_problem_type(y):
+    '''Guess the ML problem type from the dtype of y.
+
+    Returns 'regression' for float-like y and 'classification' for int-like
+    y (a plain Python bool counts, a numpy bool array does not); raises
+    ValueError otherwise. Prints the guessing rule when called.'''
     print('problem_type is not specified, try to guess:')
     print('  If y is float, problem_type is regression')
     print('  If y is int or bool, problem_type is classification')

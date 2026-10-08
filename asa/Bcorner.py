@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+"""Corner plot and 2-D density visualization tools for multi-dimensional sample (e.g. posterior) distributions.
+
+Vendored upstream code, maintained as-is with minimal local modifications.
+"""
 
 from __future__ import absolute_import, print_function
 

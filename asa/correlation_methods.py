@@ -1,3 +1,5 @@
+"""Dependency measures: random-forest feature importance, classical correlation coefficients and Kraskov mutual information."""
+
 import numpy as np
 from scipy.stats import kendalltau, pearsonr, spearmanr
 
@@ -37,6 +39,10 @@ def get_RF_importance(x,
                       RF_kwargs=None):
     """Get the importance of each feature in a dataset using a random forest.
 
+    The data is split into train/test sets; the sklearnex random forests are
+    used when available (and USE_EX is True), otherwise the plain sklearn
+    ones.
+
     Args:
         x (np.ndarray): The data to use for training the random forest.
         y (np.ndarray): The labels to use for training the random forest.
@@ -44,9 +50,28 @@ def get_RF_importance(x,
             or 'regression'.
         importance_type (str): The type of importance to calculate. Either
             'gini' or 'permutation'.
+        test_size (float): Fraction of the data kept as the test set.
+        return_more (bool): If True, also return the fitted random forest
+            and the train/test splits. Defaults to False.
+        add_random (bool): If True, append n_random permuted copies of y as
+            extra columns of x, serving as random-feature control columns.
+            Defaults to False.
+        n_random (int): Number of permuted y columns to append when
+            add_random is True. Defaults to 1.
+        RF_kwargs (dict): Extra keyword arguments for the random forest
+            estimator.
 
     Returns:
-        np.ndarray: The importance of each feature in the dataset.
+        tuple: (feature_importance, score_test) by default, or
+            (feature_importance, score_test, score_train, rf, X_train,
+            X_test, y_train, y_test) when return_more is True.
+
+        The type of feature_importance depends on importance_type: 'gini'
+        returns the ndarray rf.feature_importances_, while 'permutation'
+        returns the sklearn Bunch produced by permutation_importance (with
+        importances_mean, importances_std and importances; computed on the
+        test set with 10 repeats). When add_random is True, the importance
+        arrays include the trailing random control columns.
     """
 
     if RF_kwargs is None:
@@ -99,6 +124,12 @@ def get_RF_importance(x,
 
 def get_correlation_coefficients(x, y):
     # TODO: kwargs
+    """Spearman, Pearson and Kendall correlation coefficients of x and y.
+
+    Non-finite samples are removed first. Returns a dict keyed by
+    'spearmanr', 'pearsonr' and 'kendalltau' with the corresponding scipy
+    result objects.
+    """
     x, y = all_asarray([x, y])
     x, y = remove_bad([x, y]) # pylint: disable=unbalanced-tuple-unpacking
     return {
@@ -118,6 +149,18 @@ def get_MI(x,
            x_scaler_bounds=None,
            y_scaler_bounds=None,
            da_kwargs=None):
+    """Estimate the mutual information between x and y with the KSG estimator.
+
+    Non-finite samples are removed first and 1D inputs are reshaped to
+    (N, 1). When is_qt is True, x and y are separately passed through
+    QuantileTransformers (x_qt_kwargs / y_qt_kwargs configure them).
+
+    When robust is True, per-feature scalers of x and y are optimized with
+    differential evolution to maximize the MI (bounds default to (0.5, 2)
+    per feature; x_scaler_bounds / y_scaler_bounds and da_kwargs configure
+    the optimization), and (x_scaler, y_scaler, MI) is returned. Otherwise
+    the plain MI value is returned.
+    """
     # remove bad
     x, y = remove_bad([x, y]) # pylint: disable=unbalanced-tuple-unpacking
 
@@ -148,6 +191,7 @@ def get_MI(x,
         n_y = y.shape[1]
 
         def target(scaler):
+            """Negative MI of the scaled inputs; the objective minimized by differential evolution."""
             x_scaler = scaler[:n_x]
             y_scaler = scaler[n_x:]
             return -kraskov_mi(x_scaler * _x, y_scaler * _y, k=k)

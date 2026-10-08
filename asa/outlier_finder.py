@@ -1,3 +1,5 @@
+"""Outlier detection via density contours of a 2D sample distribution."""
+
 import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 import numpy as np
@@ -82,6 +84,26 @@ class ContourChecker:
 
 
 def find_contour_outliers(x, y, level, return_checker=True, **kwargs):
+    """Flag samples outside the density contour enclosing a given mass fraction.
+
+    A 2D histogram of the (x, y) samples (kwargs are forwarded to
+    np.histogram2d) serves as the density field; its density-weighted
+    1 - level quantile is taken as the contour value, so the contour
+    encloses roughly `level` of the samples. The contour level value is
+    printed.
+
+    Args:
+        x, y: 1D coordinate arrays of the samples.
+        level: fraction of the samples enclosed by the contour (between 0
+            and 1).
+        return_checker: if True (default), also return the underlying
+            ContourChecker.
+        **kwargs: forwarded to np.histogram2d (e.g. bins, range).
+
+    Returns:
+        A boolean array marking the samples inside the contour, plus the
+        ContourChecker when return_checker is True.
+    """
     x = np.asarray(x)
     y = np.asarray(y)
 

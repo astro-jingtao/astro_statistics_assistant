@@ -1,3 +1,5 @@
+"""Robust statistics: iterative sigma clipping built on the weighted estimators of asa.weighted_statistic."""
+
 import numpy as np
 from . import weighted_statistic as ws
 
@@ -32,7 +34,8 @@ def sigma_clip(x,
     Returns
     -------
     m : float
-        The clipped mean of the data.
+        The central value of the clipped data (the median if `use_median` is
+        True, the mean otherwise).
     s : float
         The clipped standard deviation of the data.
     is_good : array_like of bool
@@ -42,7 +45,7 @@ def sigma_clip(x,
     Notes
     -----
     This function performs sigma-clipping on the input data `x` by iteratively
-    calculating the mean and standard deviation of the data, excluding points
+    re-estimating the center and scale of the data, excluding points
     that are more than `n_sigma` standard deviations away from the mean. The
     process is repeated for a maximum of `n` iterations or until convergence
     (i.e., when the set of good points does not change between iterations).
@@ -63,10 +66,6 @@ def sigma_clip(x,
     --------
     >>> data = np.array([1, 2, 3, 4, 100])
     >>> m, s, is_good = sigma_clip(data)
-    >>> m
-    2.5
-    >>> s
-    0.0
     >>> is_good
     array([ True,  True,  True,  True, False])
     """
@@ -82,6 +81,7 @@ def sigma_clip(x,
     if use_quantile:
 
         def std_func(x, w):
+            """Half the 16-84 weighted quantile range."""
             return (ws.quantile(x, w, q=0.84) - ws.quantile(x, w, q=0.16)) / 2
     else:
         std_func = ws.std

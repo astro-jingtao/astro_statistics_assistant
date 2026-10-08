@@ -1,3 +1,5 @@
+"""Plotting functions for single-variable (1-D) data, currently histograms."""
+
 import numpy as np
 from matplotlib import cm as _cm
 from matplotlib import colors as _mcolors

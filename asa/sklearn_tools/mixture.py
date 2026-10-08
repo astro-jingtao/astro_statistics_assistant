@@ -1,3 +1,5 @@
+"""Gaussian mixture models extended with freezable weights/means and Gaussian-prior posterior updates."""
+
 import numpy as np
 from sklearn.frozen import FrozenEstimator
 from sklearn.mixture import GaussianMixture as SK_GaussianMixture
@@ -11,6 +13,13 @@ from sklearn.mixture._gaussian_mixture import (
 # TODO: fit with fixed covariances
 # TODO: more test to make sure it works as expected
 class GaussianMixture(SK_GaussianMixture):
+    """sklearn GaussianMixture extended with freezable weights and means.
+
+    When fix_weights (fix_means) is True, the mixing weights (component
+    means) are not re-estimated in the M step; the corresponding weights_init
+    (means_init) must then be provided. The remaining parameters are those of
+    sklearn.mixture.GaussianMixture.
+    """
 
     def __init__(
         self,
@@ -32,6 +41,7 @@ class GaussianMixture(SK_GaussianMixture):
         verbose=0,
         verbose_interval=10,
     ):
+        """Validate the fix_weights/fix_means pairing and defer to sklearn (see class docstring)."""
         if fix_weights and weights_init is None:
             raise ValueError(
                 "weights_init must be provided when fix_weights is True")
@@ -104,10 +114,21 @@ class GaussianMixture(SK_GaussianMixture):
 
     def posterior_GMM(self, X_obs, Sigma_obs, A):
         """
+        Compute the posterior P(Z|X_obs) of the mixture for Gaussian observations.
+
         P(X_obs|Z) ~ N(A @ Z, Sigma_obs)
         P(Z) = GMM(Z)
         
         P(Z|X_obs) = P(X_obs|Z) * P(Z) / P(X_obs)
+
+        For each observation, every component's Gaussian prior is combined
+        with the Gaussian likelihood of X_obs (precision-weighted
+        concatenation through A) into a posterior Gaussian, and a new
+        mixture over the posterior means/covariances is built. Only the
+        'full' covariance type is supported.
+
+        Returns a list with one FrozenEstimator-wrapped posterior GMM per
+        sample of X_obs.
         """
         # TODO: other type
         if self.covariance_type != "full":
@@ -141,6 +162,7 @@ class GaussianMixture(SK_GaussianMixture):
 
     def new_GMM(self, post_covariances_, post_means_):
         # pylint: disable=attribute-defined-outside-init
+        """Build a new GaussianMixture with the given covariances and means, inheriting the weights and constructor parameters of this estimator."""
         GMM_post = GaussianMixture(**self.get_params())
         GMM_post.covariances_ = post_covariances_
         GMM_post.means_ = post_means_
@@ -172,6 +194,13 @@ def _estimate_gaussian_parameters(X,
 
     covariance_type : {'full', 'tied', 'diag', 'spherical'}
         The type of precision matrices.
+
+    means : array-like of shape (n_components, n_features)
+        Pre-set means; returned unchanged when fix_means is True.
+
+    fix_means : bool, default=False
+        If True, keep the provided means instead of re-estimating them from
+        the responsibilities.
 
     Returns
     -------

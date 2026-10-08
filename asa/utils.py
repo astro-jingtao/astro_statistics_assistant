@@ -1,3 +1,5 @@
+"""Assorted helpers used across the asa package: type checks, range resolution, removal of non-finite samples, array helpers and kwargs utilities."""
+
 from __future__ import annotations
 
 import sys
@@ -41,6 +43,7 @@ def balance_class(x, y, random_state=None):
 
 
 def _validate_type(_type):
+    """Raise ValueError unless _type is one of 'both', 'number' or 'array'."""
     if _type not in ['both', 'number', 'array']:
         raise ValueError(
             f"type should be 'both', 'number' or 'array', got {_type}")
@@ -50,6 +53,9 @@ def is_float(x, _type='both'):
     '''
     check if x is kind of float, such as built-in float, 
     np.float32, np.float64, np.ndarray of float, list of float...
+
+    _type restricts the check to scalar numbers ('number'),
+    arrays/lists ('array') or both ('both').
     '''
 
     _validate_type(_type)
@@ -68,6 +74,9 @@ def is_int(x, _type='both'):
     '''
     check if x is kind of int, such as built-in int, 
     np.int32, np.int64, np.ndarray of int, list of int...
+
+    _type restricts the check to scalar numbers ('number'),
+    arrays/lists ('array') or both ('both').
     '''
     _validate_type(_type)
 
@@ -98,10 +107,12 @@ def is_real_number(x, _type='both'):
 
 
 def string_to_list(string):
+    """Wrap a bare string in a one-element list; return other inputs unchanged."""
     return [string] if isinstance(string, str) else string
 
 
 def is_string_or_list_of_string(x):
+    """Check if x is a string or a list of strings."""
     return (isinstance(x, str)
             or isinstance(x, list) and all(isinstance(y, str) for y in x))
 
@@ -117,6 +128,7 @@ def list_reshape(lst: List, shape) -> List[List]:
 
 
 def set_range_default(x):
+    """Return a default [min, max] range of x: [0, 1] when x is empty, a +/- 0.5 window around a single value, or the extrema of x."""
     if len(x) == 0:
         return [0, 1]
     elif len(x) == 1:
@@ -126,10 +138,25 @@ def set_range_default(x):
 
 
 def auto_set_range(*args, _range=None, auto_p=None):
+    """
+    Resolve a [min, max] range for each input sample array.
+
+    :param args: sample arrays; one range is resolved per array
+    :param _range: None, 'auto', a single [min, max], or a list with one
+        entry per array (each None, 'auto' or [min, max]). None uses the
+        plain extrema of each array; 'auto' uses percentiles (see auto_p).
+    :param auto_p: percentiles for 'auto' ranges: None for the default
+        (1, 99), a single [p_min, p_max] applied to every array, or a list
+        with one [p_min, p_max] (or None, for the default) entry per array
+    :return: one [min, max] pair per array, unwrapped to a single pair when
+        only one array is given
+    :raises ValueError: if _range or auto_p cannot be parsed
+    """
 
     DEFAULT_AUTO_P = (1, 99)
 
     def is_1d_range(lst):
+        """Check whether lst is a valid [min, max] pair with min <= max."""
         flag = (len(lst) == 2)
         if flag:
             flag &= is_real_number(lst[0], _type='number')
@@ -215,6 +242,20 @@ def get_kwargs_each(fixed_kwargs, changed_kwargs, shape):
 def remove_bad(xs: List[np.ndarray],
                report=False,
                to_transpose=None) -> List[np.ndarray | None]:
+    """
+    Remove samples with non-finite values from a list of arrays.
+
+    A sample is marked bad when any array in xs is NaN or +/-inf at that
+    sample (for 2D arrays, when any column of the row is bad); the same mask
+    is then applied to every array. Entries listed in to_transpose are
+    transposed before masking and restored afterwards, so the mask is
+    applied along their other axis. None entries pass through unchanged.
+
+    :param xs: list of arrays (or None) sharing the same sample axis
+    :param report: if True, print the indices of the removed samples
+    :param to_transpose: indices of the entries in xs to transpose around the masking
+    :return: list of arrays with the bad samples removed (None entries kept as None)
+    """
 
     if to_transpose is None:
         to_transpose = []
@@ -250,43 +291,49 @@ def remove_bad(xs: List[np.ndarray],
 
 
 def all_asarray(xs):
+    """Convert every non-None entry of xs with np.asarray, keeping None entries as None."""
     return [np.asarray(x) if x is not None else None for x in xs]
 
 
 def is_empty(x):
+    """Check if x has zero length."""
     return len(x) == 0
 
 
 def any_empty(xs):
+    """Check if any non-None entry of xs is empty."""
     return any(is_empty(x) if x is not None else False for x in xs)
 
 
 def all_subsample(xs, idx):
+    """Index every non-None entry of xs with idx, keeping None entries as None."""
     return [x[idx] if x is not None else None for x in xs]
 
 
 def get_ndim(x):
+    """Return the number of dimensions of x viewed as an ndarray."""
     return np.asarray(x).ndim
 
 
 def get_shape(x) -> tuple:
     """
-    Get the shape of a list of lists
-    
+    Get the shape of array-like x.
+
     Parameters
     ----------
-    lst : array-like
-        The input list of lists.
-    
-    Returns 
+    x : array-like
+        The input data.
+
+    Returns
     -------
     tuple
-        The shape of the list.
+        The shape of x viewed as an ndarray.
     """
     return np.asarray(x).shape
 
 
 def get_rank(x):
+    """Return the 0-based ranks of x (argsort of argsort)."""
     return np.argsort(np.argsort(x))
 
 
@@ -309,6 +356,19 @@ def to_little_endian(x):
 
 
 def deduplicate(x_o, max_dx=0.1):
+    """
+    Make a sorted 1D array strictly increasing by spreading runs of duplicates.
+
+    Within each run of equal values, the duplicates are shifted by equal
+    steps of at most max_dx (also capped by the gap to the next distinct
+    value); a trailing run is spread with steps of max_dx.
+
+    :param x_o: 1D array-like, sorted in ascending order
+    :param max_dx: maximum step between the spread duplicate values
+    :return: the spread array (x_o itself is modified in place when it is
+        already an ndarray)
+    :raises ValueError: if the input is not sorted
+    """
 
     # raise if not sorted
     if not np.all(np.diff(x_o) >= 0):
@@ -374,13 +434,17 @@ def ensure_parameter_spec(func,
                           expected_default=inspect.Parameter.empty):
     """
     Validate if the function signature matches the decorator requirements.
-    
+
     Args:
         func: The function to inspect.
         param_name: Name of the parameter to look for.
-        expected_default: The value we expect the parameter to have as default.
-        strict_default: If True, the parameter MUST have the expected_default.
-                        If False, we only check if the parameter exists.
+        expected_default: The default value the parameter must have; when it
+            is inspect.Parameter.empty (the default), only the existence of
+            the parameter is checked.
+
+    Raises:
+        ValueError: If the parameter is missing, or its default differs from
+            expected_default.
     """
     sig = inspect.signature(func)
     params = sig.parameters

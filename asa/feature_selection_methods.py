@@ -1,3 +1,5 @@
+"""Feature selection by exhaustive combination search with OLS or cross-validated random forests."""
+
 import numpy as np
 import itertools
 from astropy.stats import sigma_clip
@@ -18,7 +20,7 @@ def search_combination_OLS(X,
     """Search for the best combination of features using OLS.
 
     Args:
-        x (np.ndarray): The features to use for training.
+        X (np.ndarray): The features to use for training.
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
@@ -27,18 +29,22 @@ def search_combination_OLS(X,
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
         metric (str, optional): The metric to use for selecting the best
-            combination. Defaults to 'mse_resid'.
+            combination: 'mse_resid', 'r2' or 'bic'. Defaults to
+            'mse_resid'.
         is_sigma_clip (bool, optional): Whether to use sigma clipping to
             remove outliers. Defaults to False.
         sigma (float, optional): The sigma value to use for sigma clipping.
             Defaults to 3.0.
 
     Returns:
-        dict: The best combination of features and the corresponding OLS
-            results.
+        tuple: (best_combination, best_results), where best_results is the
+            OLS result (as returned by get_OLS_nd) of the best combination;
+            with return_more, also the dict of every combination's results,
+            the rank array and the metric values of all combinations.
     """
 
     def get_metric(results, metric='mse_resid'):
+        '''Extract the comparison metric from an OLS result object.'''
         if metric == 'mse_resid':
             return results.mse_resid
         elif metric == 'r2':
@@ -103,10 +109,14 @@ def search_combination_RF_cls(X,
                               param_distributions=None,
                               drop_estimator=False,
                               CVS_kwargs=None):
-    """Search for the best combination of features using RF.
+    """Search for the best combination of features using a classification random forest.
+
+    Each candidate combination is scored by a cross-validated random forest
+    search (get_RF_CVS with problem_type 'classification'); the result of
+    each combination is kept as a CVBest wrapper.
 
     Args:
-        x (np.ndarray): The features to use for training.
+        X (np.ndarray): The features to use for training.
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
@@ -115,11 +125,24 @@ def search_combination_RF_cls(X,
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
         metric (str, optional): The metric to use for selecting the best
-            combination. Defaults to 'balanced_accuracy'.
+            combination: 'balanced_accuracy' or 'accuracy'. Defaults to
+            'balanced_accuracy'.
+        CVS_method (str): Hyperparameter-search method ('grid' or 'random')
+            forwarded to get_RF_CVS.
+        param_grid: Parameter grid for the grid search; 'basic' selects a
+            predefined grid. Forwarded to get_RF_CVS.
+        param_distributions: Parameter distributions for the random search.
+            Forwarded to get_RF_CVS.
+        drop_estimator (bool, optional): Whether to drop the fitted best
+            estimator from the CVBest results. Defaults to False.
+        CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
+            forwarded to the search in get_RF_CVS.
 
     Returns:
-        dict: The best combination of features and the corresponding OLS
-            results.
+        tuple: (best_combination, best_results), where best_results is the
+            CVBest of the best combination; with return_more, also the dict
+            of every combination's results, the rank array and the metric
+            values of all combinations.
     """
 
     if CVS_kwargs is None:
@@ -185,10 +208,14 @@ def search_combination_RF_reg(X,
                               param_distributions=None,
                               drop_estimator=False,
                               CVS_kwargs=None):
-    """Search for the best combination of features using RF.
+    """Search for the best combination of features using a regression random forest.
+
+    Each candidate combination is scored by a cross-validated random forest
+    search (get_RF_CVS with problem_type 'regression'); the result of each
+    combination is kept as a CVBest wrapper.
 
     Args:
-        x (np.ndarray): The features to use for training.
+        X (np.ndarray): The features to use for training.
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
@@ -197,11 +224,24 @@ def search_combination_RF_reg(X,
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
         metric (str, optional): The metric to use for selecting the best
-            combination. Defaults to 'mse_resid'.
+            combination: 'mse_resid' (scored as neg_mean_squared_error) or
+            'r2'. Defaults to 'mse_resid'.
+        CVS_method (str): Hyperparameter-search method ('grid' or 'random')
+            forwarded to get_RF_CVS.
+        param_grid: Parameter grid for the grid search; 'basic' selects a
+            predefined grid. Forwarded to get_RF_CVS.
+        param_distributions: Parameter distributions for the random search.
+            Forwarded to get_RF_CVS.
+        drop_estimator (bool, optional): Whether to drop the fitted best
+            estimator from the CVBest results. Defaults to False.
+        CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
+            forwarded to the search in get_RF_CVS.
 
     Returns:
-        dict: The best combination of features and the corresponding OLS
-            results.
+        tuple: (best_combination, best_results), where best_results is the
+            CVBest of the best combination; with return_more, also the dict
+            of every combination's results, the rank array and the metric
+            values of all combinations.
     """
 
     if CVS_kwargs is None:
@@ -261,10 +301,18 @@ def search_combination_RF_reg(X,
 # best score is the CV score
 # TODO: deal with when best score is not available
 class CVBest:
+    """Slim wrapper around a fitted cross-validation search.
+
+    Keeps only the best CV score (best_score_) and, unless drop_estimator
+    was set, the best estimator refit on the whole dataset
+    (best_estimator_).
+    """
 
     def __init__(self, cvs, drop_estimator=False):
+        """Store the best score of the fitted search; keep its best estimator unless drop_estimator is True."""
         self.best_score_ = cvs.best_score_
         self.best_estimator_ = None if drop_estimator else cvs.best_estimator_
 
     def __repr__(self):
+        """Show the stored best score and best estimator."""
         return f'CVBest(\n    best_score={self.best_score_}, \n    best_estimator={self.best_estimator_}\n)'

@@ -1,3 +1,5 @@
+'''Weighted descriptive statistics: quantile, median, mean, standard deviation, and the standard errors of these estimators.'''
+
 from functools import wraps
 
 import numpy as np
@@ -8,22 +10,33 @@ from .Bcorner import quantile as _quantile
 # TODO: in batch by axis
 
 def xw_asarray_wrapper(func):
+    '''Decorator for weighted-statistic functions: converts the x and w
+    arguments to ndarrays with np.asarray (leaving w as None when not given)
+    before calling func.'''
     @wraps(func)
     def wrapper(x, w=None, **kwargs):
+        """Call the decorated function on asarray-converted x and w."""
         w = np.asarray(w) if w is not None else None
         x = np.asarray(x)
         return func(x, w=w, **kwargs)
     return wrapper
 
 def quantile(x, w=None, q=0.5, **kwargs):
+    '''Weighted quantile of x at level(s) q, computed with the Bcorner
+    weighted-quantile estimator (kwargs are forwarded to it); returns an
+    ndarray.'''
     return np.array(_quantile(x, q, w, **kwargs)[0])
 
 
 def median(x, w=None):
+    '''Median of x, or the weighted median (the q = 0.5 weighted quantile)
+    when weights are given.'''
     return np.median(x) if w is None else quantile(x, w=w, q=0.5)
 
 @xw_asarray_wrapper
 def mean(x, w=None, axis=None, keepdims=False):
+    '''(Weighted) mean of x along axis; with weights, x and w are broadcast
+    against each other and averaged with np.average.'''
     if w is None:
         return np.mean(x, axis=axis, keepdims=keepdims)
     else:
@@ -36,6 +49,8 @@ def std(x,
         ddof=0,
         axis=None):  # sourcery skip: remove-unnecessary-else
     '''
+    (Weighted) standard deviation of x along axis.
+
     Note that the w here is considered as reliability weights.
     However, the weights in DescrStatsW is frequency weights.
 
@@ -63,6 +78,8 @@ def std(x,
 
 def std_mean(x, w=None, ddof=0):
     '''
+    Standard error of the (weighted) mean: std / sqrt(N_eff).
+
     The ddof only affects the estimation of std
     We use the effect sample size as the denominator
     https://en.wikipedia.org/wiki/Design_effect#Effective_sample_size
@@ -72,6 +89,12 @@ def std_mean(x, w=None, ddof=0):
 
 
 def std_median(x, w=None, **kde_kwargs):
+    '''
+    Standard error of the (weighted) median, estimated from a kernel density
+    fit of x: 1 / (2 f(m) sqrt(N_eff)), with f the fitted PDF evaluated at
+    the weighted median m and N_eff the effective sample size. kde_kwargs are
+    forwarded to sklearn's KernelDensity; returns NaN when the median is NaN.
+    '''
     kde = KernelDensity(**kde_kwargs).fit(x.reshape(-1, 1), sample_weight=w)
     m = median(x, w)
     if np.isnan(m):
@@ -83,6 +106,9 @@ def std_median(x, w=None, **kde_kwargs):
 
 def std_std(x, w=None, ddof=0):
     '''
+    Standard error of the (weighted) sample standard deviation (Gaussian
+    approximation): std * sqrt((N_eff**2 - 1) / (N_eff - ddof)**2 - 1) / 2.
+
     The ddof only affects the estimation of std
     We use the effect sample size as the denominator
     '''
@@ -92,6 +118,7 @@ def std_std(x, w=None, ddof=0):
 
 
 def get_effect_sample_size(w, axis=None):
+    '''Effective sample size of the weights w along axis: (sum w)**2 / sum(w**2).'''
     V1 = np.sum(w, axis=axis)
     V2 = np.sum(w**2, axis=axis)
     return V1**2 / V2

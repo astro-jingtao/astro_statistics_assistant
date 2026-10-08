@@ -1,3 +1,5 @@
+"""Supervised projections based on linear discriminant analysis (LDA)."""
+
 import numpy as np
 from scipy import linalg
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
@@ -11,17 +13,21 @@ def get_LDA_projection(x,
                        use_transform=True,
                        return_more=False,
                        LDA_kwargs=None):
-    """Get the projection of the data onto the first n_components of LDA.
+    """Project data onto the leading LDA components.
 
     Args:
         x (np.ndarray): The data to project.
         y (np.ndarray): The labels to use for training the LDA.
         n_components (int): The number of components to project onto.
-        return_more (bool): Whether to return more information.
+        use_transform (bool): If True (default), project with lda.transform;
+            otherwise project with the full lda.scalings_ matrix.
+        return_more (bool): Whether to also return the fitted LDA object.
+        LDA_kwargs (dict): Extra keyword arguments for
+            sklearn.discriminant_analysis.LinearDiscriminantAnalysis.
 
     Returns:
         np.ndarray: The projection of the data onto the first n_components of
-            LDA.
+            LDA; with return_more, (x_projected, lda).
     """
     if LDA_kwargs is None:
         LDA_kwargs = {}
@@ -40,6 +46,16 @@ def get_LDA_projection(x,
         return x_projected
 
 def lda_loop(X, y, n_loop=2):
+    """Extract n_loop orthonormal LDA discriminant directions from X.
+
+    Each round fits a 1-component LDA on the data projected onto the null
+    space of the directions found so far, making the extracted directions
+    orthogonal in the original feature space.
+
+    Returns (basics_proj, basics_null): the (n_features, n_loop) matrix of
+    directions expressed in the original coordinates, and the orthonormal
+    basis of the remaining null space.
+    """
     basics_proj = np.zeros((X.shape[1], n_loop))
     X_proj = X.copy()
     basics_null = np.eye(X.shape[1])

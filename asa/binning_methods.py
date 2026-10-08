@@ -1,3 +1,5 @@
+'''Binning utilities: robust binned statistics, 2D map binning, per-bin statistic computation and empirical PDF estimation.'''
+
 from functools import partial
 
 import numpy as np
@@ -13,6 +15,9 @@ _range = range
 
 def binned_statistic_robust(x, values, statistic='mean', bins=10, range=None):
     '''
+    scipy.stats.binned_statistic with non-finite samples (NaN/inf in x or
+    values) excluded; binnumber is -1 for the excluded samples.
+
     Deal with the nan and inf:
         statistic_res: ignore
         bin_edges: ignore
@@ -40,6 +45,10 @@ def binned_statistic_2d_robust(x,
                                bins=10,
                                range=None):
     '''
+    scipy.stats.binned_statistic_2d with non-finite samples (NaN/inf in x, y
+    or values) excluded; binnumber has shape (2, N) with -1 for the excluded
+    samples.
+
     Note that expand_binnumbers is always True
     '''
 
@@ -67,6 +76,28 @@ def binned_statistic_2d_robust(x,
 
 
 def bin_2d(x, y, z, bins=10, range=None, min_data=0):
+    """
+    Bin z against (x, y) and return the per-bin mean as a 2D map.
+
+    Parameters
+    ----------
+    x, y, z : array_like
+        Sample coordinates and values.
+    bins, range : optional
+        Forwarded to scipy.stats.binned_statistic_2d.
+    min_data : int, optional
+        Bins with at most this many samples are set to NaN. Default is 0.
+
+    Returns
+    -------
+    X, Y : ndarray
+        Meshgrid of the bin centers, matching the orientation of Z.
+    Z : ndarray
+        Mean of z per bin, transposed to the meshgrid orientation (NaN in
+        empty or insufficiently populated bins).
+    x_edges, y_edges : ndarray
+        The bin edges.
+    """
     # TODO: support with weights, support more statistic
     Z, x_edges, y_edges, _ = binned_statistic_2d(x,
                                                  y,
@@ -99,6 +130,8 @@ def bin_1d(x,
            min_data=1):
     # TODO: count
     '''
+    Bin y (and optionally x) statistics per bin of x.
+
     input:
         x_statistic, List[str]:
             'mean', 'median', 'std', 'std_mean', 'std_median', 'std_std', 'q:x' (x is a number between 0 and 1)
@@ -107,10 +140,22 @@ def bin_1d(x,
         bins, int:
             The number of bins.
         quantile, bool:
-            If True, the binning is done in quantiles.
+            If True, the binning is done in quantiles (equal-population bins).
+        weights:
+            Sample weights forwarded to the per-bin statistics.
+        range:
+            Range of the bins, as in np.histogram.
+        min_data:
+            Bins with at most this many samples get NaN statistics.
         
     notes:
-        ...
+        x_statistic defaults to [] and y_statistic to ['mean'];
+        bins with at most min_data samples get NaN statistics.
+
+    returns:
+        center, edges, bin_index, statistic
+        statistic is a dict with one ndarray per requested statistic,
+        keyed 'x_<name>' / 'y_<name>'.
     '''
 
     if x_statistic is None:
@@ -175,6 +220,7 @@ def bin_1d(x,
 
 
 def get_stat_method(stat_name):
+    """Map a statistic name to the corresponding weighted-statistic callable; 'q:<x>' maps to the weighted quantile at x."""
     mapper = {
         'mean': w.mean,
         'median': w.median,
@@ -284,6 +330,28 @@ def get_epdf(x,
 
 
 def get_epdf_func(x, bins=10, range=None, weights=None, return_data=False):
+    """
+    Return a nearest-neighbour interpolator of the empirical PDF of x.
+
+    The (optionally weighted, density-normalized) histogram is extended with
+    zero-density points one bin spacing beyond each end, then interpolated
+    with kind='nearest' and fill_value='extrapolate', so the estimated PDF
+    decays to zero outside the data range.
+
+    Parameters
+    ----------
+    x, bins, range, weights :
+        As in np.histogram.
+    return_data : bool, optional
+        If True, also return the extended bin centers and PDF values used
+        for the interpolation. Default is False.
+
+    Returns
+    -------
+    f : callable
+        The interp1d estimator of the PDF (or (f, bin_centers_ext, pdf_ext)
+        when return_data is True).
+    """
     pdf, bin_edges = np.histogram(x,
                                   bins=bins,
                                   range=range,

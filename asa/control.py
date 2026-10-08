@@ -1,3 +1,5 @@
+"""Distribution control: subsample 1D samples so that their binned distribution matches a target."""
+
 import numpy as np
 from scipy.stats import binned_statistic
 
@@ -38,7 +40,7 @@ def control_1d(x_A,
         If None, the range will be computed based on the minimum and maximum of the union
         set of `x_A` and `x_B`. Default is None.
     P_atol : float, optional
-        Absolute tolerance for 'match_P' mode, default is 0, only used when mode is 'match_P'.
+        Absolute tolerance for 'match_P' mode, default is 1e-3, only used when mode is 'match_P'.
     P_rtol : float, optional
         Relative tolerance for 'match_P' mode, default is 0, only used when mode is 'match_P'.
 
@@ -133,6 +135,23 @@ def control_1d(x_A,
 
 
 def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0):
+    """
+    Subsample x_parent so that its binned distribution matches a target probability distribution.
+
+    P_target (bin probabilities, normalized internally to sum to 1) is
+    matched by searching for the largest total sample count whose per-bin
+    cap min(N_parent, count * P_target) still reproduces P_target within the
+    given tolerances; the actual index selection is delegated to
+    match_N_1d.
+
+    Returns the indices of the selected samples.
+
+    Raises
+    ------
+    ValueError
+        If a bin with non-zero target probability has no data in x_parent,
+        or if no subsample matches P_target within the tolerances.
+    """
 
     x_parent = np.asarray(x_parent)
     P_target = np.asarray(P_target)
@@ -162,6 +181,22 @@ def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0):
 
 
 def match_N_1d(x_parent, N_target, edges):
+    """
+    Randomly subsample x_parent to given per-bin counts.
+
+    Within each bin (the last bin includes its right edge), exactly
+    N_target[i - 1] samples are drawn without replacement with
+    np.random.choice; the per-bin selections are combined into one index
+    array.
+
+    Returns the indices of the selected samples.
+
+    Raises
+    ------
+    ValueError
+        If N_target does not contain only integers, or if a bin holds fewer
+        samples than N_target requires.
+    """
 
     x_parent = np.asarray(x_parent)
     N_target = np.asarray(N_target)
@@ -203,6 +238,7 @@ def match_N_1d(x_parent, N_target, edges):
 
 #TODO: to implement
 def match_N_nd(x_parent, N_target, edges):
+    """Not implemented yet: subsample an N-dimensional sample to given per-bin counts."""
 
     x_parent = np.asarray(x_parent)
     N_target = np.asarray(N_target)

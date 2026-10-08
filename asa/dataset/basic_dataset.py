@@ -1,3 +1,14 @@
+'''Basic column-oriented dataset on top of a pandas DataFrame.
+
+This module provides BasicDataset, a column-style wrapper around a pandas
+DataFrame with per-column metadata (labels, units, unit labels and ranges)
+and name-based data access. Column names support the '{op}@{name}'
+transformed-column syntax (ops mapped by OP_MAP / OP_MAP_LABEL) and the
+'{name}_snr' / '{name}_err' postfix conventions; subsamples can be given as
+None, a bool array, or a string naming a bool column or an inequality
+expression (parsed by inequality_utlis).
+'''
+
 from typing import Callable, Dict, List, Union
 
 import astropy.units as u
@@ -16,6 +27,20 @@ _range = range
 
 
 class BasicDataset:
+    '''Column-oriented wrapper around a pandas DataFrame with per-column metadata.
+
+    The data live in self.data (a pandas DataFrame, one column per variable),
+    while per-column configuration is stored in dict attributes keyed by
+    column name: labels (display labels), units (astropy units), unit_labels
+    (unit display strings) and ranges (plot ranges).
+
+    Besides plain column names, name-based access also accepts:
+        '{op}@{name}': transformed column, e.g. 'log10@mass' applies
+            OP_MAP['log10'] to column 'mass' (OP_MAP_LABEL maps the op to a
+            label prefix).
+        '{name}_{snr_postfix}' / '{name}_{err_postfix}': signal-to-noise and
+            uncertainty names derived from '{name}'.
+    '''
 
     # TODO: auto complete for self['x']
     # TODO: DF to AASTeX tabel. Maybe ref to: https://github.com/liuguanfu1120/Excel-to-AASTeX/blob/main/xlsx-to-AAS-table.ipynb
@@ -43,6 +68,24 @@ class BasicDataset:
                  units: Union[Dict, List, None] = None,
                  snr_postfix='snr',
                  err_postfix='err') -> None:
+        '''
+        Initialize the dataset.
+
+        data: pd.DataFrame or array-like
+            A DataFrame is stored as is (and renamed when names is given);
+            anything else is passed to pd.DataFrame(data, columns=names).
+
+        names: list of str or None
+            Column names; if None, taken from the DataFrame columns, or
+            generated as 'x0', 'x1', ...
+
+        labels, ranges, unit_labels, units: dict, list or None
+            Per-column configuration keyed by column name (dict) or aligned
+            positionally with names (list); None means no configuration.
+
+        snr_postfix, err_postfix: str
+            Postfixes of the '{name}_snr' / '{name}_err' naming conventions.
+        '''
 
         # self.names: np.ndarray
 
@@ -74,6 +117,11 @@ class BasicDataset:
         self.units = self._init_parameter(units, 'units', names)
 
     def _init_parameter(self, parameter, parameter_name, names):
+        '''Normalize a per-column config parameter to a dict.
+
+        A dict is returned as is, a list is zipped with names, None becomes
+        an empty dict, and anything else raises ValueError.
+        '''
 
         if isinstance(parameter, dict):
             return parameter
@@ -86,19 +134,38 @@ class BasicDataset:
 
     @property
     def names(self):
+        '''Column names as a numpy unicode array.'''
         return np.asarray(self.data.columns, dtype='<U64')
 
     @property
     def shape(self):
+        '''Shape of the underlying DataFrame.'''
         return self.data.shape
 
     def __iter__(self):
+        '''Iterate over the column names.'''
         return iter(self.data.columns)
 
     def __contains__(self, key):
+        '''Return True if key is a column name.'''
         return key in self.data.columns
 
     def __getitem__(self, key) -> Union[pd.DataFrame, pd.Series]:
+        '''
+        Select data by column name or by positional index.
+
+        key: str or list of str
+            Column selection; returns a pd.Series (str) or a pd.DataFrame
+            (list of str).
+
+        tuple of (rows, columns)
+            iloc-style selection; the column part may also be a column name
+            or a list of names. Returns whatever DataFrame.iloc yields for
+            the combination (scalar, pd.Series or pd.DataFrame).
+
+        other
+            Passed to self.data.iloc as row selection.
+        '''
 
         if isinstance(key, tuple):
             if len(key) != 2:
@@ -126,6 +193,15 @@ class BasicDataset:
             return self.data.iloc[key]
 
     def __setitem__(self, key, value) -> None:
+        '''
+        Assign by column name or by positional index.
+
+        A str key updates an existing column, or adds a new column (via
+        add_col) when the name is unknown. A list-of-str key updates the
+        existing columns and adds the missing ones. Tuple keys follow
+        __getitem__ (rows, columns; the column part may be names), and any
+        other key is a row selection passed to self.data.iloc.
+        '''
 
         k2_idx: Union[int, List[int]]
 
@@ -179,9 +255,11 @@ class BasicDataset:
             self.data.iloc[key] = value
 
     def __repr__(self) -> str:
+        '''Return str(self).'''
         return self.__str__()
 
     def __str__(self) -> str:
+        '''Return a short multi-line summary (shape, names, labels).'''
         summary_string = "" + 'Dataset summary:\n'
         summary_string += f'  Data shape: {self.shape}\n'
         summary_string += f'  Names: {self.names}\n'
@@ -190,35 +268,49 @@ class BasicDataset:
         return summary_string
 
     def update_labels(self, labels_dict) -> None:
+        '''Update self.labels from a {name: label} dict.'''
         self.labels.update(labels_dict)
 
     def update_unit_labels(self, unit_labels_dict) -> None:
+        '''Update self.unit_labels from a {name: unit label} dict.'''
         self.unit_labels.update(unit_labels_dict)
 
     def update_names(self, names_dict) -> None:
+        '''Rename columns in place from an {old name: new name} dict.'''
         self.data.rename(columns=names_dict, inplace=True)
 
     def update_ranges(self, ranges_dict) -> None:
+        '''Update self.ranges from a {name: range} dict.'''
         self.ranges.update(ranges_dict)
 
     def update_units(self, units_dict) -> None:
+        '''Update self.units from a {name: astropy unit} dict.'''
         self.units.update(units_dict)
 
     def summary(self, stats_info=False) -> None:
+        '''Print the dataset summary; with stats_info=True also print
+        self.data.describe().'''
         print(str(self))
         if stats_info:
             print(self.data.describe())
 
     def add_col(self, new_cols, new_names) -> None:
         '''
-        Input:
-            new_cols: scaler, array-like, or list (or tuple) of scaler or array-like
-                      if list (or tuple) with length (n_features, ), each element should be array-like. If want to add multiple columns with unit, can only use this 
-                      format.
-                      
-            new_names: str or list of str, (n_features, )
+        Add new column(s) to the dataset.
 
-        Add new columns to the dataset
+        new_cols: scalar, array-like, or list (or tuple) of scalar or array-like
+            A list (or tuple) of length (n_features, ) adds one column per
+            element; it is the only way to add multiple columns carrying
+            units. Otherwise a scalar fills one column, a 1D array-like must
+            match the dataset length, and a 2D array-like must match it in
+            rows and in the number of columns.
+
+        new_names: str or list of str, (n_features, )
+            Names of the new column(s); must not already exist.
+
+        An astropy Quantity can only be added as a single column, and only
+        when the unit of the target name is declared in self.units; it is
+        converted to that unit and stored as plain values.
         '''
 
         new_names = string_to_list(new_names)
@@ -278,6 +370,12 @@ class BasicDataset:
         self.data.loc[:, new_names] = new_cols
 
     def add_row(self, new_rows) -> None:
+        '''
+        Append row(s) to the dataset and reset the row index.
+
+        The input is normalized with np.atleast_2d, so a flat list
+        [v1, v2, ...] means one row to append, not one column.
+        '''
         # atleast_2d so a flat single row ([v1, v2, ...]) is not mistaken
         # for one column of several rows by pd.DataFrame
         new_rows = np.atleast_2d(np.asarray(new_rows))
@@ -288,7 +386,7 @@ class BasicDataset:
 
     def del_col(self, key) -> None:
         '''
-        deleta the data by index or name.
+        Delete column(s) by column name or positional index.
         '''
         if is_string_or_list_of_string(key):
             names_list = list(self.names)
@@ -301,27 +399,40 @@ class BasicDataset:
             self._del_col(key)
 
     def _del_col(self, key):
+        '''Drop column(s) by positional index (helper of del_col).'''
         # self.data in a Pandas DataFrame
         self.data.drop(self.names[key], axis=1, inplace=True)
 
     def del_row(self, nrow) -> None:
+        '''Delete row(s) by positional index and reset the row index.'''
         self.data.drop(nrow, axis=0, inplace=True)
         # reindex
         self.data.reset_index(drop=True, inplace=True)
 
     def remove_snr_postfix(self, name) -> str:
+        '''Strip the '_{snr_postfix}' suffix from a name; raise ValueError
+        when the name does not end with it.'''
         if name.endswith(f'_{self.snr_postfix}'):
             return name[:-len(self.snr_postfix) - 1]
         else:
             raise ValueError(f'{name} does not end with _{self.snr_postfix}')
 
     def remove_err_postfix(self, name) -> str:
+        '''Strip the '_{err_postfix}' suffix from a name; raise ValueError
+        when the name does not end with it.'''
         if name.endswith(f'_{self.err_postfix}'):
             return name[:-len(self.err_postfix) - 1]
         else:
             raise ValueError(f'{name} does not end with _{self.err_postfix}')
 
     def is_legal_name(self, name) -> bool:
+        '''
+        Check whether a name resolves to data in this dataset.
+
+        Recognizes the '{op}@{name}' transform syntax (op must be in OP_MAP)
+        and the '_{snr_postfix}' / '_{err_postfix}' suffixes, applied
+        recursively, falling back to membership in the column names.
+        '''
         if name.endswith(f'_{self.snr_postfix}'):
             return self.is_legal_name(self.remove_snr_postfix(name))
         elif name.endswith(f'_{self.err_postfix}'):
@@ -337,7 +448,18 @@ class BasicDataset:
                          subsample=None,
                          with_unit=False) -> np.ndarray:
         '''
-        with_unit:
+        Return the data of one column as a numpy array, after subsampling.
+
+        name: str
+            A plain column name; '{op}@{name}' for a transformed column
+            (e.g. 'log10@x'); or a name with '_{snr_postfix}' /
+            '_{err_postfix}' postfix to get the signal-to-noise ratio or the
+            uncertainty (see get_snr_by_name / get_err_by_name).
+
+        subsample: None, str or ndarray
+            Passed to get_subsample; None uses all samples.
+
+        with_unit: bool
             If True, return the data with unit
             If False, return the data without unit
             Ignored when get snr, err, or with operation
@@ -363,14 +485,16 @@ class BasicDataset:
 
     def get_snr_by_name(self, snr_name: str) -> np.ndarray:
         '''
-        input:
-            snr_name: string
+        Return the signal-to-noise ratio (snr) of a column as a numpy array.
+
+        snr_name: str
             in format: [{op}@]{data_name}_{snr_postfix}
             [] means optional
-        
-        return:
-            snr: np.ndarray
-            The snr of {op}({data_name})
+
+        If the name itself is a column, return it directly. Otherwise the snr
+        is derived as |{data_name}| / '{data_name}_{err_postfix}' when that
+        err column exists, or propagated through the op by OP_SNR_MAP for
+        '{op}@' names; a ValueError is raised if neither can be found.
         '''
         if '@' in snr_name:
             op, snr_name = snr_name.split('@')
@@ -395,6 +519,18 @@ class BasicDataset:
                     )
 
     def get_err_by_name(self, err_name) -> np.ndarray:
+        '''
+        Return the uncertainty (err) of a column as a numpy array.
+
+        err_name: str
+            in format: [{op}@]{data_name}_{err_postfix}
+            [] means optional
+
+        If the name itself is a column, return it directly. Otherwise the err
+        is derived as |{data_name}| / '{data_name}_{snr_postfix}' when that
+        snr column exists, or propagated through the op by OP_ERR_MAP for
+        '{op}@' names; a ValueError is raised if neither can be found.
+        '''
 
         if '@' in err_name:
             op, err_name = err_name.split('@')
@@ -419,6 +555,8 @@ class BasicDataset:
                     )
 
     def get_data_by_names(self, names, subsample=None) -> np.ndarray:
+        '''Return a 2D array (n_samples, n_names) of the given columns,
+        optionally subsampled.'''
         return np.asarray([
             self.get_data_by_name(name, subsample=subsample) for name in names
         ]).T
@@ -429,6 +567,14 @@ class BasicDataset:
                           name,
                           with_unit=True,
                           op_bracket='{label}') -> str:
+        '''
+        Return the display label of one column name.
+
+        The label comes from self.labels (falling back to the name itself),
+        plus the unit label when with_unit is True and one is declared. For
+        '{op}@{name}' names the op label (OP_MAP_LABEL) is prefixed and the
+        base label is wrapped with op_bracket.
+        '''
         # sourcery skip: remove-unnecessary-else, swap-if-else-branches
 
         unit_label = self.get_unit_label_by_name(name) if with_unit else ''
@@ -445,6 +591,7 @@ class BasicDataset:
                             names,
                             with_unit=True,
                             op_bracket='{label}') -> List[str]:
+        '''Return the display labels of the given column names.'''
         return [
             self.get_label_by_name(name,
                                    with_unit=with_unit,
@@ -454,14 +601,25 @@ class BasicDataset:
     glns = get_labels_by_names
 
     def get_unit_by_name(self, name) -> u.Unit:
+        '''Return the declared astropy unit of a name, or 1 (dimensionless)
+        when no unit is declared.'''
         return self.units.get(name, 1)
 
     def get_unit_label_by_name(self, name):
+        '''Return the unit display string of a name ('{op}@' prefix stripped),
+        or '' when none is declared.'''
         if '@' in name:
             _, name = name.split('@')
         return self.unit_labels.get(name, '')
 
     def get_range_by_name(self, name):
+        '''
+        Return the range [min, max] declared for a name, or None.
+
+        For '{op}@{name}' names, an explicit entry under the full name wins;
+        otherwise the base name's range is mapped through the op (None when
+        the base range is missing or the transformed limits are bad values).
+        '''
         # sourcery skip: last-if-guard, remove-unnecessary-else
         if '@' in name:
             if name in self.ranges:
@@ -487,6 +645,15 @@ class BasicDataset:
             self,
             subsample: Union[None, str, np.ndarray],
             debug=False) -> np.ndarray:  # sourcery skip: lift-return-into-if
+        '''
+        Normalize a subsample specification to a boolean ndarray.
+
+        subsample: None, str or ndarray
+            None selects all samples; a str is a bool column name or an
+            inequality expression (see string_to_subsample); an integer
+            ndarray is interpreted as row indices; a bool ndarray is used
+            as is.
+        '''
         _subsample: np.ndarray
         # TODO: 0, 1 to bool
 
@@ -506,11 +673,20 @@ class BasicDataset:
         return _subsample
 
     def index_to_bool_subsample(self, index) -> np.ndarray:
+        '''Return an all-False bool mask with True at the given row indices.'''
         _subsample = np.zeros(self.data.shape[0]).astype(bool)
         _subsample[index] = True
         return _subsample
 
     def string_to_subsample(self, string, debug=False) -> np.ndarray:
+        '''
+        Convert a string to a boolean subsample.
+
+        A legal column name gives that column cast to bool; any other string
+        must be an inequality expression (optionally combined with & / |),
+        evaluated by inequality_to_subsample. Anything else raises
+        ValueError.
+        '''
         # sourcery skip: lift-return-into-if, remove-unnecessary-else
 
         if not self.is_legal_name(string):
@@ -529,9 +705,21 @@ class BasicDataset:
                          as_bool=False,
                          input_subsample=None) -> np.ndarray:
         '''
+        Draw a random subsample without replacement.
+
         N: int or float
             If > 1, the number of samples to be selected
             If < 1, the fraction of samples to be selected
+
+        as_bool: bool
+            If True, return a boolean mask; if False (default), the selected
+            row indices.
+
+        input_subsample: None, str or ndarray
+            Subsample to draw from (see get_subsample); None draws from all
+            samples.
+
+        Raises ValueError when N exceeds the number of available samples.
         '''
 
         input_subsample = self.get_subsample(input_subsample)
@@ -556,6 +744,15 @@ class BasicDataset:
     def inequality_to_subsample(self,
                                 inequality_string,
                                 debug=False) -> np.ndarray:
+        '''
+        Evaluate a (possibly combined) inequality string to a bool subsample.
+
+        The string is split on ~, &, | and brackets by parse_and_or; legal
+        column names are replaced by their bool columns, every other token is
+        evaluated as a single inequality (inequality_to_subsample_single),
+        and the combined expression is then evaluated. With debug=True the
+        intermediate parse results are printed.
+        '''
         meta_inequality_list = parse_and_or(inequality_string)
         if debug:
             print("meta_inequality_list:", meta_inequality_list)
@@ -591,7 +788,11 @@ class BasicDataset:
                                        inequality_string,
                                        debug=False) -> np.ndarray:
         '''
-        Return the subsample according to the inequality string.
+        Return the bool subsample of a single inequality string.
+
+        Chained inequalities ('a > b > c') are applied pairwise, and operands
+        may be column names or arithmetic expressions of them (parsed by
+        parse_op). With debug=True the intermediate parses are printed.
         '''
         if debug:
             print("inequality_to_subsample_single begin")
@@ -651,8 +852,34 @@ class BasicDataset:
         subsample=None
     ) -> Union[tuple[List, List], tuple[List, List, Union[List, np.ndarray]]]:
         """
-        list_reshape: 
-            return subsample_each and title_each in shape defined by list_reshape. Only works when use one name.
+        Return one bool subsample and one title per bin of the given name(s).
+
+        names: str or list of str (length 1 or 2)
+            The column(s) whose values are binned; more than two names raise
+            ValueError.
+
+        bins: int
+            Number of bins, passed to the robust binned statistic.
+
+        title_ndigits: int
+            Number of digits used to format bin edges in the titles.
+
+        return_edges: bool
+            If True, also return the bin edges.
+
+        list_shape: list of int or None
+            Reshape subsample_each and title_each into this nested-list shape
+            (see list_reshape).
+
+        range: tuple or None
+            Binning range; None lets the robust binned statistic choose.
+
+        subsample: None, str or ndarray
+            Base subsample every bin mask is intersected with.
+
+        Returns (subsample_each, title_each), plus the bin edges when
+        return_edges is True (one edge array for one name, a list of two for
+        two names). Titles look like '{label}: [e_min, e_max)'.
         """
 
         title_each: List = []
@@ -717,6 +944,13 @@ class BasicDataset:
                                       names,
                                       string_format='.2f',
                                       with_unit=True) -> str:
+        '''
+        Format a linear combination of columns as a display string.
+
+        Builds strings like '0.50 label_a - 1.20 label_b' from coefficients
+        and names, using each column's display label (with unit unless
+        with_unit is False) and string_format for the numbers.
+        '''
         # TODO: constant term
         lc_str = f'{coefficients[0]:{string_format}} {self.get_label_by_name(names[0], with_unit=with_unit)}'
         for this_c, this_n in zip(coefficients[1:], names[1:]):
@@ -728,4 +962,10 @@ class BasicDataset:
                                     names,
                                     func_name,
                                     with_unit=True) -> str:
+        '''
+        Format a function of columns as a display string.
+
+        Returns '{func_name}({label_1}, {label_2}, ...)' using the display
+        labels of names (with unit unless with_unit is False).
+        '''
         return f'{func_name}({", ".join([self.get_label_by_name(name, with_unit=with_unit) for name in names])})'

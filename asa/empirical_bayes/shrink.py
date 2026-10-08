@@ -1,7 +1,18 @@
+"""Empirical-Bayes shrinkage estimators."""
+
 import numpy as np
 
 
 def shrink_gg(x_obs, x_err):
+    """
+    Shrink observed values towards the sample mean (Gaussian-Gaussian
+    empirical Bayes).
+
+    Assuming x_obs ~ N(z, x_err**2) with a N(mu, sigma**2) prior estimated
+    from the sample itself (Tweedie's formula with a normal marginal),
+    returns B * x_obs + (1 - B) * mu with B = (sigma**2 - x_err**2) /
+    sigma**2, where mu and sigma**2 are the mean and variance of x_obs.
+    """
     # Tweedie's formula when p(x_obs) is considered to be a normal distribution
     mu = np.mean(x_obs)
     sigma2 = np.var(x_obs)

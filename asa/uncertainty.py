@@ -1,4 +1,6 @@
 '''
+Analytic (first-order) error propagation for elementary operations, plus a Monte-Carlo alternative.
+
 https://en.wikipedia.org/wiki/Propagation_of_uncertainty
 '''
 
@@ -14,6 +16,15 @@ def sample_based_propagation(func,
                              args_pos=None,
                              kwargs_key=None,
                              n_samples=100):
+    '''
+    Propagate uncertainties through func by Monte Carlo sampling.
+
+    Each positional index in args_pos and each key in kwargs_key must
+    reference a (value, error) pair within args/kwargs; every such value is
+    replaced by n_samples Gaussian draws of shape (n_samples,) + value.shape
+    and func is called once with the sampled arguments, so func must
+    broadcast over the leading sample axis.
+    '''
 
     if args_pos is None:
         args_pos = []
@@ -53,7 +64,7 @@ def sample_based_propagation(func,
 def log(x, x_err, with_value=False):
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
-    caluculate the error of log(x)
+    calculate the error of log(x)
     |x_err/x|
     '''
     if with_value:
@@ -64,7 +75,7 @@ def log(x, x_err, with_value=False):
 def log10(x, x_err, with_value=False):
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
-    caluculate the error of log10(x)
+    calculate the error of log10(x)
     |x_err/(log(10) * x)|
     '''
     if with_value:
@@ -74,16 +85,16 @@ def log10(x, x_err, with_value=False):
 
 def log10_snr(x, x_snr):
     '''
-    caluculate the snr of log10(x)
+    calculate the snr of log10(x)
     
-    |log10(x) * (x_snr * log(10)|
+    |log10(x) * x_snr * log(10)|
     '''
     return np.log10(x) * (x_snr * np.log(10))
 
 
 def exp(x, x_err, with_value=False):
     '''
-    caluculate the error of exp(x)
+    calculate the error of exp(x)
     
     |x_err * exp(x)|
     '''
@@ -96,7 +107,7 @@ def exp(x, x_err, with_value=False):
 
 def power(x, x_err, a=1, with_value=False):
     '''
-    caluculate the error of x**a
+    calculate the error of x**a
     
     |a * x**(a-1) * x_err|
     '''
@@ -112,7 +123,7 @@ def power(x, x_err, a=1, with_value=False):
 
 def power_snr(x, x_snr, a=1):
     '''
-    caluculate the snr of x**a
+    calculate the snr of x**a
     
     |x_snr/a|
     '''
@@ -120,10 +131,12 @@ def power_snr(x, x_snr, a=1):
 
 
 def square(x, x_err, with_value=False):
+    '''Error of x**2, as a special case of power.'''
     return power(x, x_err, a=2, with_value=with_value)
 
 
 def square_snr(x, x_snr):
+    '''SNR of x**2, as a special case of power_snr.'''
     return power_snr(x, x_snr, a=2)
 
 

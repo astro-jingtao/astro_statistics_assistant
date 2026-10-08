@@ -1,3 +1,5 @@
+"""Cross-validated hyperparameter tuning for random forests (optionally through sklearnex accelerated estimators)."""
+
 try:
     from sklearnex.ensemble import RandomForestClassifier as RandomForestClassifier_ex
     from sklearnex.ensemble import RandomForestRegressor as RandomForestRegressor_ex
@@ -17,6 +19,29 @@ def get_RF_CVS(X,
                param_grid='basic',
                param_distributions=None,
                CVS_kwargs=None):
+    """Run a cross-validated hyperparameter search for a random forest.
+
+    Uses the sklearnex random forest estimators when available (and USE_EX
+    is True), otherwise the plain sklearn ones; returns the fitted
+    GridSearchCV / RandomizedSearchCV object.
+
+    Args:
+        X (np.ndarray): The training features.
+        y (np.ndarray): The labels or target values.
+        problem_type (str): 'classification' or 'regression'.
+        CVS_method (str): 'grid' (GridSearchCV, the default) or 'random'
+            (RandomizedSearchCV).
+        param_grid: Parameter grid for the grid search; the string 'basic'
+            (the default) selects a predefined grid over n_estimators and
+            max_depth.
+        param_distributions: Parameter distributions for the random search.
+        CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
+            forwarded to the search class.
+
+    Raises:
+        ValueError: If problem_type or CVS_method is invalid, or the
+            required search parameters are missing.
+    """
 
     if CVS_kwargs is None:
         CVS_kwargs = {}

@@ -1,25 +1,59 @@
+'''Label containers and helpers for dataset display labels.
+
+Provides Labels, a dict-like container of per-column display labels and
+unit label strings, and _get_label_by_name, the shared helper that resolves
+a column name (including '{op}@{name}' transformed names) to its display
+label.
+'''
+
 from typing import Dict
 
 OP_MAP_LABEL: Dict[str, str] = {'log10': r'$\log$', 'square': ''}
 
 
 class Labels:
+    '''Dict-like container for column display labels and unit label strings.'''
 
     OP_MAP_LABEL = OP_MAP_LABEL
 
     def __init__(self,
                  labels: Dict[str, str] = None,
                  units: Dict[str, str] = None):
+        '''
+        Initialize the container.
+
+        labels: dict or None
+            Mapping of column name to display label.
+
+        units: dict or None
+            Mapping of column name to unit display string; stored as
+            self.unit_labels (display strings, not astropy units).
+        '''
         self.labels: Dict[str, str] = labels if labels is not None else {}
         self.unit_labels: Dict[str, str] = units if units is not None else {}
 
     def __getitem__(self, key):
+        '''Return the display label of a name (plain dict access).'''
         return self.labels[key]
 
     def __setitem__(self, key, value):
+        '''Set the display label of a name.'''
         self.labels[key] = value
 
     def get(self, name, with_unit=True, op_bracket='{label}') -> str:
+        '''
+        Return the display label for a column name.
+
+        with_unit: bool
+            If True (default), append the unit label of the name ('{op}@'
+            prefix stripped) when one is declared.
+
+        op_bracket: str
+            Format for the bracketed part of '{op}@{name}' labels; with the
+            default '{label}', 'log10@x' renders as '$\\log$[label of x]'.
+
+        Unlabeled names fall back to the name itself.
+        '''
 
         if with_unit:
             if '@' in name:
@@ -37,12 +71,15 @@ class Labels:
                                   op_map_label=self.OP_MAP_LABEL)
 
     def keys(self):
+        '''Return the keys of the underlying labels dict.'''
         return self.labels.keys()
 
     def values(self):
+        '''Return the values of the underlying labels dict.'''
         return self.labels.values()
 
     def items(self):
+        '''Return the items of the underlying labels dict.'''
         return self.labels.items()
 
 
@@ -52,6 +89,34 @@ def _get_label_by_name(name,
                        space_before_unit=True,
                        op_bracket='{label}',
                        op_map_label=None) -> str:
+    '''
+    Resolve a column name to its display label.
+
+    name: str
+        A plain column name or a '{op}@{name}' transformed name.
+
+    labels: dict
+        Mapping of column name to display label; missing entries fall back
+        to the name itself. An exact match of the full name (including any
+        '{op}@' prefix) wins directly.
+
+    unit_label: str
+        Unit label to append, after a space when space_before_unit is True
+        and the label is non-empty.
+
+    space_before_unit: bool
+        Whether to insert a space between label and unit label.
+
+    op_bracket: str
+        Format string for the bracketed part of transformed labels; the
+        '{label}' placeholder is replaced by the base label.
+
+    op_map_label: dict or None
+        Mapping of op to label prefix; defaults to OP_MAP_LABEL.
+
+    For '{op}@{name}', returns the op label, the base label formatted with
+    op_bracket, and the unit label. The result is stripped.
+    '''
 
     if op_map_label is None:
         op_map_label = OP_MAP_LABEL

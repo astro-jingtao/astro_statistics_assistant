@@ -1,3 +1,5 @@
+"""Plotting functions: binned trends, scatter plots, corner plots, contours, heatmaps, error bars, volcano plots, and confusion matrices."""
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.scale import scale_factory
@@ -264,6 +266,7 @@ def plot_trend(x,
 
 
 def _trend_get_y_statistic(method, args):
+    """Translate a trend interval method name (quantile/std/iqr/std_mean/std_median aliases) and its args into the list of `bin_1d` y-statistic keys, filling in default args when `args` is None; return (y_statistic, args)."""
     y_statistic = []
 
     if method is None:
@@ -298,6 +301,7 @@ def _trend_get_y_statistic(method, args):
 
 
 def _trend_get_lower_upper(y_bin, method, args, statistic):
+    """Return per-bin (lower, upper) interval bounds from the binned `statistic` dict: quantiles directly, std/std_mean/std_median as y_bin +/- args * std, and iqr as the q_low/q_up quantile fences extended by m * IQR."""
 
     # y_bin is needed for TREND_STD_ALIASES, TREND_STD_MEAN_ALIASES, and TREMD_STD_MEDIAN_ALIASES
 
@@ -325,6 +329,7 @@ def _trend_get_lower_upper(y_bin, method, args, statistic):
 def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
                     yerr_method, yerr_args, errorbar_kwargs, fbetween_method,
                     fbetween_args, fbetween_kwargs):
+    """Plot a trend as per-bin segments (`is_x_interval=True` mode of `plot_trend`): a horizontal line per x bin, per-bin x and y error bars, and a per-bin filled band between the fbetween bounds, skipping bins with bad values individually."""
 
     if y_bin is not None:
 
@@ -1073,6 +1078,33 @@ def plot_errorbar(x,
 
 
 def plot_volcano(x_lst, y, *, method='pearsonr', ax=None, **kwargs):
+    """
+    Plot a volcano plot of the correlation between each x and y.
+
+    For every array in `x_lst`, the correlation with `y` is computed by
+    `get_correlation_coefficients` with the chosen `method`; the statistic
+    is scattered against -log10(p-value), with the x-axis fixed to [-1, 1]
+    as expected for a correlation coefficient.
+
+    Parameters
+    ----------
+    x_lst : list of array_like
+        The variables whose correlation with y is tested.
+    y : array_like
+        The reference variable correlated against each entry of x_lst.
+    method : str, optional
+        The correlation method, one of 'pearsonr', 'spearmanr',
+        'kendalltau'. Default is 'pearsonr'.
+    ax : matplotlib.axes.Axes, optional
+        The axes to plot on. If None, uses the current axes.
+    **kwargs : dict
+        Additional keyword arguments passed to `ax.scatter`.
+
+    Returns
+    -------
+    ax : matplotlib.axes.Axes
+        The axes the volcano plot was drawn on.
+    """
     if ax is None:
         ax = plt.gca()
 

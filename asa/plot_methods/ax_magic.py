@@ -1,8 +1,23 @@
+"""Axes-level plotting helpers: full-span band fills and reference lines (straight and power-law)."""
+
 import numpy as np
 import matplotlib.pyplot as plt
 
 
 def ax_fill_between(y1, y2, *, ax=None, **kwargs):
+    """
+    Fill a horizontal band between y1 and y2 spanning the axes' current x-limits.
+
+    The x-limits are read before and restored afterwards so that the fill
+    does not move them.
+
+    Parameters:
+    - y1: float - The lower y bound of the band.
+    - y2: float - The upper y bound of the band.
+    - ax: matplotlib.axes.Axes, optional - The axes to fill on; uses the current axes if None.
+    - **kwargs: dict - Additional keyword arguments passed to `ax.fill_between`.
+
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -12,6 +27,19 @@ def ax_fill_between(y1, y2, *, ax=None, **kwargs):
 
 
 def ax_fill_betweenx(x1, x2, *, ax=None, **kwargs):
+    """
+    Fill a vertical band between x1 and x2 spanning the axes' current y-limits.
+
+    The y-limits are read before and restored afterwards so that the fill
+    does not move them.
+
+    Parameters:
+    - x1: float - The left x bound of the band.
+    - x2: float - The right x bound of the band.
+    - ax: matplotlib.axes.Axes, optional - The axes to fill on; uses the current axes if None.
+    - **kwargs: dict - Additional keyword arguments passed to `ax.fill_betweenx`.
+
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -89,6 +117,29 @@ def plot_log_line(*,
                   N=1000,
                   is_input_log=True,
                   **kwargs):
+    """
+    Plot a power-law reference line y = 10**b * x**k on the given axes.
+
+    The line is defined in log10-log10 space by log10(y) = k * log10(x) + b,
+    specified either by two points (p1, p2), by one point plus `k` or `b`,
+    or by `k` and `b` directly. The line is sampled over `range` and drawn
+    with `ax.plot`.
+
+    Parameters:
+    - p1: tuple, optional - The first point on the line, as (x, y).
+    - p2: tuple, optional - The second point on the line, as (x, y).
+    - k: float, optional - The slope in log10-log10 space.
+    - b: float, optional - The intercept in log10-log10 space.
+    - ax: matplotlib.axes.Axes, optional - The axes to plot on; uses the current axes if None.
+    - range: tuple, optional - The x range (data coordinates) over which to draw the line; defaults to the axes' current x-limits.
+    - N: int - Number of x samples used to draw the line. Default is 1000.
+    - is_input_log: bool - Whether the coordinates of p1 and p2 are already log10 values; if False (not default), they are taken as raw data values and converted with np.log10. Default is True.
+    - **kwargs: dict - Additional keyword arguments passed to `ax.plot`.
+
+    Raises:
+    - ValueError: If the inputs do not determine a line, i.e. anything other than (p1, p2), (p1, k), (p1, b) or (k, b).
+
+    """
     if ax is None:
         ax = plt.gca()
 
