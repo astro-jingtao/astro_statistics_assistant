@@ -64,14 +64,16 @@ def get_RF_importance(x,
     Returns:
         tuple: (feature_importance, score_test) by default, or
             (feature_importance, score_test, score_train, rf, X_train,
-            X_test, y_train, y_test) when return_more is True.
+            X_test, y_train, y_test, perm_res) when return_more is True.
 
-        The type of feature_importance depends on importance_type: 'gini'
-        returns the ndarray rf.feature_importances_, while 'permutation'
-        returns the sklearn Bunch produced by permutation_importance (with
-        importances_mean, importances_std and importances; computed on the
-        test set with 10 repeats). When add_random is True, the importance
-        arrays include the trailing random control columns.
+        feature_importance is an ndarray of shape (n_features,) for both
+        importance types: rf.feature_importances_ for 'gini', and
+        importances_mean for 'permutation' (computed on the test set with
+        10 repeats). perm_res (the trailing return_more element) is the
+        full Bunch produced by permutation_importance (importances_mean,
+        importances_std, importances) for 'permutation', and None for
+        'gini', which has no such counterpart. When add_random is True,
+        the importance arrays include the trailing random control columns.
     """
 
     if RF_kwargs is None:
@@ -105,11 +107,10 @@ def get_RF_importance(x,
 
     if importance_type == 'gini':
         feature_importance = rf.feature_importances_
+        perm_res = None
     elif importance_type == 'permutation':
-        feature_importance = permutation_importance(rf,
-                                                    X_test,
-                                                    y_test,
-                                                    n_repeats=10)
+        perm_res = permutation_importance(rf, X_test, y_test, n_repeats=10)
+        feature_importance = perm_res.importances_mean
     else:
         raise ValueError('importance_type must be either gini or permutation.')
 
@@ -117,7 +118,7 @@ def get_RF_importance(x,
     score_test = rf.score(X_test, y_test)
 
     if return_more:
-        return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test
+        return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res
     else:
         return feature_importance, score_test
 

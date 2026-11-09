@@ -139,7 +139,11 @@ class Dataset(PlotDataset):
 
         Returns (feature_importance, score_test), or with return_more=True
         the full result of the underlying call: (feature_importance,
-        score_test, score_train, rf, X_train, X_test, y_train, y_test).
+        score_test, score_train, rf, X_train, X_test, y_train, y_test,
+        perm_res). feature_importance is an ndarray for both importance
+        types; perm_res is the full permutation_importance Bunch
+        (importances_mean, importances_std, importances) for
+        importance_type='permutation' and None for 'gini'.
         '''
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
@@ -164,7 +168,7 @@ class Dataset(PlotDataset):
                 xs = xs[subsample]
                 y = y[subsample]
 
-        feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test = get_RF_importance(
+        feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res = get_RF_importance(
             xs, y, problem_type, return_more=True, **kwargs)
 
         if check_res:
@@ -173,7 +177,7 @@ class Dataset(PlotDataset):
             print('  Test score: ', score_test)
 
         if return_more:
-            return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test
+            return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res
         else:
             return feature_importance, score_test
 

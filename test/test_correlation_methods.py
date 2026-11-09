@@ -35,16 +35,35 @@ class TestGetRFImportance:
         assert importance[0] > 0.5
         assert score_test > 0.9
 
-    def test_permutation_importance_returns_scikit_result(self):
-        # Current behavior: the permutation path returns the
-        # permutation_importance result object, not a plain array.
+    def test_permutation_importance_returns_mean_array(self):
+        # The permutation path returns importances_mean as a plain
+        # ndarray, aligned with the gini path and the docstring.
         x, y = make_regression_data()
         importance, score_test = get_RF_importance(
             x, y, 'regression', importance_type='permutation',
             RF_kwargs={'n_estimators': 10, 'random_state': 0})
-        assert importance.importances_mean.shape == (4,)
-        assert importance.importances_mean[0] > np.sort(
-            importance.importances_mean)[-2]
+        assert isinstance(importance, np.ndarray)
+        assert importance.shape == (4,)
+        assert importance[0] > np.sort(importance)[-2]
+
+    def test_permutation_return_more_carries_full_result(self):
+        x, y = make_regression_data()
+        res = get_RF_importance(x,
+                                y,
+                                'regression',
+                                importance_type='permutation',
+                                return_more=True,
+                                RF_kwargs={'n_estimators': 10,
+                                           'random_state': 0})
+        importance = res[0]
+        perm_res = res[-1]
+        assert perm_res is not None
+        assert set(perm_res.keys()) == {
+            'importances_mean', 'importances_std', 'importances'
+        }
+        np.testing.assert_array_equal(perm_res.importances_mean, importance)
+        assert perm_res.importances_std.shape == (4,)
+        assert perm_res.importances.shape == (4, 10)
 
     def test_add_random_columns(self):
         x, y = make_regression_data(seed=2)
@@ -62,12 +81,14 @@ class TestGetRFImportance:
         res = get_RF_importance(x, y, 'regression', return_more=True,
                                 RF_kwargs={'n_estimators': 10,
                                            'random_state': 0})
-        (importance, score_test, score_train, rf,
-         X_train, X_test, y_train, y_test) = res
+        (importance, score_test, score_train, rf, X_train, X_test, y_train,
+         y_test, perm_res) = res
         assert importance.shape == (4,)
         assert X_train.shape[0] + X_test.shape[0] == 300
         assert y_train.shape[0] == X_train.shape[0]
         assert score_train >= score_test
+        # gini has no permutation counterpart
+        assert perm_res is None
 
     def test_plain_sklearn_fallback(self, monkeypatch):
         import asa.correlation_methods as cm

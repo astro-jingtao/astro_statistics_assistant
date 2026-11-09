@@ -73,10 +73,12 @@ class TestDatasetGetRFImportance:
                                         return_more=True,
                                         RF_kwargs={'random_state': 0})
         (importance, score_test, score_train, rf, X_train, X_test, y_train,
-         y_test) = res
-        assert len(res) == 8
+         y_test, perm_res) = res
+        assert len(res) == 9
         assert X_train.shape[1] == 3
         assert X_train.shape[0] + X_test.shape[0] == 150
+        # gini has no permutation counterpart
+        assert perm_res is None
 
     def test_auto_balance_regression_raises(self):
         dataset = gen_ml_dataset()
@@ -166,6 +168,21 @@ class TestDatasetRFBootstrap:
             RF_kwargs={'random_state': 0})
         assert importance_list.shape == (3, 3)
         assert test_score_list.shape == (3,)
+
+    def test_bootstrap_permutation_stacks_arrays(self):
+        # permutation importance must be a plain ndarray per round for the
+        # bootstrap stacking to produce a numeric array
+        dataset = gen_ml_dataset(n=150)
+        importance_list, test_score_list = dataset.get_RF_importance_bootstrap(
+            ['x0', 'x1', 'x2'],
+            'y',
+            problem_type='regression',
+            importance_type='permutation',
+            N_bootstrap=3,
+            f_bootstrap=0.8,
+            RF_kwargs={'random_state': 0, 'n_estimators': 10})
+        assert importance_list.shape == (3, 3)
+        assert importance_list.dtype.kind == 'f'
 
 
 class TestDatasetLDAProjection:
