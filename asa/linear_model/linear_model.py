@@ -608,7 +608,7 @@ def get_err_str(err, style='pm_latex', format='.2f'):
 
     if err is not None:
         if style == 'pm_latex':
-            err_str = f'$\pm${err:{format}}'
+            err_str = rf'$\pm${err:{format}}'
         elif style == 'pm_unicode':
             err_str = f'+/-{err:{format}}'
         elif style == 'bracket':
