@@ -57,6 +57,17 @@ class TestCorner:
         fig = corner(make_samples(ndim=1))
         assert fig is not None
 
+    def test_1d_on_provided_fig(self):
+        # K == 1 with a provided fig previously crashed: the axes were
+        # reshaped to (1, 1) but the K == 1 special case assigned the whole
+        # array to ax.
+        fig, _ = plt.subplots()
+        corner(make_samples(ndim=1, seed=7), fig=fig)
+        ax = fig.axes[0]
+        # the step histogram (histtype='step') lands in ax.patches
+        assert len(ax.patches) > 0
+        assert ax.get_xlim() != (0.0, 1.0)
+
     def test_3d_with_all_the_trimmings(self):
         fig = corner(make_samples(ndim=3, seed=1),
                      bins=15,

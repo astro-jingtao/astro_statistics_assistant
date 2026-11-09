@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """Corner plot and 2-D density visualization tools for multi-dimensional sample (e.g. posterior) distributions.
-
-Vendored upstream code, maintained as-is with minimal local modifications.
 """
 
 from __future__ import absolute_import, print_function
@@ -270,6 +268,9 @@ def corner(xs,
     # Create a new figure if one wasn't provided.
     if fig is None:
         fig, axes = pl.subplots(K, K, figsize=(dim, dim), dpi=dpi)
+        # Normalize to a (K, K) array; pl.subplots returns a bare Axes
+        # when K == 1.
+        axes = np.array(axes).reshape((K, K))
     else:
         try:
             axes = np.array(fig.axes).reshape((K, K))
@@ -308,13 +309,10 @@ def corner(xs,
         if hasattr(x, "compressed"):
             x = x[x_good].compressed()
 
-        if np.shape(xs)[0] == 1:
-            ax = axes
+        if reverse:
+            ax = axes[K - i - 1, K - i - 1]
         else:
-            if reverse:
-                ax = axes[K - i - 1, K - i - 1]
-            else:
-                ax = axes[i, i]
+            ax = axes[i, i]
         # Plot the histograms.
 
         if NO_1D_SMOOTH:
@@ -440,13 +438,10 @@ def corner(xs,
                 ScalarFormatter(useMathText=use_math_text))
 
         for j, y in enumerate(xs):
-            if np.shape(xs)[0] == 1:
-                ax = axes
+            if reverse:
+                ax = axes[K - i - 1, K - j - 1]
             else:
-                if reverse:
-                    ax = axes[K - i - 1, K - j - 1]
-                else:
-                    ax = axes[i, j]
+                ax = axes[i, j]
             if j > i:
                 ax.set_frame_on(False)
                 ax.set_xticks([])
