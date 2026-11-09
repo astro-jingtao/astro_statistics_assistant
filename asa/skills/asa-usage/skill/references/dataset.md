@@ -13,8 +13,8 @@ keeps four metadata dicts keyed by plain column name:
 | Attribute | Content |
 | --------- | ------- |
 | `.labels` | display labels (used as default axis titles) |
-| `.unit_labels` | unit strings for labels |
-| `.units` | astropy `u.Unit` per column (enforced on unit-carrying writes) |
+| `.unit_labels` | unit strings for labels (win over `.units` when both set) |
+| `.units` | astropy `u.Unit` per column (enforced on unit-carrying writes; without a `unit_labels` entry the unit is rendered as inline LaTeX for labels) |
 | `.ranges` | default `[min, max]` per column (applied to plot axes) |
 
 Update them through `update_labels` / `update_unit_labels` /

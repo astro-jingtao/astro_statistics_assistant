@@ -580,9 +580,10 @@ class BasicDataset:
         Return the display label of one column name.
 
         The label comes from self.labels (falling back to the name itself),
-        plus the unit label when with_unit is True and one is declared. For
-        '{op}@{name}' names the op label (OP_MAP_LABEL) is prefixed and the
-        base label is wrapped with op_bracket.
+        plus the unit string when with_unit is True: an explicit
+        unit_labels entry wins, else the declared astropy unit rendered as
+        inline LaTeX. For '{op}@{name}' names the op label (OP_MAP_LABEL)
+        is prefixed and the base label is wrapped with op_bracket.
         '''
         # sourcery skip: remove-unnecessary-else, swap-if-else-branches
 
@@ -615,11 +616,23 @@ class BasicDataset:
         return self.units.get(name, 1)
 
     def get_unit_label_by_name(self, name):
-        '''Return the unit display string of a name ('{op}@' prefix stripped),
-        or '' when none is declared.'''
+        '''Return the unit display string of a name ('{op}@' prefix
+        stripped), or '' when none is available.
+
+        Resolution order: an explicit self.unit_labels entry wins; without
+        one, a declared astropy unit (self.units) is rendered as inline
+        LaTeX; without either the result is ''.'''
         if '@' in name:
             _, name = name.split('@')
-        return self.unit_labels.get(name, '')
+        if name in self.unit_labels:
+            return self.unit_labels[name]
+        unit = self.units.get(name)
+        if isinstance(unit, u.UnitBase):
+            latex = unit.to_string('latex_inline')
+            # a dimensionless unit renders as an empty math environment
+            # ('$\\mathrm{}$'); append nothing in that case
+            return '' if latex == '$\\mathrm{}$' else latex
+        return ''
 
     def get_range_by_name(self, name):
         '''

@@ -855,6 +855,32 @@ class TestUnits:
         dataset['x'] = np.arange(10)
         np.testing.assert_array_equal(dataset.gdn('x'), np.arange(10))
 
+    def test_unit_label_falls_back_to_declared_unit_tex(self):
+        # no unit_labels entry: the declared astropy unit is rendered as
+        # inline LaTeX and appended to the label
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.km / u.s})
+        assert dataset.get_label_by_name('x') == r'x label $\mathrm{km\,s^{-1}}$'
+        assert dataset.get_label_by_name(
+            'log10@x') == r'$\log$x label $\mathrm{km\,s^{-1}}$'
+
+    def test_unit_label_entry_beats_declared_unit(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.cm})
+        dataset.update_unit_labels({'x': 'cm (comoving)'})
+        assert dataset.get_label_by_name('x') == 'x label cm (comoving)'
+
+    def test_unit_label_absent_everywhere_is_label_only(self):
+        dataset, x, y, z = gen_dataset()
+        assert dataset.get_label_by_name('x') == 'x label'
+
+    def test_unit_label_dimensionless_declared_unit_appends_nothing(self):
+        # a dimensionless unit renders as an empty math environment;
+        # nothing is appended in that case
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.dimensionless_unscaled})
+        assert dataset.get_label_by_name('x') == 'x label'
+
 
 class TestGetLabelByNameHelper:
 

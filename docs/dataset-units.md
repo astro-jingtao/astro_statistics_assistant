@@ -21,7 +21,7 @@ flowchart LR
 
 Two adjacent metadata channels are easy to confuse with `self.units`:
 
-- `self.unit_labels` (`{name: str}`) holds **display strings** appended to axis labels and titles by `get_label_by_name`. It is completely independent of `self.units`: declaring `units={'x': u.kpc}` does not produce any display text, and setting `unit_labels={'x': 'kpc (comoving)'}` declares no physical unit. Plotting reads `unit_labels` only; it never reads `self.units`.
+- `self.unit_labels` (`{name: str}`) holds **display strings** appended to axis labels and titles by `get_label_by_name`. Setting `unit_labels={'x': 'kpc (comoving)'}` declares no physical unit. For display purposes an explicit `unit_labels` entry always wins; without one, `get_label_by_name` falls back to the column's declared astropy unit rendered as inline LaTeX (`u.km / u.s` becomes `$\mathrm{km\,s^{-1}}$`), so declaring `units={'x': u.kpc}` does surface in plot labels after all. A dimensionless declared unit appends nothing.
 - `self.ranges` holds plot ranges as plain numbers in whatever unit the data are stored; no unit conversion is applied to them anywhere.
 
 ## Ingest: `add_col` converts Quantities to the declared unit
@@ -56,7 +56,7 @@ Constructing a dataset from a DataFrame that holds Quantity columns likewise sto
 ## What the units channel does not do
 
 - **No unit propagation through computation.** Regression, statistics, feature selection and plotting all receive plain arrays; results carry no units.
-- **No plotting integration.** Axis labels and titles come from `self.labels` plus `self.unit_labels` (display strings). The astropy unit of a column never reaches a plot automatically — to show it, put it in `unit_labels` yourself.
+- **No unit arithmetic in labels.** Axis labels and titles come from `self.labels` plus a unit string resolved as: an explicit `unit_labels` entry, else the declared astropy unit rendered as inline LaTeX, else nothing. No conversion or cancellation ever happens on the display string.
 - **No validation on plain-array input.** Nothing stops a plain array in the wrong unit from being stored under a declared name; the declared unit is a conversion reference, not a guard on every write.
 
 ## Quick reference
@@ -72,4 +72,4 @@ Constructing a dataset from a DataFrame that holds Quantity columns likewise sto
 | `get_data_by_name(name, with_unit=True)`, declared | Returns `Quantity` in the declared unit |
 | `get_data_by_name(name, with_unit=True)`, undeclared | Returns plain ndarray |
 | `get_data_by_name('log10@name' / '..._snr' / '..._err', with_unit=True)` | Plain ndarray; `with_unit` ignored |
-| Plotting (`trend`, `heatmap`, `corner`, ...) | Plain data + `unit_labels` display strings; `units` unused |
+| Plotting (`trend`, `heatmap`, `corner`, ...) | Plain data; unit string = `unit_labels` entry, else declared `units` unit as inline LaTeX, else none |
