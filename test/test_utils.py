@@ -3,10 +3,23 @@ import sys
 import numpy as np
 import pytest
 
-from asa.utils import (balance_class, is_bool, is_float, is_int, list_reshape,
-                       remove_bad, to_little_endian, auto_set_range,
-                       all_subsample, deduplicate, get_kwargs_each, get_ndim,
-                       get_shape, set_default_kwargs, ensure_parameter_spec)
+from asa.utils import (
+    all_subsample,
+    auto_set_range,
+    balance_class,
+    deduplicate,
+    ensure_parameter_spec,
+    get_kwargs_each,
+    get_ndim,
+    get_shape,
+    is_bool,
+    is_float,
+    is_int,
+    list_reshape,
+    remove_bad,
+    set_default_kwargs,
+    to_little_endian,
+)
 
 
 class TestUtils:

@@ -2,8 +2,12 @@ import numpy as np
 import pytest
 from scipy.stats import kendalltau, pearsonr, spearmanr
 
-from asa.correlation_methods import (get_MI, get_RF_importance,
-                                     get_correlation_coefficients, kraskov_mi)
+from asa.correlation_methods import (
+    get_correlation_coefficients,
+    get_MI,
+    get_RF_importance,
+    kraskov_mi,
+)
 
 
 def make_regression_data(n=300, seed=0):

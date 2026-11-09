@@ -1,8 +1,10 @@
 """Cross-validated hyperparameter tuning for random forests (optionally through sklearnex accelerated estimators)."""
 
 try:
-    from sklearnex.ensemble import RandomForestClassifier as RandomForestClassifier_ex
-    from sklearnex.ensemble import RandomForestRegressor as RandomForestRegressor_ex
+    from sklearnex.ensemble import (
+        RandomForestClassifier as RandomForestClassifier_ex,
+        RandomForestRegressor as RandomForestRegressor_ex,
+    )
     EX_AVAILABLE = True
 except ImportError:
     EX_AVAILABLE = False

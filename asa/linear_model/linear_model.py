@@ -10,14 +10,13 @@ intrinsic scatter (maximum_likelihood) and its emcee posterior
 format fitted values with their errors.
 '''
 
-import numpy as np
-import statsmodels.api as sm
-from scipy.odr import Model, Data, ODR
-from scipy.optimize import minimize
-
 import emcee
+import numpy as np
+from scipy.odr import ODR, Data, Model
+from scipy.optimize import minimize
+import statsmodels.api as sm
 
-from ..utils import remove_bad, all_asarray, flag_bad
+from ..utils import all_asarray, flag_bad, remove_bad
 
 
 def get_linear_model(k, b):
@@ -442,13 +441,11 @@ def get_ODR_nd(
 
         if input_mode == "samples_features":
             return x_input @ k_vec + b
-        else:
-            # 预期行为：保持与 ODR 数据格式一致
-            # 若传入为 (n_features, n_samples)
-            if x_input.shape[0] == n_features:
-                return np.dot(k_vec, x_input) + b
-            else:
-                return x_input @ k_vec + b
+        # 预期行为：保持与 ODR 数据格式一致
+        # 若传入为 (n_features, n_samples)
+        if x_input.shape[0] == n_features:
+            return np.dot(k_vec, x_input) + b
+        return x_input @ k_vec + b
 
     # =========================
     # 7️⃣ 残差统计
@@ -564,7 +561,7 @@ def get_string(k,
 
     if order == 'xy':
         return f'{y_name} = {get_with_err_str(k, k_err, format=format)}{x_name} {sign} {get_with_err_str(np.abs(b), b_err, format=format)}'
-    elif order == 'yx':
+    if order == 'yx':
         return f'{x_name} = {get_with_err_str(k, k_err, format=format)}{y_name} {sign} {get_with_err_str(np.abs(b), b_err, format=format)}'
 
 

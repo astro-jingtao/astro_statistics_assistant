@@ -1,9 +1,12 @@
 import numpy as np
 import pytest
 
-from asa.feature_selection_methods import (CVBest, search_combination_OLS,
-                                           search_combination_RF_cls,
-                                           search_combination_RF_reg)
+from asa.feature_selection_methods import (
+    CVBest,
+    search_combination_OLS,
+    search_combination_RF_cls,
+    search_combination_RF_reg,
+)
 from asa.linear_model import get_OLS_nd
 
 SMALL_GRID = {'n_estimators': [10], 'max_depth': [5]}

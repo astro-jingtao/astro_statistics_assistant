@@ -2,12 +2,16 @@ import numpy as np
 import pytest
 from scipy.stats import binned_statistic, binned_statistic_2d
 
-from asa.binning_methods import (bin_1d, binned_statistic_2d_robust,
-                                 binned_statistic_robust, get_epdf,
-                                 get_epdf_func, get_stat_method)
+from asa.binning_methods import (
+    bin_1d,
+    binned_statistic_2d_robust,
+    binned_statistic_robust,
+    get_epdf,
+    get_epdf_func,
+    get_stat_method,
+)
 from asa.utils import flag_bad
-from asa.weighted_statistic import (mean, median, quantile, std, std_mean,
-                                    std_median)
+from asa.weighted_statistic import mean, median, quantile, std, std_mean, std_median
 
 
 class TestGetStatMethod:

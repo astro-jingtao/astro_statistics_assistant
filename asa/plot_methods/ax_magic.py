@@ -1,7 +1,7 @@
 """Axes-level plotting helpers: full-span band fills and reference lines (straight and power-law)."""
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
 
 def ax_fill_between(y1, y2, *, ax=None, **kwargs):
@@ -91,10 +91,10 @@ def plot_line(*,
         if p2 is not None:
             ax.axline(p1, p2, **kwargs)
             return
-        elif k is not None:
+        if k is not None:
             ax.axline(p1, slope=k, **kwargs)
             return
-        elif b is not None:
+        if b is not None:
             ax.axline(p1, slope=(p1[1] - b) / p1[0], **kwargs)
             return
 

@@ -1,10 +1,12 @@
 import numpy as np
 import pytest
 
-from asa.sklearn_tools.preprocessing import (PCA_QT_Layer,
-                                             PCA_QT_Transformer,
-                                             SphericalCoordinatesTransformer,
-                                             spherical_coordinates_trans)
+from asa.sklearn_tools.preprocessing import (
+    PCA_QT_Layer,
+    PCA_QT_Transformer,
+    SphericalCoordinatesTransformer,
+    spherical_coordinates_trans,
+)
 
 
 def make_data(n=500, d=3, seed=0):

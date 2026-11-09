@@ -1,7 +1,7 @@
 """2-D map (image) plotting: an imshow wrapper with masking and percentile-based color scaling."""
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
 
 def imshow(X, *, ax=None, mask=None, pmin=None, pmax=None, **kwargs):

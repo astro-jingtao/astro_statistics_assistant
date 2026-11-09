@@ -16,7 +16,7 @@ def _close_figures():
     plt.close('all')
 
 
-@pytest.fixture()
+@pytest.fixture
 def ds():
     rng = np.random.default_rng(0)
     n = 400

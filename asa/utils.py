@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import sys
+from collections.abc import Mapping
 import inspect
-from typing import Any, Dict, List, Mapping
+import sys
+from typing import Any, Dict, List
 
 import numpy as np
 
@@ -114,7 +115,7 @@ def string_to_list(string):
 def is_string_or_list_of_string(x):
     """Check if x is a string or a list of strings."""
     return (isinstance(x, str)
-            or isinstance(x, list) and all(isinstance(y, str) for y in x))
+            or (isinstance(x, list) and all(isinstance(y, str) for y in x)))
 
 
 def list_reshape(lst: List, shape) -> List[List]:
@@ -131,10 +132,9 @@ def set_range_default(x):
     """Return a default [min, max] range of x: [0, 1] when x is empty, a +/- 0.5 window around a single value, or the extrema of x."""
     if len(x) == 0:
         return [0, 1]
-    elif len(x) == 1:
+    if len(x) == 1:
         return [x[0] - 0.5, x[0] + 0.5]
-    else:
-        return [np.min(x), np.max(x)]
+    return [np.min(x), np.max(x)]
 
 
 def auto_set_range(*args, _range=None, auto_p=None):
@@ -350,9 +350,8 @@ def to_little_endian(x):
                                       and sys.byteorder == 'little'):
         # If the array is already little-endian, return it as is.
         return x
-    else:
-        # Otherwise, convert to little-endian.
-        return x.byteswap().newbyteorder('little')
+    # Otherwise, convert to little-endian.
+    return x.byteswap().newbyteorder('little')
 
 
 def deduplicate(x_o, max_dx=0.1):
@@ -381,7 +380,7 @@ def deduplicate(x_o, max_dx=0.1):
     for i, xi in enumerate(x):
         if xi == x_last:
             continue
-        elif i - i_last > 1:
+        if i - i_last > 1:
             dx = min(max_dx, xi - x_last)
             delta = dx * np.arange(1, i - i_last) / (i - i_last)
             x[i_last + 1:i] += delta

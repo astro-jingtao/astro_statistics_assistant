@@ -5,7 +5,8 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from asa.Bcorner import quantile, corner, hist2d
+
+from asa.Bcorner import corner, hist2d, quantile
 
 
 @pytest.fixture(autouse=True)
@@ -128,8 +129,8 @@ class TestCorner:
             corner(np.random.normal(size=(1000, 2)),
                    smooth1d=1,
                    kde_smooth1d=True)
-        assert "kde_smooth1d and smooth1d cannot be set at the same time" == str(
-            excinfo.value)
+        assert str(
+            excinfo.value) == "kde_smooth1d and smooth1d cannot be set at the same time"
 
 
 class TestCornerInputValidation:
@@ -194,8 +195,8 @@ class TestHist2d:
                    np.random.normal(size=1000),
                    smooth=1,
                    kde_smooth=True)
-        assert "kde_smooth and smooth cannot be set at the same time" == str(
-            excinfo.value)
+        assert str(
+            excinfo.value) == "kde_smooth and smooth cannot be set at the same time"
 
     def test_basic_variants(self, ):
         rng = np.random.default_rng(7)

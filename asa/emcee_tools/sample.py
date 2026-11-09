@@ -1,7 +1,7 @@
 """Sampling helpers for emcee."""
 
-import numpy as np
 from emcee.autocorr import AutocorrError
+import numpy as np
 
 
 def sample_until_convergence(p0,

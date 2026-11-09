@@ -4,10 +4,12 @@ import numpy as np
 from sklearn.frozen import FrozenEstimator
 from sklearn.mixture import GaussianMixture as SK_GaussianMixture
 from sklearn.mixture._gaussian_mixture import (
-    _compute_precision_cholesky, _estimate_gaussian_covariances_diag,
+    _compute_precision_cholesky,
+    _estimate_gaussian_covariances_diag,
     _estimate_gaussian_covariances_full,
     _estimate_gaussian_covariances_spherical,
-    _estimate_gaussian_covariances_tied)
+    _estimate_gaussian_covariances_tied,
+)
 
 
 # TODO: fit with fixed covariances

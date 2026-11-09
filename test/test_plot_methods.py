@@ -6,21 +6,33 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from asa.plot_methods.ax_magic import (ax_fill_between, ax_fill_betweenx,
-                                       plot_line, plot_log_line)
+from asa.plot_methods.ax_magic import ax_fill_between, ax_fill_betweenx, plot_line, plot_log_line
 from asa.plot_methods.plot_1var import plot_hist
 from asa.plot_methods.plot_map import imshow
-from asa.plot_methods.plot_methods import (plot_confusion_matrix,
-                                           plot_contour, plot_corner,
-                                           plot_errorbar, plot_heatmap,
-                                           plot_sample_to_point, plot_scatter,
-                                           plot_trend, plot_volcano,
-                                           _trend_get_lower_upper,
-                                           _trend_get_y_statistic)
-from asa.plot_methods.plot_utils import (ColorCycler, FixedJitter,
-                                         GaussianJitter, UniformJitter,
-                                         get_subplots, jitter_data,
-                                         prepare_data, split_ax, xy2ij_imshow)
+from asa.plot_methods.plot_methods import (
+    _trend_get_lower_upper,
+    _trend_get_y_statistic,
+    plot_confusion_matrix,
+    plot_contour,
+    plot_corner,
+    plot_errorbar,
+    plot_heatmap,
+    plot_sample_to_point,
+    plot_scatter,
+    plot_trend,
+    plot_volcano,
+)
+from asa.plot_methods.plot_utils import (
+    ColorCycler,
+    FixedJitter,
+    GaussianJitter,
+    UniformJitter,
+    get_subplots,
+    jitter_data,
+    prepare_data,
+    split_ax,
+    xy2ij_imshow,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +41,7 @@ def _close_figures():
     plt.close('all')
 
 
-@pytest.fixture()
+@pytest.fixture
 def ax():
     fig, _ax = plt.subplots()
     return _ax

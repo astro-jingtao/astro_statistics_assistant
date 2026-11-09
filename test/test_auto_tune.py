@@ -35,7 +35,7 @@ class TestGetRFCS:
         assert cvs.best_score_ <= 1.0
 
     def test_plain_sklearn_fallback(self, monkeypatch):
-        import asa.sklearn_tools.auto_tune as auto_tune
+        from asa.sklearn_tools import auto_tune
         monkeypatch.setattr(auto_tune, 'EX_AVAILABLE', False)
 
         X, y = reg_data()

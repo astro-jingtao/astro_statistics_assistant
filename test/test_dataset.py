@@ -1,10 +1,11 @@
-import pytest
-import numpy as np
 import astropy.units as u
+import numpy as np
 import pandas as pd
+import pytest
+
 from asa.dataset import Dataset, Labels
+from asa.dataset.inequality_utlis import parse_and_or, parse_inequality, parse_op
 from asa.dataset.labels import _get_label_by_name
-from asa.dataset.inequality_utlis import parse_inequality, parse_and_or, parse_op
 import asa.uncertainty as unc
 
 
@@ -32,12 +33,12 @@ class TestDataset:
 
         with pytest.raises(ValueError) as excinfo:
             dataset[0, 0, 0]
-        assert 'key should be a tuple of length 2' == str(excinfo.value)
+        assert str(excinfo.value) == 'key should be a tuple of length 2'
 
         with pytest.raises(ValueError) as excinfo:
             dataset['x', 0]
-        assert 'key[0] can not be string or list of string' == str(
-            excinfo.value)
+        assert str(
+            excinfo.value) == 'key[0] can not be string or list of string'
 
     def test_check_same_length(self):
 
@@ -48,13 +49,13 @@ class TestDataset:
             Dataset(
                 np.array([x, y, z]).T, ['x', 'y'],
                 ['x label', 'y label', 'z label'])
-        assert 'Shape of passed values is (10, 3), indices imply (10, 2)' == str(
-            excinfo.value)
+        assert str(
+            excinfo.value) == 'Shape of passed values is (10, 3), indices imply (10, 2)'
 
         with pytest.raises(IndexError) as excinfo:
             Dataset(
                 np.array([x, y, z]).T, ['x', 'y', 'z'], ['x label', 'y label'])
-        assert 'list index out of range' == str(excinfo.value)
+        assert str(excinfo.value) == 'list index out of range'
 
         Dataset(
             np.array([x, y, z]).T, ['x', 'y', 'z'],
@@ -215,7 +216,7 @@ class TestDataset:
 
         with pytest.raises(ValueError) as excinfo:
             dataset.get_data_by_name('x_err')
-        assert "'x_err' is not in list" == str(excinfo.value)
+        assert str(excinfo.value) == "'x_err' is not in list"
 
         x_snr = x / x_err
         dataset = Dataset(np.array([x, x_snr]).T, ['x', 'x_snr'])
@@ -237,12 +238,12 @@ class TestDataset:
         assert dataset.remove_snr_postfix('x_snr') == 'x'
         with pytest.raises(ValueError) as excinfo:
             dataset.remove_snr_postfix('x')
-        assert "x does not end with _snr" == str(excinfo.value)
+        assert str(excinfo.value) == "x does not end with _snr"
 
         assert dataset.remove_err_postfix('x_err') == 'x'
         with pytest.raises(ValueError) as excinfo:
             dataset.remove_err_postfix('x')
-        assert "x does not end with _err" == str(excinfo.value)
+        assert str(excinfo.value) == "x does not end with _err"
 
     def test_is_legal_name(self):
         dataset, x, y, z = gen_dataset()
@@ -515,7 +516,7 @@ class TestDatasetInequality:
         # ~
         assert np.array_equal(
             dataset.inequality_to_subsample("~(x > 5)", debug=debug),
-            np.array((x <= 5)))
+            np.array(x <= 5))
 
         assert np.array_equal(
             dataset.inequality_to_subsample("(x > 5) & ~(y > 5)", debug=debug),

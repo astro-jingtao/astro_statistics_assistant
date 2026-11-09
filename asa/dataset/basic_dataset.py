@@ -18,11 +18,9 @@ import numpy as np
 import pandas as pd
 
 from .. import uncertainty as unc
-from ..binning_methods import (binned_statistic_2d_robust,
-                               binned_statistic_robust)
-from ..utils import (flag_bad, is_string_or_list_of_string, list_reshape,
-                     string_to_list)
-from .inequality_utlis import parse_and_or, parse_inequality, parse_op, is_inequality
+from ..binning_methods import binned_statistic_2d_robust, binned_statistic_robust
+from ..utils import flag_bad, is_string_or_list_of_string, list_reshape, string_to_list
+from .inequality_utlis import is_inequality, parse_and_or, parse_inequality, parse_op
 from .labels import OP_MAP_LABEL, _get_label_by_name
 
 _range = range
@@ -127,12 +125,11 @@ class BasicDataset:
 
         if isinstance(parameter, dict):
             return parameter
-        elif isinstance(parameter, list):
+        if isinstance(parameter, list):
             return {name: parameter[i] for i, name in enumerate(names)}
-        elif parameter is None:
+        if parameter is None:
             return {}
-        else:
-            raise ValueError(f'{parameter_name} should be dict or list')
+        raise ValueError(f'{parameter_name} should be dict or list')
 
     @property
     def names(self):
@@ -184,15 +181,14 @@ class BasicDataset:
             else:
                 k1_idx, k2_idx = key
             return self.data.iloc[k1_idx, k2_idx]
-        elif is_string_or_list_of_string(key):
+        if is_string_or_list_of_string(key):
             names_list = list(self.names)
             if isinstance(key, str):
                 key_idx: int | list[int] = names_list.index(key)
             else:
                 key_idx = [names_list.index(this_k) for this_k in key]
             return self.data.iloc[:, key_idx]
-        else:
-            return self.data.iloc[key]
+        return self.data.iloc[key]
 
     def __setitem__(self, key, value) -> None:
         '''
@@ -416,16 +412,14 @@ class BasicDataset:
         when the name does not end with it.'''
         if name.endswith(f'_{self.snr_postfix}'):
             return name[:-len(self.snr_postfix) - 1]
-        else:
-            raise ValueError(f'{name} does not end with _{self.snr_postfix}')
+        raise ValueError(f'{name} does not end with _{self.snr_postfix}')
 
     def remove_err_postfix(self, name) -> str:
         '''Strip the '_{err_postfix}' suffix from a name; raise ValueError
         when the name does not end with it.'''
         if name.endswith(f'_{self.err_postfix}'):
             return name[:-len(self.err_postfix) - 1]
-        else:
-            raise ValueError(f'{name} does not end with _{self.err_postfix}')
+        raise ValueError(f'{name} does not end with _{self.err_postfix}')
 
     def is_legal_name(self, name) -> bool:
         '''
@@ -437,13 +431,12 @@ class BasicDataset:
         '''
         if name.endswith(f'_{self.snr_postfix}'):
             return self.is_legal_name(self.remove_snr_postfix(name))
-        elif name.endswith(f'_{self.err_postfix}'):
+        if name.endswith(f'_{self.err_postfix}'):
             return self.is_legal_name(self.remove_err_postfix(name))
-        elif '@' in name:
+        if '@' in name:
             op, name = name.split('@')
             return self.is_legal_name(name) & (op in self.OP_MAP)
-        else:
-            return name in self.names
+        return name in self.names
 
     def get_data_by_name(self,
                          name,
@@ -503,22 +496,19 @@ class BasicDataset:
             data_name = self.remove_snr_postfix(snr_name)
             return self.OP_SNR_MAP[op](self.get_data_by_name(data_name),
                                        self.get_data_by_name(snr_name))
-        else:
-            # sourcery skip: remove-unnecessary-else
-            # if in names, just return it
-            if snr_name in self.names:
-                return self[snr_name].to_numpy()
-            # if not in names, try to find the snr
-            else:
-                data_name = self.remove_snr_postfix(snr_name)
-                err_name = f'{data_name}_{self.err_postfix}'
-                if err_name in self.names:
-                    return np.abs(self[data_name].to_numpy()
-                                  ) / self[err_name].to_numpy()
-                else:
-                    raise ValueError(
-                        f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
-                    )
+        # sourcery skip: remove-unnecessary-else
+        # if in names, just return it
+        if snr_name in self.names:
+            return self[snr_name].to_numpy()
+        # if not in names, try to find the snr
+        data_name = self.remove_snr_postfix(snr_name)
+        err_name = f'{data_name}_{self.err_postfix}'
+        if err_name in self.names:
+            return np.abs(self[data_name].to_numpy()
+                          ) / self[err_name].to_numpy()
+        raise ValueError(
+            f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
+        )
 
     def get_err_by_name(self, err_name) -> np.ndarray:
         '''
@@ -539,22 +529,19 @@ class BasicDataset:
             data_name = self.remove_err_postfix(err_name)
             return self.OP_ERR_MAP[op](self.get_data_by_name(data_name),
                                        self.get_data_by_name(err_name))
-        else:
-            # sourcery skip: remove-unnecessary-else
-            # if in names, just return it
-            data_name = self.remove_err_postfix(err_name)
-            if err_name in self.names:
-                return self[err_name].to_numpy()
-            # if not in names, try to find the snr
-            else:
-                snr_name = f'{data_name}_{self.snr_postfix}'
-                if snr_name in self.names:
-                    return np.abs(self[data_name].to_numpy()
-                                  ) / self[snr_name].to_numpy()
-                else:
-                    raise ValueError(
-                        f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
-                    )
+        # sourcery skip: remove-unnecessary-else
+        # if in names, just return it
+        data_name = self.remove_err_postfix(err_name)
+        if err_name in self.names:
+            return self[err_name].to_numpy()
+        # if not in names, try to find the snr
+        snr_name = f'{data_name}_{self.snr_postfix}'
+        if snr_name in self.names:
+            return np.abs(self[data_name].to_numpy()
+                          ) / self[snr_name].to_numpy()
+        raise ValueError(
+            f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
+        )
 
     def get_data_by_names(self, names, subsample=None) -> np.ndarray:
         '''Return a 2D array (n_samples, n_names) of the given columns,
@@ -626,22 +613,19 @@ class BasicDataset:
         if '@' in name:
             if name in self.ranges:
                 return self.ranges[name]
-            else:
-                op, name = name.split('@')
-                range_original = self.ranges.get(name, None)
-                if range_original is None:
-                    return None
-                else:
-                    range_min = self.OP_MAP[op](range_original[0])
-                    range_max = self.OP_MAP[op](range_original[1])
-                    if flag_bad(range_min) or flag_bad(range_max):
-                        return None
-                    return [
-                        self.OP_MAP[op](range_original[0]),
-                        self.OP_MAP[op](range_original[1])
-                    ]
-        else:
-            return self.ranges.get(name, None)
+            op, name = name.split('@')
+            range_original = self.ranges.get(name, None)
+            if range_original is None:
+                return None
+            range_min = self.OP_MAP[op](range_original[0])
+            range_max = self.OP_MAP[op](range_original[1])
+            if flag_bad(range_min) or flag_bad(range_max):
+                return None
+            return [
+                self.OP_MAP[op](range_original[0]),
+                self.OP_MAP[op](range_original[1])
+            ]
+        return self.ranges.get(name, None)
 
     def get_subsample(
             self,
@@ -730,7 +714,7 @@ class BasicDataset:
         if N < 1:
             N = int(N * N_input_subsample)
 
-        if N > N_input_subsample:
+        if N_input_subsample < N:
             raise ValueError(
                 'N should not be larger than the number of samples in the subsample'
             )

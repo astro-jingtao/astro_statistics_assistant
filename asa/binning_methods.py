@@ -2,10 +2,10 @@
 
 from functools import partial
 
-import numpy as np
-from scipy.stats import binned_statistic, binned_statistic_2d
-from scipy import interpolate
 from astropy.stats import poisson_conf_interval
+import numpy as np
+from scipy import interpolate
+from scipy.stats import binned_statistic, binned_statistic_2d
 
 from . import weighted_statistic as w
 from .utils import flag_bad
@@ -111,7 +111,7 @@ def bin_2d(x, y, z, bins=10, range=None, min_data=0):
                                                  statistic='count',
                                                  bins=bins,
                                                  range=range)
-    Z[N <= min_data] = np.nan
+    Z[min_data >= N] = np.nan
     Z = Z.T
     x_center, y_center = 0.5 * (x_edges[1:] + x_edges[:-1]), 0.5 * (
         y_edges[1:] + y_edges[:-1])
@@ -231,8 +231,7 @@ def get_stat_method(stat_name):
     }
     if stat_name.startswith('q:'):
         return partial(w.quantile, q=float(stat_name[2:]))
-    else:
-        return mapper[stat_name]
+    return mapper[stat_name]
 
 
 def get_epdf(x,
@@ -368,5 +367,4 @@ def get_epdf_func(x, bins=10, range=None, weights=None, return_data=False):
                              kind='nearest')
     if return_data:
         return f, bin_centers_ext, pdf_ext
-    else:
-        return f
+    return f

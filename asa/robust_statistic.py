@@ -1,6 +1,7 @@
 """Robust statistics: iterative sigma clipping built on the weighted estimators of asa.weighted_statistic."""
 
 import numpy as np
+
 from . import weighted_statistic as ws
 
 

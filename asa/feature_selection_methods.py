@@ -1,12 +1,14 @@
 """Feature selection by exhaustive combination search with OLS or cross-validated random forests."""
 
-import numpy as np
 import itertools
+
 from astropy.stats import sigma_clip
-from .linear_model.linear_model import get_OLS_nd
-from .utils import remove_bad, get_rank
-from .sklearn_tools.auto_tune import get_RF_CVS
+import numpy as np
+
 from .correlation_methods import get_RF_importance
+from .linear_model.linear_model import get_OLS_nd
+from .sklearn_tools.auto_tune import get_RF_CVS
+from .utils import get_rank, remove_bad
 
 
 def search_combination_OLS(X,
@@ -47,9 +49,9 @@ def search_combination_OLS(X,
         '''Extract the comparison metric from an OLS result object.'''
         if metric == 'mse_resid':
             return results.mse_resid
-        elif metric == 'r2':
+        if metric == 'r2':
             return results.rsquared
-        elif metric == 'bic':
+        if metric == 'bic':
             return results.bic
 
     if metric in ['mse_resid', 'bic']:
@@ -93,8 +95,7 @@ def search_combination_OLS(X,
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric
-    else:
-        return best_combination, best_results
+    return best_combination, best_results
 
 
 # TODO: docstring
@@ -192,8 +193,7 @@ def search_combination_RF_cls(X,
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric
-    else:
-        return best_combination, best_results
+    return best_combination, best_results
 
 
 # TODO: docstring
@@ -294,8 +294,7 @@ def search_combination_RF_reg(X,
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric
-    else:
-        return best_combination, best_results
+    return best_combination, best_results
 
 # best estimator is the estimator trained on the whole dataset
 # best score is the CV score

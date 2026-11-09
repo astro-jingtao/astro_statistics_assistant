@@ -18,6 +18,6 @@ class JSONSaver:
     @staticmethod
     def load(file_path):
         """Read and return the JSON object stored at file_path."""
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, encoding='utf-8') as f:
             data = json.load(f)
         return data

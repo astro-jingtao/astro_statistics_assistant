@@ -3,12 +3,12 @@
 import functools
 from typing import Final
 
-import matplotlib.gridspec as gridspec
+from matplotlib import gridspec
 from matplotlib.axes import Axes
 import matplotlib.pyplot as plt
 import numpy as np
-from asa.utils import (all_asarray, any_empty, remove_bad,
-                       ensure_parameter_spec, is_empty)
+
+from asa.utils import all_asarray, any_empty, ensure_parameter_spec, is_empty, remove_bad
 
 
 def xy2ij_imshow(x, y, img_shape, extent, origin):
@@ -120,8 +120,7 @@ def get_subplots(nrows,
 
     if squeeze:
         return fig, np.squeeze(axes)
-    else:
-        return fig, axes
+    return fig, axes
 
 
 def split_ax(ax,
@@ -213,11 +212,9 @@ class Jitter:
 
     def __init__(self):
         """No state; concrete strategies carry their own parameters."""
-        ...
 
     def jit(self, x):
         """Empty placeholder; subclasses implement `jitter` instead."""
-        ...
 
 
 class GaussianJitter(Jitter):

@@ -4,18 +4,18 @@ import numpy as np
 from scipy.stats import kendalltau, pearsonr, spearmanr
 
 try:
-    from sklearnex.ensemble import \
-        RandomForestClassifier as RandomForestClassifier_ex
-    from sklearnex.ensemble import \
-        RandomForestRegressor as RandomForestRegressor_ex
+    from sklearnex.ensemble import (
+        RandomForestClassifier as RandomForestClassifier_ex,
+        RandomForestRegressor as RandomForestRegressor_ex,
+    )
     EX_AVAILABLE = True
 except ImportError:
     EX_AVAILABLE = False
 
 from math import log
 
-import scipy.spatial as ss
 from scipy.optimize import differential_evolution
+import scipy.spatial as ss
 from scipy.special import digamma
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.inspection import permutation_importance
@@ -119,8 +119,7 @@ def get_RF_importance(x,
 
     if return_more:
         return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res
-    else:
-        return feature_importance, score_test
+    return feature_importance, score_test
 
 
 def get_correlation_coefficients(x, y):
@@ -216,8 +215,7 @@ def get_MI(x,
                                               y_scaler * _y,
                                               k=k)
 
-    else:
-        return kraskov_mi(_x, _y, k=k)
+    return kraskov_mi(_x, _y, k=k)
 
 
 def kraskov_mi(x, y, k=5):

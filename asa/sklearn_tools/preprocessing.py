@@ -143,7 +143,7 @@ class SphericalCoordinatesTransformer:
         r = np.linalg.norm(X, axis=1)
         k = r
         angles = []
-        for i in range(0, self.dimension - 1):
+        for i in range(self.dimension - 1):
             theta_i, k = spherical_coordinates_trans(X[:, i], k)
             angles.append(theta_i)
         angles[-1] *= np.sign(X[:, -1])

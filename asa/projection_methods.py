@@ -42,8 +42,7 @@ def get_LDA_projection(x,
     # sourcery skip: assign-if-exp
     if return_more:
         return x_projected, lda
-    else:
-        return x_projected
+    return x_projected
 
 def lda_loop(X, y, n_loop=2):
     """Extract n_loop orthonormal LDA discriminant directions from X.

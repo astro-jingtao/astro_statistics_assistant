@@ -1,12 +1,24 @@
 import numpy as np
 import pytest
 
-from asa.linear_model import (get_ODR, get_ODR_nd, get_OLS, get_OLS_bs,
-                              get_OLS_nd, get_WLS, get_WLS_nd,
-                              get_ans_posterior, get_err_str,
-                              get_linear_model, get_linear_regression,
-                              get_string, get_with_err_str, mcmc_posterior,
-                              maximum_likelihood, xy2logxy)
+from asa.linear_model import (
+    get_ans_posterior,
+    get_err_str,
+    get_linear_model,
+    get_linear_regression,
+    get_ODR,
+    get_ODR_nd,
+    get_OLS,
+    get_OLS_bs,
+    get_OLS_nd,
+    get_string,
+    get_with_err_str,
+    get_WLS,
+    get_WLS_nd,
+    maximum_likelihood,
+    mcmc_posterior,
+    xy2logxy,
+)
 
 
 def make_line(n=300, k=2.0, b=1.0, noise=0.1, seed=0):
@@ -247,10 +259,9 @@ class TestXY2LogXY:
         # invalid (log of negative) is suppressed by the flag; divide
         # (log of zero) is a different numpy error category, so ignore
         # it here for the call and check the values it produces
-        with np.errstate(divide='ignore'):
-            with np.errstate(invalid='raise'):
-                logx, logy, _, _ = xy2logxy(x, y, x_err, y_err,
-                                            no_invalid_value_warning=True)
+        with np.errstate(divide='ignore'), np.errstate(invalid='raise'):
+            logx, logy, _, _ = xy2logxy(x, y, x_err, y_err,
+                                        no_invalid_value_warning=True)
         assert np.isneginf(logx[0])
         assert np.isnan(logy[1])
 

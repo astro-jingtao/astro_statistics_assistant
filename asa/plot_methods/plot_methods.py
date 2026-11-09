@@ -1,8 +1,8 @@
 """Plotting functions: binned trends, scatter plots, corner plots, contours, heatmaps, error bars, volcano plots, and confusion matrices."""
 
 import matplotlib.pyplot as plt
-import numpy as np
 from matplotlib.scale import scale_factory
+import numpy as np
 from scipy.stats import gaussian_kde
 from sklearn.metrics import confusion_matrix
 from statsmodels.stats.weightstats import DescrStatsW
@@ -12,7 +12,7 @@ from asa.binning_methods import bin_1d, bin_2d
 from asa.correlation_methods import get_correlation_coefficients
 from asa.loess2d import loess_2d_map
 from asa.plot_methods.plot_utils import ColorCycler, jitter_data, prepare_data
-from asa.utils import (auto_set_range, flag_bad, set_default_kwargs)
+from asa.utils import auto_set_range, flag_bad, set_default_kwargs
 
 TREND_QUANTILE_ALIASES = ['q', 'quantile', 'percentile']
 TREND_STD_ALIASES = ['s', 'sigma', 'std']
@@ -308,22 +308,21 @@ def _trend_get_lower_upper(y_bin, method, args, statistic):
     if method in TREND_QUANTILE_ALIASES:
         q_low, q_up = args
         return statistic[f'y_q:{q_low}'], statistic[f'y_q:{q_up}']
-    elif method in TREND_STD_ALIASES:
+    if method in TREND_STD_ALIASES:
         _d = args * statistic['y_std']
         return y_bin - _d, y_bin + _d
-    elif method in TREND_IQR_ALIASES:
+    if method in TREND_IQR_ALIASES:
         q_low, q_up, m = args
         _low, _up = statistic[f'y_q:{q_low}'], statistic[f'y_q:{q_up}']
         iqr = _up - _low
         return _low - m * iqr, _up + m * iqr
-    elif method in TREND_STD_MEAN_ALIASES:
+    if method in TREND_STD_MEAN_ALIASES:
         _d = args * statistic['y_std_mean']
         return y_bin - _d, y_bin + _d
-    elif method in TREMD_STD_MEDIAN_ALIASES:
+    if method in TREMD_STD_MEDIAN_ALIASES:
         _d = args * statistic['y_std_median']
         return y_bin - _d, y_bin + _d
-    else:
-        raise ValueError(f"{method} is not supported")
+    raise ValueError(f"{method} is not supported")
 
 
 def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
@@ -471,11 +470,11 @@ def plot_scatter(x,
         errorbar_kwargs = set_default_kwargs(errorbar_kwargs,
                                              fmt="",
                                              linestyle="",
-                                             cmap=kwargs.get("cmap", None),
-                                             norm=kwargs.get("norm", None),
-                                             alpha=kwargs.get("alpha", None),
-                                             vmin=kwargs.get("vmin", None),
-                                             vmax=kwargs.get("vmax", None))
+                                             cmap=kwargs.get("cmap"),
+                                             norm=kwargs.get("norm"),
+                                             alpha=kwargs.get("alpha"),
+                                             vmin=kwargs.get("vmin"),
+                                             vmax=kwargs.get("vmax"))
     else:
         has_err = False
 
@@ -886,20 +885,19 @@ def plot_heatmap(x,
         # https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html#differences-pcolor-pcolormesh
         return ax.pcolor(x_edges, y_edges, Z, **pcolor_kwargs)
 
-    else:
-        _contour_method = {'contour': ax.contour, 'contourf': ax.contourf}
+    _contour_method = {'contour': ax.contour, 'contourf': ax.contourf}
 
-        if map_kind not in _contour_method:
-            raise ValueError(
-                'map_kind must be one of pcolor, contour or contourf')
+    if map_kind not in _contour_method:
+        raise ValueError(
+            'map_kind must be one of pcolor, contour or contourf')
 
-        contour_kwargs = set_default_kwargs(contour_kwargs)
-        cont = _contour_method[map_kind](X, Y, Z, **contour_kwargs)
+    contour_kwargs = set_default_kwargs(contour_kwargs)
+    cont = _contour_method[map_kind](X, Y, Z, **contour_kwargs)
 
-        if set_clabel:
-            clabel_kwargs = set_default_kwargs(clabel_kwargs)
-            ax.clabel(cont, **clabel_kwargs)
-        return cont
+    if set_clabel:
+        clabel_kwargs = set_default_kwargs(clabel_kwargs)
+        ax.clabel(cont, **clabel_kwargs)
+    return cont
 
 
 def plot_sample_to_point(x,
@@ -1024,8 +1022,7 @@ def plot_errorbar(x,
 
     if c is None:
         return ax.errorbar(x, y, xerr=xerr, yerr=yerr, **kwargs)
-    else:
-        c = np.asarray(c)
+    c = np.asarray(c)
 
     # Create a colormap object
     if cmap is None:

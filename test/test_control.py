@@ -1,6 +1,7 @@
-import pytest
 import numpy as np
-from asa.control import control_1d, match_P_1d, match_N_1d, match_N_nd
+import pytest
+
+from asa.control import control_1d, match_N_1d, match_N_nd, match_P_1d
 
 np.random.seed(0)
 
@@ -157,8 +158,8 @@ class Test1D:
 
         with pytest.raises(ValueError) as excinfo:
             index = match_N_1d(x, N_target, edges)
-        assert "x_parent have less data (3) in the bin [0, 3) than N_target requires (10)" == str(
-            excinfo.value)
+        assert str(
+            excinfo.value) == "x_parent have less data (3) in the bin [0, 3) than N_target requires (10)"
 
         x = np.random.randn(100)
         N_target = [5, 10, 5]

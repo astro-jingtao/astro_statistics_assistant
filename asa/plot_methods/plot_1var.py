@@ -1,11 +1,10 @@
 """Plotting functions for single-variable (1-D) data, currently histograms."""
 
-import numpy as np
-from matplotlib import cm as _cm
-from matplotlib import colors as _mcolors
+from matplotlib import cm as _cm, colors as _mcolors
 import matplotlib.pyplot as plt
+import numpy as np
 
-from asa.binning_methods import get_epdf, bin_1d
+from asa.binning_methods import bin_1d, get_epdf
 from asa.plot_methods.plot_utils import prepare_data
 
 

@@ -13,11 +13,15 @@ import itertools
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..plot_methods import (plot_contour, plot_corner, plot_heatmap,
-                            plot_sample_to_point, plot_scatter, plot_trend)
-
-from ..utils import (flag_bad, string_to_list, all_subsample, get_ndim)
-
+from ..plot_methods import (
+    plot_contour,
+    plot_corner,
+    plot_heatmap,
+    plot_sample_to_point,
+    plot_scatter,
+    plot_trend,
+)
+from ..utils import all_subsample, flag_bad, get_ndim, string_to_list
 from .basic_dataset import BasicDataset
 
 
@@ -354,19 +358,17 @@ class PlotDataset(BasicDataset):
             '''Resolve an error spec (None | name | list of names) to data arrays.'''
             if name is None:
                 return None
-            elif isinstance(name, (list, tuple)):
+            if isinstance(name, (list, tuple)):
                 return list(self.get_data_by_names(name).T)
-            else:
-                return self.get_data_by_name(name)
+            return self.get_data_by_name(name)
 
         def get_err_subsample(err, subsample):
             '''Apply a subsample to an error spec resolved by get_err_by_name.'''
             if err is None:
                 return None
-            elif isinstance(err, (list, tuple)):
+            if isinstance(err, (list, tuple)):
                 return [e[subsample] for e in err]
-            else:
-                return err[subsample]
+            return err[subsample]
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
@@ -396,7 +398,7 @@ class PlotDataset(BasicDataset):
                      **kwargs)
         self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
                                 xlim, ylim)
-        if kwargs.get('label', None) is not None:
+        if kwargs.get('label') is not None:
             if legend_kwargs is None:
                 legend_kwargs = {}
             ax.legend(**legend_kwargs)
@@ -653,14 +655,13 @@ class PlotDataset(BasicDataset):
                                        subplots_kwargs=subplots_kwargs,
                                        **kwargs)
 
-        else:
-            return self.plot_xygeneral_no_broadcast(
-                'trend',
-                x_names,
-                y_names,
-                axes=axes,
-                subplots_kwargs=subplots_kwargs,
-                **kwargs)
+        return self.plot_xygeneral_no_broadcast(
+            'trend',
+            x_names,
+            y_names,
+            axes=axes,
+            subplots_kwargs=subplots_kwargs,
+            **kwargs)
 
     def contour(self,
                 x_names,
@@ -706,14 +707,13 @@ class PlotDataset(BasicDataset):
                                        axes=axes,
                                        subplots_kwargs=subplots_kwargs,
                                        **kwargs)
-        else:
-            return self.plot_xygeneral_no_broadcast(
-                'contour',
-                x_names,
-                y_names,
-                axes=axes,
-                subplots_kwargs=subplots_kwargs,
-                **kwargs)
+        return self.plot_xygeneral_no_broadcast(
+            'contour',
+            x_names,
+            y_names,
+            axes=axes,
+            subplots_kwargs=subplots_kwargs,
+            **kwargs)
 
     def corner(self, names=None, axes=None, **kwargs):
         '''
@@ -777,14 +777,13 @@ class PlotDataset(BasicDataset):
                                        axes=axes,
                                        subplots_kwargs=subplots_kwargs,
                                        **kwargs)
-        else:
-            return self.plot_xygeneral_no_broadcast(
-                'scatter',
-                x_names,
-                y_names,
-                axes=axes,
-                subplots_kwargs=subplots_kwargs,
-                **kwargs)
+        return self.plot_xygeneral_no_broadcast(
+            'scatter',
+            x_names,
+            y_names,
+            axes=axes,
+            subplots_kwargs=subplots_kwargs,
+            **kwargs)
 
     def heatmap(self,
                 x_names,
@@ -816,14 +815,13 @@ class PlotDataset(BasicDataset):
                                        axes=axes,
                                        subplots_kwargs=subplots_kwargs,
                                        **kwargs)
-        else:
-            return self.plot_xygeneral_no_broadcast(
-                'heatmap',
-                x_names,
-                y_names,
-                axes=axes,
-                subplots_kwargs=subplots_kwargs,
-                **kwargs)
+        return self.plot_xygeneral_no_broadcast(
+            'heatmap',
+            x_names,
+            y_names,
+            axes=axes,
+            subplots_kwargs=subplots_kwargs,
+            **kwargs)
 
     def sample_to_point(self,
                         x_names,
@@ -854,14 +852,13 @@ class PlotDataset(BasicDataset):
                                        axes=axes,
                                        subplots_kwargs=subplots_kwargs,
                                        **kwargs)
-        else:
-            return self.plot_xygeneral_no_broadcast(
-                'sample_to_point',
-                x_names,
-                y_names,
-                axes=axes,
-                subplots_kwargs=subplots_kwargs,
-                **kwargs)
+        return self.plot_xygeneral_no_broadcast(
+            'sample_to_point',
+            x_names,
+            y_names,
+            axes=axes,
+            subplots_kwargs=subplots_kwargs,
+            **kwargs)
 
 
 def auto_subplots(n1, n2=None, figshape=None, figsize=None, dpi=400):

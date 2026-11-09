@@ -12,13 +12,13 @@ import warnings
 import numpy as np
 
 from ..correlation_methods import get_RF_importance
-from ..feature_selection_methods import (search_combination_OLS,
-                                         search_combination_RF_cls,
-                                         search_combination_RF_reg)
+from ..feature_selection_methods import (
+    search_combination_OLS,
+    search_combination_RF_cls,
+    search_combination_RF_reg,
+)
 from ..projection_methods import get_LDA_projection
-from ..utils import (balance_class, is_bool, is_float, is_int,
-                     remove_bad, string_to_list)
-
+from ..utils import balance_class, is_bool, is_float, is_int, remove_bad, string_to_list
 from .plot_dataset import PlotDataset
 
 
@@ -157,7 +157,7 @@ class Dataset(PlotDataset):
                 raise ValueError('auto_balance only works for classification')
             xs, y = balance_class(xs, y)
 
-        if not max_sample is None:
+        if max_sample is not None:
             if xs.shape[0] > max_sample:
                 print(
                     f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
@@ -178,8 +178,7 @@ class Dataset(PlotDataset):
 
         if return_more:
             return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res
-        else:
-            return feature_importance, score_test
+        return feature_importance, score_test
 
     def get_LDA_projection(self,
                            x_names,
@@ -239,8 +238,7 @@ class Dataset(PlotDataset):
 
         if return_more:
             return axis_label_list, lda_project, lda
-        else:
-            return axis_label_list, lda_project
+        return axis_label_list, lda_project
 
     def search_combination_OLS(self,
                                x_names,
@@ -326,13 +324,12 @@ class Dataset(PlotDataset):
                     this_name_list,
                     string_format=string_format)
             return strings, best_combination, best_results, results, rank, res_metric
-        else:
-            this_name_list = [''] + [x_names[i] for i in best_combination]
-            best_string = self.get_linear_combination_string(
-                best_results[0].params,
-                this_name_list,
-                string_format=string_format)
-            return best_string, best_combination, best_results
+        this_name_list = [''] + [x_names[i] for i in best_combination]
+        best_string = self.get_linear_combination_string(
+            best_results[0].params,
+            this_name_list,
+            string_format=string_format)
+        return best_string, best_combination, best_results
 
     def search_combination_RF(self,
                               x_names,
@@ -410,7 +407,7 @@ class Dataset(PlotDataset):
                 raise ValueError('auto_balance only works for classification')
             xs, y = balance_class(xs, y)
 
-        if not max_sample is None:
+        if max_sample is not None:
             if xs.shape[0] > max_sample:
                 print(
                     f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
@@ -462,12 +459,11 @@ class Dataset(PlotDataset):
                 strings[combination] = self.get_func_combination_string(
                     this_name_list, 'RF', with_unit=False)
             return strings, best_combination, best_results, results, rank, res_metric
-        else:
-            this_name_list = [x_names[i] for i in best_combination]
-            best_string = self.get_func_combination_string(this_name_list,
-                                                           'RF',
-                                                           with_unit=False)
-            return best_string, best_combination, best_results
+        this_name_list = [x_names[i] for i in best_combination]
+        best_string = self.get_func_combination_string(this_name_list,
+                                                       'RF',
+                                                       with_unit=False)
+        return best_string, best_combination, best_results
 
     def _prepare_ML_data(self, x_names, y_name, subsample, bad_treatment):
         '''Extract the x/y columns by name, apply the subsample and drop rows
@@ -505,8 +501,7 @@ def guess_problem_type(y):
     print('  If y is int or bool, problem_type is classification')
     if is_float(y):
         return 'regression'
-    elif is_int(y):
+    if is_int(y):
         return 'classification'
-    else:
-        raise ValueError(
-            'Can not guess problem_type, please specify problem_type')
+    raise ValueError(
+        'Can not guess problem_type, please specify problem_type')

@@ -39,9 +39,8 @@ def mean(x, w=None, axis=None, keepdims=False):
     against each other and averaged with np.average.'''
     if w is None:
         return np.mean(x, axis=axis, keepdims=keepdims)
-    else:
-        x, w = broadcast_arrays(x, w)
-        return np.average(x, weights=w, axis=axis, keepdims=keepdims)
+    x, w = broadcast_arrays(x, w)
+    return np.average(x, weights=w, axis=axis, keepdims=keepdims)
 
 @xw_asarray_wrapper
 def std(x,
@@ -63,17 +62,16 @@ def std(x,
 
     if w is None:
         return np.std(x, ddof=ddof, axis=axis)
-    else:
-        x, w = broadcast_arrays(x, w)
+    x, w = broadcast_arrays(x, w)
 
-        N = get_effect_sample_size(w, axis=axis) if w is not None else x.size
+    N = get_effect_sample_size(w, axis=axis) if w is not None else x.size
 
-        _var = np.average((x - mean(x, w, axis=axis, keepdims=True))**2,
-                          weights=w,
-                          axis=axis) * N / (N - ddof)
-        _var = np.atleast_1d(_var)
-        _var[(N - ddof) <= 0] = np.nan
-        return np.squeeze(np.sqrt(_var))
+    _var = np.average((x - mean(x, w, axis=axis, keepdims=True))**2,
+                      weights=w,
+                      axis=axis) * N / (N - ddof)
+    _var = np.atleast_1d(_var)
+    _var[(N - ddof) <= 0] = np.nan
+    return np.squeeze(np.sqrt(_var))
 
 
 def std_mean(x, w=None, ddof=0):

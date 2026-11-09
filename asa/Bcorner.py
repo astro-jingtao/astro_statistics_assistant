@@ -1,18 +1,16 @@
-# -*- coding: utf-8 -*-
 """Corner plot and 2-D density visualization tools for multi-dimensional sample (e.g. posterior) distributions.
 """
 
-from __future__ import absolute_import, print_function
 
-import logging
 from contextlib import suppress
+import logging
 
-import matplotlib.pyplot as pl
-import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, colorConverter
+import matplotlib.pyplot as pl
 from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
+import numpy as np
 
-from .utils import auto_set_range, flag_bad, deduplicate
+from .utils import auto_set_range, deduplicate, flag_bad
 
 try:
     from scipy.ndimage import gaussian_filter
@@ -275,8 +273,8 @@ def corner(xs,
         try:
             axes = np.array(fig.axes).reshape((K, K))
         except:
-            raise ValueError("Provided figure has {0} axes, but data has "
-                             "dimensions K={1}".format(len(fig.axes), K))
+            raise ValueError(f"Provided figure has {len(fig.axes)} axes, but data has "
+                             f"dimensions K={K}")
 
     # Format the figure.
     lb = lbdim / dim
@@ -293,7 +291,7 @@ def corner(xs,
         hist_kwargs = {}
     hist_kwargs["color"] = hist_kwargs.get("color", color)
 
-    if kde_smooth1d and not (smooth1d is None):
+    if kde_smooth1d and smooth1d is not None:
         raise ValueError(
             "kde_smooth1d and smooth1d cannot be set at the same time")
 
@@ -382,16 +380,16 @@ def corner(xs,
                 q_m, q_p = q_50 - q_16, q_84 - q_50
 
                 # Format the quantile display.
-                fmt = "{{0:{0}}}".format(title_fmt).format
+                fmt = f"{{0:{title_fmt}}}".format
                 title = r"${{{0}}}_{{-{1}}}^{{+{2}}}$"
                 title = title.format(fmt(q_50), fmt(q_m), fmt(q_p))
 
                 # Add in the column name if it's given.
                 if labels is not None:
-                    title = "{0} = {1}".format(labels[i], title)
+                    title = f"{labels[i]} = {title}"
 
             elif labels is not None:
-                title = "{0}".format(labels[i])
+                title = f"{labels[i]}"
 
             if title is not None:
                 if reverse:
@@ -447,14 +445,14 @@ def corner(xs,
                 ax.set_xticks([])
                 ax.set_yticks([])
                 continue
-            elif j == i:
+            if j == i:
                 continue
 
             # Deal with masked arrays.
             if hasattr(y, "compressed"):
                 y = y.compressed()
 
-            if not plot_add is None:
+            if plot_add is not None:
                 plot_add(y, x, ax=ax, i=i, j=j)
 
             hist2d(y,
@@ -580,16 +578,15 @@ def quantile(x, q, weights=None, N_min=2):
     # But now we use the following method
     if weights is None:
         return np.percentile(x, list(100.0 * q))
-    else:
-        weights = np.atleast_1d(weights).astype(float)
-        if len(x) != len(weights):
-            raise ValueError("Dimension mismatch: len(weights) != len(x)")
-        idx = np.argsort(x)
-        sw = weights[idx]
-        cdf = np.cumsum(sw)[:-1]
-        cdf /= cdf[-1]
-        cdf = np.append(0, cdf)
-        return np.interp(q, cdf, x[idx]).tolist()
+    weights = np.atleast_1d(weights).astype(float)
+    if len(x) != len(weights):
+        raise ValueError("Dimension mismatch: len(weights) != len(x)")
+    idx = np.argsort(x)
+    sw = weights[idx]
+    cdf = np.cumsum(sw)[:-1]
+    cdf /= cdf[-1]
+    cdf = np.append(0, cdf)
+    return np.interp(q, cdf, x[idx]).tolist()
 
 
 # TODO: reject to do KDE when sample size is too large
@@ -706,7 +703,7 @@ def hist2d(x,
     if weights is not None:
         weights = weights[~bad]
 
-    if kde_smooth and (not smooth is None):
+    if kde_smooth and (smooth is not None):
         raise ValueError(
             "kde_smooth and smooth cannot be set at the same time")
 
@@ -866,7 +863,7 @@ def hist2d(x,
     if plot_contours:
         if contour_kwargs is None:
             contour_kwargs = {}
-        if not "colors" in contour_kwargs:
+        if "colors" not in contour_kwargs:
             _colors = color
             if isinstance(_colors, tuple):
                 _colors = [_colors]
