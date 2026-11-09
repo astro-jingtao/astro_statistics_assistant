@@ -29,8 +29,12 @@ yourself, or use 2-D samples.
 
 `LOESS2D(..., boxsize=b)` delegates the periodic requirement to
 scipy's KDTree: coordinates outside `[0, b)` raise
-`ValueError` from scipy, and quantile normalization is **skipped** in
-this mode (x is only scaled by `xy_ratio`). Phase-like inputs in
+`ValueError` from scipy. Normalization keeps only its scale part in
+this mode (each axis divided by its q84-q17 spread, x additionally by
+`xy_ratio`; the median shift is dropped so coordinates stay in
+`[0, b)`), so axes with different quantile spreads get automatically
+rebalanced even under periodicity — neighbour choices differ from raw
+coordinates when the spreads differ. Phase-like inputs in
 [0, 1) or [0, 2π) are the intended use.
 
 ## Degenerate coordinate axes are zeroed, not errors

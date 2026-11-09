@@ -17,9 +17,11 @@ class LOESS2D:
     the per-point weights w. Without boxsize, coordinates are normalized by
     their 17/50/84 quantile spread (an axis with coincident quantiles
     contributes zero distance, with a printed warning unless quiet is
-    set); with boxsize the periodic KDTree is used on the raw coordinates
-    (x scaled by xy_ratio) and normalization is skipped. See __init__ for
-    the parameters.
+    set); with boxsize the periodic KDTree is used on the coordinates
+    scaled by their quantile spreads (the median shift of the
+    normalization is dropped so the coordinates stay in [0, boxsize); x
+    is additionally scaled by xy_ratio) and the box is scaled the same
+    way. See __init__ for the parameters.
     """
 
     def __init__(self,
@@ -42,8 +44,13 @@ class LOESS2D:
         boxsize: optional
             if assigned a value, the distance is calculated in a periodic box;
             coordinates must lie in [0, boxsize) as scipy requires, and in
-            this mode quantile normalization is skipped (x is only scaled
-            by xy_ratio)
+            this mode quantile normalization keeps only its scale part
+            (each axis is divided by its q84 - q17 spread, x additionally
+            scaled by xy_ratio; the median shift is dropped because it
+            would move ~half the data below zero). The boxsize of each
+            axis is scaled identically, so the wrap-around semantics are
+            unchanged, and the two axes get the same automatic relative
+            weighting as in the non-periodic mode.
         xy_ratio:
             weight in the calculation of distance
             d = sqrt(xy_ratio * (x_1 - x_2)^2 + (y_1 - y_2)^2)^2
@@ -53,18 +60,27 @@ class LOESS2D:
         """
         # Record the transformation for x and y coordinates
         if boxsize is None:
-            self._xnorm = self._gen_norm(x, xy_ratio, 'x', quiet)
-            self._ynorm = self._gen_norm(y, axis='y', quiet=quiet)
+            self._xnorm, _ = self._gen_norm(x, xy_ratio, 'x', quiet)
+            self._ynorm, _ = self._gen_norm(y, axis='y', quiet=quiet)
             tree_boxsize = None
         else:
             # Quantile normalization centers ~half the data at negative
-            # values, which a periodic KDTree cannot accept; in a periodic
-            # box use the raw coordinates (x scaled by xy_ratio, the box
-            # in x scaled the same way) and require them to lie in
-            # [0, boxsize) as scipy does.
-            self._xnorm = lambda v: v * xy_ratio
-            self._ynorm = lambda v: v
-            tree_boxsize = np.asarray(boxsize) * np.array([xy_ratio, 1])
+            # values, which a periodic KDTree cannot accept, so in a
+            # periodic box keep only its scale part: each axis is divided
+            # by its q84 - q17 spread (x additionally by xy_ratio). A
+            # positive rescale keeps the coordinates inside [0, boxsize)
+            # and the wrap-around distances scale the same way, so the
+            # boxsize of each axis is scaled identically.
+            self._xnorm, sx = self._gen_norm(x,
+                                             xy_ratio,
+                                             'x',
+                                             quiet,
+                                             shift=False)
+            self._ynorm, sy = self._gen_norm(y,
+                                             axis='y',
+                                             quiet=quiet,
+                                             shift=False)
+            tree_boxsize = np.asarray(boxsize) * np.array([sx, sy])
         self._xn = self._xnorm(x)
         self._yn = self._ynorm(y)
         self._val = val.copy()
@@ -98,10 +114,16 @@ class LOESS2D:
         return np.sum(weight * self._val[i_nbr], axis=1) / np.sum(weight,
                                                                   axis=1)
 
-    def _gen_norm(self, arr, ratio=1, axis='', quiet=False):
+    def _gen_norm(self, arr, ratio=1, axis='', quiet=False, shift=True):
         """
         Normalize the coordinate using quantiles rather than the standard deviation
         to avoid the impact of outliners.
+
+        With shift=False only the scaling is applied (no median shift),
+        for the periodic mode where coordinates must stay in [0, boxsize).
+        Returns the transform together with the multiplicative scale it
+        applies, so the caller can scale the boxsize identically; a
+        degenerate axis (q84 == q17) maps to zero and reports a scale of 1.
         """
         xl, x_med, xu = np.quantile(arr, [0.17, 0.5, 0.84])
         if xu == xl:
@@ -111,8 +133,10 @@ class LOESS2D:
                 print(f'Warning: the {axis} coordinate is degenerate '
                       '(q84 == q17); it contributes zero distance to the '
                       'neighbor search')
-            return lambda x: np.zeros_like(np.asarray(x, dtype=float))
-        return lambda x: (x - x_med) / (xu - xl) * ratio
+            return lambda x: np.zeros_like(np.asarray(x, dtype=float)), 1
+        if shift:
+            return lambda x: (x - x_med) / (xu - xl) * ratio, ratio / (xu - xl)
+        return lambda x: x / (xu - xl) * ratio, ratio / (xu - xl)
 
 
 def loess_smooth(Z, W=None, n_nbr=0.5, mask=None):

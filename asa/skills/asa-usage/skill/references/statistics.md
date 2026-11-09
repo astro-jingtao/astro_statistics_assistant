@@ -80,7 +80,9 @@ scattered points (KDTree neighbors, tricube weights). `n_nbr` counts
 neighbors when `>= 1`, else a fraction of N. Coordinates are quantile-
 normalized (robust); `boxsize=` switches to periodic distance —
 coordinates must then lie in `[0, boxsize)` (scipy requirement) and
-normalization is skipped; `xy_ratio=` anisotropically weights the axes.
+normalization keeps only its scale part (each axis divided by its
+q84-q17 spread, no median shift; the box is scaled identically);
+`xy_ratio=` anisotropically weights the axes.
 `loess_smooth(Z, ...)` applies it to a 2D map under a mask.
 
 ## MCMC (`asa.emcee_tools`)
