@@ -808,6 +808,42 @@ class TestBasicDatasetMore:
         assert ('x', 'x label') in list(labels.items())
 
 
+class TestUnits:
+    '''Unit-model behavior of the dataset (documented in
+    docs/dataset-units.md): data are plain numbers, units are metadata.'''
+
+    def test_with_unit_returns_quantity_only_for_declared(self):
+        dataset, x, y, z = gen_dataset()
+        # undeclared column: get_unit_by_name is the int 1, so the
+        # multiplication is a no-op and the result stays a plain ndarray
+        out = dataset.get_data_by_name('x', with_unit=True)
+        assert not isinstance(out, u.Quantity)
+
+        dataset.update_units({'x': u.cm})
+        out = dataset.get_data_by_name('x', with_unit=True)
+        assert isinstance(out, u.Quantity)
+        assert out.unit == u.cm
+        np.testing.assert_array_equal(out.value, x)
+
+    def test_derived_names_drop_units(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'y': u.cm})
+        dataset['y_err'] = np.ones(10)
+        assert not isinstance(
+            dataset.get_data_by_name('log10@y', with_unit=True), u.Quantity)
+        assert not isinstance(
+            dataset.get_data_by_name('y_err', with_unit=True), u.Quantity)
+
+    def test_setitem_existing_column_stores_values_without_conversion(self):
+        # unlike add_col, assigning a Quantity to an existing column stores
+        # the raw values in the Quantity's own unit; the declared unit of
+        # the column is neither converted nor checked
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.cm})
+        dataset['x'] = u.Quantity(np.arange(10), u.m)
+        np.testing.assert_allclose(dataset.gdn('x'), np.arange(10))
+
+
 class TestGetLabelByNameHelper:
 
     def test_default_op_map(self):
