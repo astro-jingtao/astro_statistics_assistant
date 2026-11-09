@@ -92,8 +92,11 @@ class TestOLSSearchErrors:
 
 class TestFunc:
     def test_search_combination_OLS(self):
-        X = np.random.rand(100, 10)
-        y = X[:, 2] + 0.5 * X[:, 5] + 0.1 * X[:, 8] +  np.random.rand(100)
+        # seeded: the exact-combination assertions are sensitive to the
+        # random draw, and the global np.random stream depends on test order
+        rng = np.random.default_rng(0)
+        X = rng.random((100, 10))
+        y = X[:, 2] + 0.5 * X[:, 5] + 0.1 * X[:, 8] + rng.random(100)
         best_combination, best_results, _results, rank, res_metric = search_combination_OLS(X, y, return_more=True)
         assert best_combination == (2, 5)
         results, func = get_OLS_nd(X[:,[2, 5]], y)
@@ -110,8 +113,8 @@ class TestFunc:
         assert res_metric[np.argmin(rank)] == best_results[0].bic
         assert res_metric[np.argmin(rank)] == results.bic
 
-        X = np.random.rand(100, 10)
-        y = X[:, 2] + 0.5 * X[:, 5] + 0.1 * X[:, 8] +  np.random.rand(100)
+        X = rng.random((100, 10))
+        y = X[:, 2] + 0.5 * X[:, 5] + 0.1 * X[:, 8] + rng.random(100)
         y[10:20] = 10
         best_combination, best_results = search_combination_OLS(X, y, is_sigma_clip=True)
         assert best_combination == (2, 5)
