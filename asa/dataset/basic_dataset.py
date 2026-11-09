@@ -9,7 +9,9 @@ None, a bool array, or a string naming a bool column or an inequality
 expression (parsed by inequality_utlis).
 '''
 
-from typing import Callable, Dict, List, Union
+from __future__ import annotations
+
+from typing import Callable
 
 import astropy.units as u
 import numpy as np
@@ -48,13 +50,13 @@ class BasicDataset:
     # TODO: dict as input
     # TODO: check if - in name, we require the key should be a legal var name
 
-    OP_MAP: Dict[str, Callable] = {'log10': np.log10, 'square': np.square}
-    OP_MAP_LABEL: Dict[str, str] = OP_MAP_LABEL
-    OP_SNR_MAP: Dict[str, Callable] = {
+    OP_MAP: dict[str, Callable] = {'log10': np.log10, 'square': np.square}
+    OP_MAP_LABEL: dict[str, str] = OP_MAP_LABEL
+    OP_SNR_MAP: dict[str, Callable] = {
         'log10': unc.log10_snr,
         'square': unc.square_snr
     }
-    OP_ERR_MAP: Dict[str, Callable] = {
+    OP_ERR_MAP: dict[str, Callable] = {
         'log10': unc.log10,
         'square': unc.square
     }
@@ -62,10 +64,10 @@ class BasicDataset:
     def __init__(self,
                  data,
                  names=None,
-                 labels: Union[Dict, List, None] = None,
-                 ranges: Union[Dict, List, None] = None,
-                 unit_labels: Union[Dict, List, None] = None,
-                 units: Union[Dict, List, None] = None,
+                 labels: dict | list | None = None,
+                 ranges: dict | list | None = None,
+                 unit_labels: dict | list | None = None,
+                 units: dict | list | None = None,
                  snr_postfix='snr',
                  err_postfix='err') -> None:
         '''
@@ -90,10 +92,10 @@ class BasicDataset:
         # self.names: np.ndarray
 
         self.data: pd.DataFrame
-        self.labels: Dict[str, str]
-        self.ranges: Dict[str, Union[List, None]]
-        self.unit_labels: Dict[str, str]
-        self.units: Dict[str, u.Unit]
+        self.labels: dict[str, str]
+        self.ranges: dict[str, list | None]
+        self.unit_labels: dict[str, str]
+        self.units: dict[str, u.Unit]
 
         self.snr_postfix: str = snr_postfix
         self.err_postfix: str = err_postfix
@@ -150,7 +152,7 @@ class BasicDataset:
         '''Return True if key is a column name.'''
         return key in self.data.columns
 
-    def __getitem__(self, key) -> Union[pd.DataFrame, pd.Series]:
+    def __getitem__(self, key) -> pd.DataFrame | pd.Series:
         '''
         Select data by column name or by positional index.
 
@@ -176,7 +178,7 @@ class BasicDataset:
                 k1_idx, k2 = key
                 names_list = list(self.names)
                 if isinstance(k2, str):
-                    k2_idx: Union[int, List[int]] = names_list.index(k2)
+                    k2_idx: int | list[int] = names_list.index(k2)
                 else:
                     k2_idx = [names_list.index(this_k2) for this_k2 in k2]
             else:
@@ -185,7 +187,7 @@ class BasicDataset:
         elif is_string_or_list_of_string(key):
             names_list = list(self.names)
             if isinstance(key, str):
-                key_idx: Union[int, List[int]] = names_list.index(key)
+                key_idx: int | list[int] = names_list.index(key)
             else:
                 key_idx = [names_list.index(this_k) for this_k in key]
             return self.data.iloc[:, key_idx]
@@ -203,7 +205,7 @@ class BasicDataset:
         other key is a row selection passed to self.data.iloc.
         '''
 
-        k2_idx: Union[int, List[int]]
+        k2_idx: int | list[int]
 
         if isinstance(key, tuple):
             if len(key) != 2:
@@ -391,7 +393,7 @@ class BasicDataset:
         if is_string_or_list_of_string(key):
             names_list = list(self.names)
             if isinstance(key, str):
-                key_idx: Union[int, List[int]] = names_list.index(key)
+                key_idx: int | list[int] = names_list.index(key)
             else:
                 key_idx = [names_list.index(this_k) for this_k in key]
             self._del_col(key_idx)
@@ -590,7 +592,7 @@ class BasicDataset:
     def get_labels_by_names(self,
                             names,
                             with_unit=True,
-                            op_bracket='{label}') -> List[str]:
+                            op_bracket='{label}') -> list[str]:
         '''Return the display labels of the given column names.'''
         return [
             self.get_label_by_name(name,
@@ -643,7 +645,7 @@ class BasicDataset:
 
     def get_subsample(
             self,
-            subsample: Union[None, str, np.ndarray],
+            subsample: str | np.ndarray | None,
             debug=False) -> np.ndarray:  # sourcery skip: lift-return-into-if
         '''
         Normalize a subsample specification to a boolean ndarray.
@@ -850,7 +852,7 @@ class BasicDataset:
         list_shape=None,
         range=None,  # pylint: disable=redefined-builtin
         subsample=None
-    ) -> Union[tuple[List, List], tuple[List, List, Union[List, np.ndarray]]]:
+    ) -> tuple[list, list] | tuple[list, list, list | np.ndarray]:
         """
         Return one bool subsample and one title per bin of the given name(s).
 
@@ -882,8 +884,8 @@ class BasicDataset:
         two names). Titles look like '{label}: [e_min, e_max)'.
         """
 
-        title_each: List = []
-        subsample_each: List = []
+        title_each: list = []
+        subsample_each: list = []
 
         names = string_to_list(names)
         subsample = self.get_subsample(subsample)

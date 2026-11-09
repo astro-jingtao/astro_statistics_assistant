@@ -6,9 +6,9 @@ a column name (including '{op}@{name}' transformed names) to its display
 label.
 '''
 
-from typing import Dict
+from __future__ import annotations
 
-OP_MAP_LABEL: Dict[str, str] = {'log10': r'$\log$', 'square': ''}
+OP_MAP_LABEL: dict[str, str] = {'log10': r'$\log$', 'square': ''}
 
 
 class Labels:
@@ -17,8 +17,8 @@ class Labels:
     OP_MAP_LABEL = OP_MAP_LABEL
 
     def __init__(self,
-                 labels: Dict[str, str] = None,
-                 units: Dict[str, str] = None):
+                 labels: dict[str, str] | None = None,
+                 units: dict[str, str] | None = None):
         '''
         Initialize the container.
 
@@ -29,8 +29,8 @@ class Labels:
             Mapping of column name to unit display string; stored as
             self.unit_labels (display strings, not astropy units).
         '''
-        self.labels: Dict[str, str] = labels if labels is not None else {}
-        self.unit_labels: Dict[str, str] = units if units is not None else {}
+        self.labels: dict[str, str] = labels if labels is not None else {}
+        self.unit_labels: dict[str, str] = units if units is not None else {}
 
     def __getitem__(self, key):
         '''Return the display label of a name (plain dict access).'''
