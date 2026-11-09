@@ -3,6 +3,20 @@
 All notable changes to this skill are documented here.
 Format follows [keep-a-changelog](https://keepachangelog.com/);
 
+## 2026-11-09
+
+### Changed
+
+- Skills root moved from the repository root (`skills/`) into the
+  importable package (`asa/skills/`): an installable package ships its
+  skills with the distribution, so consumers reach them from the
+  installed package, not from a checkout-only directory. The deployment
+  guide moved with the root and is now `asa/skills/SKILL-DEPLOY.md`
+  (formerly the container's `deploy_guide.md`), rewritten for the
+  installed-package consumer; `python -m asa.skills` prints the skills
+  directory. `package_data` in `setup.py` carries the tree in
+  distributions. Skill content unchanged.
+
 ## 2026-10-09
 
 ### Added
