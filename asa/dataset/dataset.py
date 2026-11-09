@@ -214,7 +214,7 @@ class Dataset(PlotDataset):
         lda.scalings_. With return_more=True, returns (axis_label_list,
         lda_project, lda).
         '''
-
+        # TODO: implement plotting (the plot parameter is currently unused)
         xs, y = self._prepare_ML_data(x_names, y_name, subsample,
                                       bad_treatment)
 
