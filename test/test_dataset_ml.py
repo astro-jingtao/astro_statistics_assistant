@@ -29,6 +29,12 @@ class TestGuessProblemType:
         y = np.array([1, 2, 3])
         assert guess_problem_type(y) == 'classification'
 
+    def test_bool_array_is_classification(self):
+        # numpy bool arrays have dtype kind 'b' and pass neither is_float
+        # nor is_int; the printed rule promises them 'classification'.
+        y = np.array([True, False, True])
+        assert guess_problem_type(y) == 'classification'
+
     def test_string_raises(self):
         with pytest.raises(ValueError, match='guess problem_type'):
             guess_problem_type(np.array(['a', 'b']))

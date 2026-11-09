@@ -493,15 +493,16 @@ class Dataset(PlotDataset):
 def guess_problem_type(y):
     '''Guess the ML problem type from the dtype of y.
 
-    Returns 'regression' for float-like y and 'classification' for int-like
-    y (a plain Python bool counts, a numpy bool array does not); raises
-    ValueError otherwise. Prints the guessing rule when called.'''
+    Returns 'regression' for float-like y and 'classification' for int-
+    or bool-like y (plain Python, numpy bool arrays and lists of bool
+    all count); raises ValueError otherwise. Prints the guessing rule
+    when called.'''
     print('problem_type is not specified, try to guess:')
     print('  If y is float, problem_type is regression')
     print('  If y is int or bool, problem_type is classification')
     if is_float(y):
         return 'regression'
-    if is_int(y):
+    if is_int(y) or is_bool(y):
         return 'classification'
     raise ValueError(
         'Can not guess problem_type, please specify problem_type')
