@@ -835,14 +835,25 @@ class TestUnits:
         assert not isinstance(
             dataset.get_data_by_name('y_err', with_unit=True), u.Quantity)
 
-    def test_setitem_existing_column_stores_values_without_conversion(self):
-        # unlike add_col, assigning a Quantity to an existing column stores
-        # the raw values in the Quantity's own unit; the declared unit of
-        # the column is neither converted nor checked
+    def test_setitem_existing_column_converts_quantity_to_declared(self):
+        # like add_col, assigning a Quantity to an existing column converts
+        # it to the column's declared unit before the values are stored
         dataset, x, y, z = gen_dataset()
         dataset.update_units({'x': u.cm})
         dataset['x'] = u.Quantity(np.arange(10), u.m)
-        np.testing.assert_allclose(dataset.gdn('x'), np.arange(10))
+        np.testing.assert_allclose(dataset.gdn('x'), np.arange(10) * 100)
+
+    def test_setitem_existing_column_quantity_undeclared_raises(self):
+        dataset, x, y, z = gen_dataset()
+        with pytest.raises(ValueError, match='unit of x is not specified'):
+            dataset['x'] = u.Quantity(np.arange(10), u.m)
+
+    def test_setitem_existing_column_plain_array_unchanged(self):
+        # plain arrays pass through without inspection, like add_col
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.cm})
+        dataset['x'] = np.arange(10)
+        np.testing.assert_array_equal(dataset.gdn('x'), np.arange(10))
 
 
 class TestGetLabelByNameHelper:

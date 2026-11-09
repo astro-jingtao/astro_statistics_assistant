@@ -6,11 +6,12 @@ This document describes how `asa` datasets (`BasicDataset` and its subclasses `P
 
 A dataset stores its samples in `self.data`, a pandas DataFrame, and **every cell of that DataFrame is a plain number**. A column never holds an `astropy.units.Quantity`. Physical units are metadata: `self.units` is a dict mapping column name to an astropy unit (`u.Unit`), declared when the dataset is built or later with `update_units({'name': unit})`. A column whose name is absent from `self.units` has no declared unit.
 
-Conversions between units happen at exactly two points — on the way in (`add_col`) and on the way out (`get_data_by_name(..., with_unit=True)`). Everything in between (statistics, regression, ML, plotting) sees plain numpy numbers.
+Conversions between units happen at exactly two boundaries — on the way in (`add_col`, and `__setitem__` on an existing column) and on the way out (`get_data_by_name(..., with_unit=True)`). Everything in between (statistics, regression, ML, plotting) sees plain numpy numbers.
 
 ```mermaid
 flowchart LR
     Q["astropy Quantity\n(values + unit)"] -->|"add_col:\nconvert .to(declared unit),\nstore .value"| D["self.data\nplain numbers"]
+    Q -->|"__setitem__, existing name:\nconvert .to(declared unit),\nstore .value"| D
     N["plain array / scalar"] -->|"add_col:\nstored as is"| D
     D -->|"get_data_by_name(name,\nwith_unit=True):\nvalues * declared unit"| Q2["Quantity out"]
     D -->|"get_data_by_name(name)\n[default]"| P["plain ndarray out"]
@@ -43,12 +44,12 @@ Example: with `units={'mass': u.Msun}` declared, `add_col(u.Quantity([1e33, 2e33
 
 The default `with_unit=False` returns plain numbers — this is what the entire plotting layer and all statistical / regression / ML methods consume.
 
-## Assignment: `__setitem__` bypasses conversion on existing columns
+## Assignment: `__setitem__` follows the ingest rules on existing columns
 
-`ds['mass'] = value` behaves differently depending on whether the name exists:
+`ds['mass'] = value` behaves the same way whether the name exists or not:
 
 - A **new** name is routed through `add_col`, so assigning a Quantity to a new column follows the ingest rules above (conversion if declared, `ValueError` if not).
-- An **existing** column is written directly into the DataFrame. Assigning a Quantity stores its numeric values **without converting to the declared unit and without checking equivalence**: `ds['mass'] = u.Quantity(v, u.kg)` on a column declared in `u.Msun` stores the raw kilogram numbers, which then read as solar masses. Always pass `.to(declared unit).value` (or a plain array in the declared unit) when assigning to an existing column.
+- An **existing** column written with a Quantity follows the same rule: with `units={'mass': u.Msun}` declared, `ds['mass'] = u.Quantity(v, u.kg)` stores the values **converted to solar masses**; a Quantity for an undeclared name raises `ValueError`. Plain arrays and scalars are stored without inspection, like in `add_col`.
 
 Constructing a dataset from a DataFrame that holds Quantity columns likewise stores numbers without any declared-unit involvement; declare units and convert explicitly if cross-unit data are involved.
 
@@ -67,7 +68,7 @@ Constructing a dataset from a DataFrame that holds Quantity columns likewise sto
 | `add_col(Quantity, name)` without declared unit | `ValueError` (declare the unit first) |
 | `add_col(plain array, name)` | Stored as is, unit not checked |
 | `ds[name] = Quantity`, new name | Routed through `add_col` (same rules) |
-| `ds[name] = Quantity`, existing name | Raw values stored, **no conversion** |
+| `ds[name] = Quantity`, existing name | Converted to the declared unit; `ValueError` if undeclared |
 | `get_data_by_name(name, with_unit=True)`, declared | Returns `Quantity` in the declared unit |
 | `get_data_by_name(name, with_unit=True)`, undeclared | Returns plain ndarray |
 | `get_data_by_name('log10@name' / '..._snr' / '..._err', with_unit=True)` | Plain ndarray; `with_unit` ignored |

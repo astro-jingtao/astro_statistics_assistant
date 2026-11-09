@@ -190,12 +190,31 @@ class BasicDataset:
             return self.data.iloc[:, key_idx]
         return self.data.iloc[key]
 
+    def _quantity_to_declared_unit(self, name, value):
+        '''Convert a Quantity to the unit declared for name (helper of
+        __setitem__).
+
+        Mirrors the add_col ingest rule: a Quantity is converted to the
+        declared unit and stripped to its values, a Quantity for an
+        undeclared name raises, and anything that is not a Quantity
+        passes through unchanged.
+        '''
+        if not isinstance(value, u.Quantity):
+            return value
+        if name in self.units:
+            return value.to(self.units[name]).value
+        raise ValueError(
+            f'You are trying to set a column with unit, but the unit of {name} is not specified in the dataset. Please specify the unit of {name} first.'
+        )
+
     def __setitem__(self, key, value) -> None:
         '''
         Assign by column name or by positional index.
 
         A str key updates an existing column, or adds a new column (via
-        add_col) when the name is unknown. A list-of-str key updates the
+        add_col) when the name is unknown. A Quantity assigned to an
+        existing column is converted to its declared unit (ValueError if
+        undeclared), mirroring add_col. A list-of-str key updates the
         existing columns and adds the missing ones. Tuple keys follow
         __getitem__ (rows, columns; the column part may be names), and any
         other key is a row selection passed to self.data.iloc.
@@ -224,6 +243,7 @@ class BasicDataset:
 
             if isinstance(key, str):
                 if key in names_list:
+                    value = self._quantity_to_declared_unit(key, value)
                     self.data.iloc[:, names_list.index(key)] = value
                 else:
                     self.add_col(value, key)
