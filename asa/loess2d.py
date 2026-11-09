@@ -1,7 +1,5 @@
 '''
 2D LOESS (locally weighted regression) smoothing of scattered samples and maps.
-
-Modified from the original implementation of Kai Wang (王凯, https://www.kosmoswalker.com/).
 '''
 
 import numpy as np
