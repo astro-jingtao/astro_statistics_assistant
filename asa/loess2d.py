@@ -16,9 +16,10 @@ class LOESS2D:
     coordinates), using tricube weights of the normalized distances times
     the per-point weights w. Without boxsize, coordinates are normalized by
     their 17/50/84 quantile spread (an axis with coincident quantiles
-    contributes zero distance); with boxsize the periodic KDTree is used on
-    the raw coordinates (x scaled by xy_ratio) and normalization is
-    skipped. See __init__ for the parameters.
+    contributes zero distance, with a printed warning unless quiet is
+    set); with boxsize the periodic KDTree is used on the raw coordinates
+    (x scaled by xy_ratio) and normalization is skipped. See __init__ for
+    the parameters.
     """
 
     def __init__(self,
@@ -29,7 +30,8 @@ class LOESS2D:
                  w=None,
                  boxsize=None,
                  xy_ratio=1,
-                 verbose=False):
+                 verbose=False,
+                 quiet=False):
         """
         x, y, val: ndarray with shape (N, )
             input coordinate and values
@@ -45,11 +47,14 @@ class LOESS2D:
         xy_ratio:
             weight in the calculation of distance
             d = sqrt(xy_ratio * (x_1 - x_2)^2 + (y_1 - y_2)^2)^2
+        quiet: bool
+            if True, suppress the warning printed for a degenerate
+            coordinate axis (q84 == q17)
         """
         # Record the transformation for x and y coordinates
         if boxsize is None:
-            self._xnorm = self._gen_norm(x, xy_ratio)
-            self._ynorm = self._gen_norm(y)
+            self._xnorm = self._gen_norm(x, xy_ratio, 'x', quiet)
+            self._ynorm = self._gen_norm(y, axis='y', quiet=quiet)
             tree_boxsize = None
         else:
             # Quantile normalization centers ~half the data at negative
@@ -93,7 +98,7 @@ class LOESS2D:
         return np.sum(weight * self._val[i_nbr], axis=1) / np.sum(weight,
                                                                   axis=1)
 
-    def _gen_norm(self, arr, ratio=1):
+    def _gen_norm(self, arr, ratio=1, axis='', quiet=False):
         """
         Normalize the coordinate using quantiles rather than the standard deviation
         to avoid the impact of outliners.
@@ -102,6 +107,10 @@ class LOESS2D:
         if xu == xl:
             # Degenerate coordinate: no spread, the axis contributes no
             # distance (avoids 0/0 -> NaN coordinates for KDTree).
+            if not quiet:
+                print(f'Warning: the {axis} coordinate is degenerate '
+                      '(q84 == q17); it contributes zero distance to the '
+                      'neighbor search')
             return lambda x: np.zeros_like(np.asarray(x, dtype=float))
         return lambda x: (x - x_med) / (xu - xl) * ratio
 

@@ -50,8 +50,20 @@ class TestLOESS2D:
         z = np.arange(6, dtype=float)
         w = np.array([1.0, 1e-12, 1e-12, 1e-12, 1e-12, 1e-12])
 
-        out = LOESS2D(x, y, z, 6, w=w)(np.array([0.0]), np.array([0.0]))
+        out = LOESS2D(x, y, z, 6, w=w,
+                      quiet=True)(np.array([0.0]), np.array([0.0]))
         assert np.isclose(out[0], 0.0, atol=1e-6)
+
+    def test_degenerate_axis_warns_and_quiet_silences(self, capsys):
+        x = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 5.0])
+        y = np.zeros(6)
+        z = np.arange(6, dtype=float)
+
+        LOESS2D(x, y, z, 4)
+        assert 'y coordinate is degenerate' in capsys.readouterr().out
+
+        LOESS2D(x, y, z, 4, quiet=True)
+        assert capsys.readouterr().out == ''
 
     def test_too_many_neighbors_raises(self):
         x, y, z = make_plane(n=10, seed=4)
