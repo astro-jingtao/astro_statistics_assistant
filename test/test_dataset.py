@@ -374,10 +374,11 @@ class TestDataset:
             dataset.add_col(np.c_[x[:-1] * 2, y[:-1] * 3, z[:-1] * 4],
                             ['t', 'u', 'v'])
 
-        # raise: have not set unit for column
+        # new key with a Quantity: the unit is registered automatically
         dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError, match='add a column with unit'):
-            dataset.add_col(x * u.cm, 't')
+        dataset.add_col(x * u.cm, 't')
+        assert dataset.units['t'] == u.cm
+        np.testing.assert_array_equal(dataset.gdn('t'), x)
 
         # raise: wrong denmension
         dataset, x, y, z = gen_dataset()
@@ -880,6 +881,97 @@ class TestUnits:
         dataset, x, y, z = gen_dataset()
         dataset.update_units({'x': u.dimensionless_unscaled})
         assert dataset.get_label_by_name('x') == 'x label'
+
+    def test_add_col_new_key_registers_quantity_unit(self):
+        # a Quantity added under a NEW, undeclared name registers its own
+        # unit instead of raising
+        dataset, x, y, z = gen_dataset()
+        dataset.add_col(u.Quantity(x, u.kg), 'm')
+        assert dataset.units['m'] == u.kg
+        np.testing.assert_array_equal(dataset.gdn('m'), x)
+
+        out = dataset.get_data_by_name('m', with_unit=True)
+        assert isinstance(out, u.Quantity)
+        assert out.unit == u.kg
+
+    def test_setitem_new_key_registers_quantity_unit(self):
+        # the same rule through __setitem__'s add path (str and list keys)
+        dataset, x, y, z = gen_dataset()
+        dataset['m'] = u.Quantity(x, u.M_sun)
+        assert dataset.units['m'] == u.M_sun
+        np.testing.assert_array_equal(dataset.gdn('m'), x)
+
+        dataset, x, y, z = gen_dataset()
+        dataset[['m', 'n']] = np.c_[x, y] * u.m
+        assert dataset.units['m'] == u.m
+        assert dataset.units['n'] == u.m
+        np.testing.assert_array_equal(dataset.gdn('n'), y)
+
+    def test_setitem_list_mixed_update_and_add_with_quantity(self):
+        # existing column converts to its declared unit, new column
+        # registers the Quantity's unit — both through the two canonical
+        # column entries
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'x': u.cm})
+        dataset[['x', 'm']] = np.c_[x, y] * u.m
+        np.testing.assert_allclose(dataset.gdn('x'), x * 100)
+        assert dataset.units['m'] == u.m
+        np.testing.assert_array_equal(dataset.gdn('m'), y)
+
+    def test_add_col_declared_unit_still_wins(self):
+        # a declared unit converts the Quantity; nothing is re-registered
+        dataset, x, y, z = gen_dataset()
+        dataset.update_units({'m': u.cm})
+        dataset.add_col(u.Quantity(x, u.m), 'm')
+        assert dataset.units['m'] == u.cm
+        np.testing.assert_allclose(dataset.gdn('m'), x * 100)
+
+    def test_add_col_scalar_quantity_new_key_registers(self):
+        dataset, x, y, z = gen_dataset()
+        dataset.add_col(5 * u.m, 'm')
+        assert dataset.units['m'] == u.m
+        assert np.all(dataset['m'] == 5)
+
+    def test_add_col_convertible_mix_collapses_to_common_unit(self):
+        # kg + g are convertible: astropy collapses them to the common unit
+        dataset, x, y, z = gen_dataset()
+        values = [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8
+        dataset.add_col(values, 'm')
+        assert dataset.units['m'] == u.kg
+        np.testing.assert_allclose(dataset.gdn('m'),
+                                   np.array([1, 2, 3, 3, 3, 3, 3, 3, 3, 3]))
+
+    def test_add_col_non_convertible_mix_raises(self):
+        dataset, x, y, z = gen_dataset()
+        values = [1 * u.kg, 2 * u.s] + [3 * u.kg] * 8
+        with pytest.raises(ValueError, match='non-convertible units'):
+            dataset.add_col(values, 'm')
+
+        # the same through an object ndarray
+        with pytest.raises(ValueError, match='non-convertible units'):
+            dataset.add_col(np.array(values, dtype=object), 'm')
+
+    def test_constructor_dataframe_quantity_columns(self):
+        # pd.DataFrame keeps a list of Quantity scalars as an object column;
+        # the constructor registers the unit and stores plain values
+        df = pd.DataFrame({
+            'x': np.arange(10),
+            'm': [v * u.kg for v in np.arange(10)],
+        })
+        dataset = Dataset(df)
+        assert dataset.units['m'] == u.kg
+        np.testing.assert_array_equal(dataset.gdn('m'), np.arange(10))
+
+    def test_constructor_declared_unit_converts_quantity_columns(self):
+        df = pd.DataFrame({'m': [v * u.m for v in np.arange(10)]})
+        dataset = Dataset(df, units={'m': u.cm})
+        assert dataset.units['m'] == u.cm
+        np.testing.assert_allclose(dataset.gdn('m'), np.arange(10) * 100)
+
+    def test_constructor_non_convertible_quantity_column_raises(self):
+        df = pd.DataFrame({'m': [1 * u.kg, 2 * u.s, 3 * u.kg]})
+        with pytest.raises(ValueError, match='non-convertible units'):
+            Dataset(df)
 
 
 class TestGetLabelByNameHelper:

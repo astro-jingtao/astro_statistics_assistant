@@ -8,3 +8,4 @@ scratch
 test/.coverage
 test/htmlcov
 .claude/skills/
+CLAUDE.local.md

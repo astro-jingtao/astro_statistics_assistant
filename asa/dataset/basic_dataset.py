@@ -74,6 +74,9 @@ class BasicDataset:
         data: pd.DataFrame or array-like
             A DataFrame is stored as is (and renamed when names is given);
             anything else is passed to pd.DataFrame(data, columns=names).
+            Columns of Quantity scalars (object dtype) are ingested through
+            the add-column rule: stored as plain values with their unit
+            registered (see add_col).
 
         names: list of str or None
             Column names; if None, taken from the DataFrame columns, or
@@ -116,6 +119,37 @@ class BasicDataset:
                                                 names)
         self.units = self._init_parameter(units, 'units', names)
 
+        self._normalize_quantity_columns()
+
+    def _normalize_quantity_columns(self) -> None:
+        '''Ingest object-dtype columns of Quantity scalars (helper of
+        __init__).
+
+        A DataFrame built as pd.DataFrame({'m': [1 * u.kg, 2 * u.kg]})
+        keeps its column as Quantity scalars. Each such column is collapsed
+        to one unit through the add-column rule of _quantity_to_values_and_unit
+        (converted to the declared unit when there is one, else its common
+        unit is registered in self.units) and stored as plain values. Columns
+        whose elements have different, non-convertible units raise ValueError;
+        object columns that do not start with a Quantity are left as is.
+        '''
+        if self.data.shape[0] == 0:
+            return
+        for i, name in enumerate(self.names):
+            # positional access: the raw DataFrame may carry int columns
+            col = self.data.iloc[:, i]
+            if col.dtype != object:
+                continue
+            values = col.to_numpy()
+            if not isinstance(values[0], u.Quantity):
+                continue
+            quantity = self._quantity_sequence_to_quantity(name, values)
+            values_out, unit = self._quantity_to_values_and_unit(name,
+                                                                 quantity)
+            if unit is not None:
+                self.units[name] = unit
+            self.data[name] = values_out
+
     def _init_parameter(self, parameter, parameter_name, names):
         '''Normalize a per-column config parameter to a dict.
 
@@ -140,6 +174,16 @@ class BasicDataset:
     def shape(self):
         '''Shape of the underlying DataFrame.'''
         return self.data.shape
+
+    def _name_to_col_idx(self, key: str | list[str]) -> int | list[int]:
+        '''Resolve a column name (str) or a list of names to the positional
+        column index / indices (shared helper of __getitem__, __setitem__,
+        del_col and string_to_subsample; raises ValueError from list.index
+        for unknown names).'''
+        names_list = list(self.names)
+        if isinstance(key, str):
+            return names_list.index(key)
+        return [names_list.index(this_k) for this_k in key]
 
     def __iter__(self):
         '''Iterate over the column names.'''
@@ -173,31 +217,21 @@ class BasicDataset:
                 raise ValueError('key[0] can not be string or list of string')
             if is_string_or_list_of_string(key[1]):
                 k1_idx, k2 = key
-                names_list = list(self.names)
-                if isinstance(k2, str):
-                    k2_idx: int | list[int] = names_list.index(k2)
-                else:
-                    k2_idx = [names_list.index(this_k2) for this_k2 in k2]
+                k2_idx: int | list[int] = self._name_to_col_idx(k2)
             else:
                 k1_idx, k2_idx = key
             return self.data.iloc[k1_idx, k2_idx]
         if is_string_or_list_of_string(key):
-            names_list = list(self.names)
-            if isinstance(key, str):
-                key_idx: int | list[int] = names_list.index(key)
-            else:
-                key_idx = [names_list.index(this_k) for this_k in key]
-            return self.data.iloc[:, key_idx]
+            return self.data.iloc[:, self._name_to_col_idx(key)]
         return self.data.iloc[key]
 
-    def _quantity_to_declared_unit(self, name, value):
+    def _quantity_to_declared_unit(self, name: str, value):
         '''Convert a Quantity to the unit declared for name (helper of
-        __setitem__).
+        _update_col, the modify-existing-column rule).
 
-        Mirrors the add_col ingest rule: a Quantity is converted to the
-        declared unit and stripped to its values, a Quantity for an
-        undeclared name raises, and anything that is not a Quantity
-        passes through unchanged.
+        A Quantity is converted to the declared unit and stripped to its
+        values, a Quantity for an undeclared name raises, and anything that
+        is not a Quantity passes through unchanged.
         '''
         if not isinstance(value, u.Quantity):
             return value
@@ -207,17 +241,59 @@ class BasicDataset:
             f'You are trying to set a column with unit, but the unit of {name} is not specified in the dataset. Please specify the unit of {name} first.'
         )
 
+    def _quantity_to_values_and_unit(self, name: str, value):
+        '''Reduce a value for a NEW column to plain values (helper of
+        add_col and _normalize_quantity_columns, the add-new-column rule).
+
+        Returns (values, unit_to_register): a Quantity is converted to the
+        unit declared for name when there is one (unit_to_register None),
+        otherwise stripped to its values with its own unit returned for
+        registration in self.units. Anything that is not a Quantity passes
+        through unchanged with unit_to_register None.
+        '''
+        if not isinstance(value, u.Quantity):
+            return value, None
+        if name in self.units:
+            return value.to(self.units[name]).value, None
+        return value.value, value.unit
+
+    def _quantity_sequence_to_quantity(self, name: str, values):
+        '''Collapse a sequence of Quantity scalars into one Quantity (helper
+        of add_col and _normalize_quantity_columns).
+
+        Convertible units (kg, g) mix into their common unit; different,
+        non-convertible units raise ValueError.
+        '''
+        try:
+            return u.Quantity(list(values))
+        except u.UnitConversionError as err:
+            raise ValueError(
+                f'The elements of column {name} have different, non-convertible units.'
+            ) from err
+
+    def _update_col(self, name: str, value) -> None:
+        '''Update an existing column in place (the canonical
+        modify-existing-column entry; __setitem__ routes here).
+
+        A Quantity value is converted to the unit declared for name and
+        stripped to its values; a Quantity for an undeclared name raises
+        ValueError. Anything else is stored as is.
+        '''
+        value = self._quantity_to_declared_unit(name, value)
+        self.data.iloc[:, self._name_to_col_idx(name)] = value
+
     def __setitem__(self, key, value) -> None:
         '''
         Assign by column name or by positional index.
 
-        A str key updates an existing column, or adds a new column (via
-        add_col) when the name is unknown. A Quantity assigned to an
-        existing column is converted to its declared unit (ValueError if
-        undeclared), mirroring add_col. A list-of-str key updates the
-        existing columns and adds the missing ones. Tuple keys follow
-        __getitem__ (rows, columns; the column part may be names), and any
-        other key is a row selection passed to self.data.iloc.
+        A str key updates an existing column (via _update_col) or adds a new
+        column (via add_col) when the name is unknown. A Quantity assigned
+        to an existing column is converted to its declared unit (ValueError
+        if undeclared); a Quantity added as a new column registers its unit
+        (see add_col). A list-of-str key updates the existing columns and
+        adds the missing ones through the same two entries. Tuple keys
+        follow __getitem__ (rows, columns; the column part may be names),
+        and any other key is a row selection passed to self.data.iloc.
         '''
 
         k2_idx: int | list[int]
@@ -229,45 +305,29 @@ class BasicDataset:
                 raise ValueError('key[0] can not be string or list of string')
             if is_string_or_list_of_string(key[1]):
                 k1_idx, k2 = key
-                names_list = list(self.names)
-                if isinstance(k2, str):
-                    k2_idx = names_list.index(k2)
-                else:
-                    k2_idx = [names_list.index(this_k2) for this_k2 in k2]
+                k2_idx = self._name_to_col_idx(k2)
             else:
                 k1_idx, k2_idx = key
             self.data.iloc[k1_idx, k2_idx] = value
 
         elif is_string_or_list_of_string(key):
-            names_list = list(self.names)
-
             if isinstance(key, str):
-                if key in names_list:
-                    value = self._quantity_to_declared_unit(key, value)
-                    self.data.iloc[:, names_list.index(key)] = value
+                if key in self.names:
+                    self._update_col(key, value)
                 else:
                     self.add_col(value, key)
             else:
-                key_idx = []
-                new_names = []
-                new_value_idx = []
-                old_value_idx = []
-                for i, this_k in enumerate(key):
-                    if this_k in names_list:
-                        key_idx.append(names_list.index(this_k))
-                        old_value_idx.append(i)
-                    else:
-                        new_names.append(this_k)
-                        new_value_idx.append(i)
+                old_pairs = [(this_k, i) for i, this_k in enumerate(key)
+                             if this_k in self.names]
+                new_pairs = [(this_k, i) for i, this_k in enumerate(key)
+                             if this_k not in self.names]
 
-                # sourcery skip: simplify-len-comparison
-                # add new columns
-                if len(new_names) > 0:
-                    self.add_col(value[:, new_value_idx], new_names)
-
-                # update existing columns
-                if key_idx:
-                    self.data.iloc[:, key_idx] = value[:, old_value_idx]
+                # route every column through the two canonical entries:
+                # add the new ones, then update the existing ones
+                for this_k, i in new_pairs:
+                    self.add_col(value[:, i], this_k)
+                for this_k, i in old_pairs:
+                    self._update_col(this_k, value[:, i])
 
         else:
             self.data.iloc[key] = value
@@ -314,7 +374,8 @@ class BasicDataset:
 
     def add_col(self, new_cols, new_names) -> None:
         '''
-        Add new column(s) to the dataset.
+        Add new column(s) to the dataset (the canonical add-new-column
+        entry; __setitem__ and the constructor route here).
 
         new_cols: scalar, array-like, or list (or tuple) of scalar or array-like
             A list (or tuple) of length (n_features, ) adds one column per
@@ -326,9 +387,11 @@ class BasicDataset:
         new_names: str or list of str, (n_features, )
             Names of the new column(s); must not already exist.
 
-        An astropy Quantity can only be added as a single column, and only
-        when the unit of the target name is declared in self.units; it is
-        converted to that unit and stored as plain values.
+        An astropy Quantity can only be added as a single column. When the
+        unit of the target name is declared in self.units the Quantity is
+        converted to it; otherwise the Quantity's own unit is registered in
+        self.units for that name. Either way plain values are stored.
+        Elements with different, non-convertible units raise ValueError.
         '''
 
         new_names = string_to_list(new_names)
@@ -344,9 +407,22 @@ class BasicDataset:
                 for nc, nn in zip(new_cols, new_names):
                     self.add_col(nc, nn)
                 return
+            # a sequence of Quantity scalars for one column must be
+            # collapsed BEFORE asanyarray: numpy would call float() on the
+            # elements (TypeError) instead of building a Quantity
+            if (n_names == 1 and len(new_cols) > 0
+                    and isinstance(new_cols[0], u.Quantity)):
+                new_cols = self._quantity_sequence_to_quantity(
+                    new_names[0], new_cols)
 
         # should use asanyarray to handle Quantity
-        new_cols = np.asanyarray(new_cols)
+        try:
+            new_cols = np.asanyarray(new_cols)
+        except u.UnitConversionError as err:
+            # a sequence of Quantity scalars with non-convertible units
+            raise ValueError(
+                f'The elements of the new column {new_names[0]} have different, non-convertible units.'
+            ) from err
 
         if new_cols.ndim == 0:
             if n_names > 1:
@@ -378,12 +454,20 @@ class BasicDataset:
                     'Multiple columns with unit can only be added by using new_cols as a list (or tuple) of array-like or scaler with length (n_features, )'
                 )
 
-            if new_names[0] in self.units:
-                new_cols = new_cols.to(self.units[new_names[0]]).value
-            else:
-                raise ValueError(
-                    f'You are trying to add a column with unit, but the unit of {new_names[0]} is not specified in the dataset. Please specify the unit of {new_names[0]} first.'
-                )
+            new_cols, unit_to_register = self._quantity_to_values_and_unit(
+                new_names[0], new_cols)
+            if unit_to_register is not None:
+                self.units[new_names[0]] = unit_to_register
+
+        elif (new_cols.ndim == 1 and n_names == 1 and new_cols.dtype == object
+              and isinstance(new_cols[0], u.Quantity)):
+            # an object array of Quantity scalars: collapse to one unit
+            quantity = self._quantity_sequence_to_quantity(
+                new_names[0], new_cols)
+            new_cols, unit_to_register = self._quantity_to_values_and_unit(
+                new_names[0], quantity)
+            if unit_to_register is not None:
+                self.units[new_names[0]] = unit_to_register
 
         self.data.loc[:, new_names] = new_cols
 
@@ -407,12 +491,7 @@ class BasicDataset:
         Delete column(s) by column name or positional index.
         '''
         if is_string_or_list_of_string(key):
-            names_list = list(self.names)
-            if isinstance(key, str):
-                key_idx: int | list[int] = names_list.index(key)
-            else:
-                key_idx = [names_list.index(this_k) for this_k in key]
-            self._del_col(key_idx)
+            self._del_col(self._name_to_col_idx(key))
         else:
             self._del_col(key)
 
@@ -714,9 +793,8 @@ class BasicDataset:
             else:
                 raise ValueError(f'{string} is not a legal name or inequality')
         else:
-            names_list = list(self.names)
-            subsample_idx = names_list.index(string)
-            _subsample = self[:, subsample_idx].astype(bool).to_numpy()
+            _subsample = self[:, self._name_to_col_idx(string)].astype(
+                bool).to_numpy()
         return _subsample
 
     def random_subsample(self,

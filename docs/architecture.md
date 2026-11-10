@@ -2,7 +2,7 @@
 
 ## Data layer: `asa.dataset`
 
-The `BasicDataset` class wraps a `pd.DataFrame` with metadata dictionaries keyed by column name: `.labels`, `.ranges`, `.unit_labels`, `.units` (astropy `u.Unit`). Column names support expressions like `"x_snr"` (auto-derived SNR from `x` and `x_err`), `"x_err"` (auto-derived error), and `"log10@x"` (operations applied on read via `OP_MAP`). The DataFrame holds plain numbers; astropy units are metadata converted only at `add_col` / `__setitem__` / `get_data_by_name(..., with_unit=True)` — see [dataset-units.md](dataset-units.md) for the full unit model.
+The `BasicDataset` class wraps a `pd.DataFrame` with metadata dictionaries keyed by column name: `.labels`, `.ranges`, `.unit_labels`, `.units` (astropy `u.Unit`). Column names support expressions like `"x_snr"` (auto-derived SNR from `x` and `x_err`), `"x_err"` (auto-derived error), and `"log10@x"` (operations applied on read via `OP_MAP`). The DataFrame holds plain numbers; astropy units are metadata touched only at the two canonical column entries — `add_col` (add-new: convert to a declared unit or register the Quantity's unit) and `_update_col` via `__setitem__` (modify-existing: convert to the declared unit) — plus the constructor (object-dtype Quantity columns run through the add rule) and `get_data_by_name(..., with_unit=True)`. See [dataset-units.md](dataset-units.md) for the full unit model.
 
 **Subsampling system** — `get_subsample()` accepts `None` (all), a bool array, an int array (indices), or a **string** that can be:
 - A boolean column name
