@@ -47,6 +47,7 @@ class Dataset(PlotDataset):
                                     return_more=False,
                                     N_bootstrap=10,
                                     f_bootstrap=0.8,
+                                    random_state=None,
                                     **kwargs):
         '''
         Repeat get_RF_importance on bootstrap resamples.
@@ -58,6 +59,12 @@ class Dataset(PlotDataset):
             If < 1, the fraction of samples used in each bootstrap
             If >= 1, the number of samples used in each bootstrap
 
+        random_state: None, int or np.random.Generator
+            Seed shared by all rounds: one generator drives every
+            subsample draw and every get_RF_importance call, so the whole
+            bootstrap is reproducible from this one seed. The global
+            np.random stream is never consumed nor seeded.
+
         All other parameters are forwarded to get_RF_importance on each
         round.
 
@@ -68,6 +75,8 @@ class Dataset(PlotDataset):
 
         # TODO: return more
 
+        rng = np.random.default_rng(random_state)
+
         importance_list = []
         test_score_list = []
         for _ in range(N_bootstrap):
@@ -75,7 +84,8 @@ class Dataset(PlotDataset):
 
             this_subsample = self.random_subsample(f_bootstrap,
                                                    input_subsample=subsample,
-                                                   as_bool=True)
+                                                   as_bool=True,
+                                                   random_state=rng)
 
             importance, test_score = self.get_RF_importance(
                 x_names,
@@ -87,6 +97,7 @@ class Dataset(PlotDataset):
                 auto_balance=auto_balance,
                 check_res=check_res,
                 return_more=False,
+                random_state=rng,
                 **kwargs)
             importance_list.append(importance)
             test_score_list.append(test_score)
@@ -105,6 +116,7 @@ class Dataset(PlotDataset):
                           auto_balance=False,
                           check_res=True,
                           return_more=False,
+                          random_state=None,
                           **kwargs):
         # TODO: auto tune hyperparameters
         # TODO: auto get label name
@@ -137,6 +149,12 @@ class Dataset(PlotDataset):
             If True, return more results
             If False, only return feature_importance and score_test
 
+        random_state: None, int or np.random.Generator
+            Seed for every random draw of the call (auto_balance
+            undersampling, max_sample selection, and everything the
+            underlying get_RF_importance draws). The global np.random
+            stream is never consumed nor seeded.
+
         Returns (feature_importance, score_test), or with return_more=True
         the full result of the underlying call: (feature_importance,
         score_test, score_train, rf, X_train, X_test, y_train, y_test,
@@ -152,24 +170,27 @@ class Dataset(PlotDataset):
         if problem_type is None:
             problem_type = guess_problem_type(y)
 
+        rng = np.random.default_rng(random_state)
+
         if auto_balance:
             if problem_type != 'classification':
                 raise ValueError('auto_balance only works for classification')
-            xs, y = balance_class(xs, y)
+            xs, y = balance_class(xs, y, random_state=rng)
 
         if max_sample is not None:
             if xs.shape[0] > max_sample:
                 print(
                     f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
                 )
-                subsample = np.random.choice(xs.shape[0],
-                                             max_sample,
-                                             replace=False)
+                subsample = rng.choice(xs.shape[0],
+                                       max_sample,
+                                       replace=False)
                 xs = xs[subsample]
                 y = y[subsample]
 
         feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res = get_RF_importance(
-            xs, y, problem_type, return_more=True, **kwargs)
+            xs, y, problem_type, return_more=True, random_state=rng,
+            **kwargs)
 
         if check_res:
             print('Check the result:')
@@ -348,7 +369,8 @@ class Dataset(PlotDataset):
                               param_grid='basic',
                               param_distributions=None,
                               drop_estimator=False,
-                              CVS_kwargs=None):
+                              CVS_kwargs=None,
+                              random_state=None):
         '''
         Search the best random-forest combination of x_names for y_name.
 
@@ -386,6 +408,12 @@ class Dataset(PlotDataset):
         param_distributions, drop_estimator, CVS_kwargs:
             Forwarded to the underlying search function.
 
+        random_state: None, int or np.random.Generator
+            Seed for the facade's own draws (auto_balance undersampling,
+            max_sample selection); the cross-validation randomness of the
+            underlying search is configured through CVS_kwargs. The global
+            np.random stream is never consumed nor seeded.
+
         return_more: bool
             If True, return the strings of all candidate combinations plus
             the full search results.
@@ -402,19 +430,21 @@ class Dataset(PlotDataset):
         if problem_type is None:
             problem_type = guess_problem_type(y)
 
+        rng = np.random.default_rng(random_state)
+
         if auto_balance:
             if problem_type != 'classification':
                 raise ValueError('auto_balance only works for classification')
-            xs, y = balance_class(xs, y)
+            xs, y = balance_class(xs, y, random_state=rng)
 
         if max_sample is not None:
             if xs.shape[0] > max_sample:
                 print(
                     f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
                 )
-                subsample = np.random.choice(xs.shape[0],
-                                             max_sample,
-                                             replace=False)
+                subsample = rng.choice(xs.shape[0],
+                                       max_sample,
+                                       replace=False)
                 xs = xs[subsample]
                 y = y[subsample]
 

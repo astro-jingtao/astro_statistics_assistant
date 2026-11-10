@@ -29,15 +29,15 @@ def balance_class(x, y, random_state=None):
 
     :param x: the input data
     :param y: the labels
-    :param random_state: the random state to use for the random number generator
+    :param random_state: None, int or np.random.Generator; seed for the
+        draws. The global np.random stream is never seeded nor consumed.
     :return: the balanced data and labels
     """
-    if random_state is not None:
-        np.random.seed(random_state)
+    rng = np.random.default_rng(random_state)
     unique, counts = np.unique(y, return_counts=True)
     min_count = np.min(counts)
     idx = np.concatenate([
-        np.random.choice(np.where(y == u)[0], min_count, replace=False)
+        rng.choice(np.where(y == u)[0], min_count, replace=False)
         for u in unique
     ])
     return x[idx], y[idx]

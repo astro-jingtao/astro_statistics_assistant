@@ -984,3 +984,26 @@ class TestGetLabelByNameHelper:
     def test_unknown_name_falls_back_to_name(self):
         out = _get_label_by_name('unknown', {}, '')
         assert out == 'unknown'
+
+
+class TestRandomSubsampleSeeding:
+
+    @pytest.fixture(autouse=True)
+    def _restore_global_rng(self):
+        '''Keep the global np.random stream where it was for later tests.'''
+        state = np.random.get_state()
+        yield
+        np.random.set_state(state)
+
+    def test_random_state_reproducible(self):
+        dataset, x, y, z = gen_dataset()
+        s1 = dataset.random_subsample(5, random_state=0)
+        s2 = dataset.random_subsample(5, random_state=0)
+        np.testing.assert_array_equal(s1, s2)
+
+    def test_global_stream_untouched(self):
+        dataset, x, y, z = gen_dataset()
+        np.random.seed(11)
+        before = np.random.get_state()[1].copy()
+        dataset.random_subsample(4, random_state=0)
+        np.testing.assert_array_equal(before, np.random.get_state()[1])

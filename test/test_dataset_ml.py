@@ -353,3 +353,35 @@ class TestDatasetSearchCombinationRF:
                                           plot=True,
                                           CVS_method='grid',
                                           param_grid=SMALL_GRID)
+
+
+class TestRandomStatePassthrough:
+    '''Dataset RF facades forward random_state; whole calls are reproducible.'''
+
+    def test_get_RF_importance_random_state(self, monkeypatch):
+        monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
+        dataset = gen_ml_dataset()
+        kwargs = dict(problem_type='regression',
+                      check_res=False,
+                      RF_kwargs={'n_estimators': 10},
+                      random_state=3)
+        imp1, score1 = dataset.get_RF_importance(['x0', 'x1', 'x2'], 'y',
+                                                 **kwargs)
+        imp2, score2 = dataset.get_RF_importance(['x0', 'x1', 'x2'], 'y',
+                                                 **kwargs)
+        np.testing.assert_array_equal(imp1, imp2)
+        assert score1 == score2
+
+    def test_bootstrap_random_state(self, monkeypatch):
+        monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
+        dataset = gen_ml_dataset()
+        kwargs = dict(problem_type='regression',
+                      check_res=False,
+                      N_bootstrap=3,
+                      RF_kwargs={'n_estimators': 5},
+                      random_state=3)
+        imp1, _ = dataset.get_RF_importance_bootstrap(['x0', 'x1'], 'y',
+                                                      **kwargs)
+        imp2, _ = dataset.get_RF_importance_bootstrap(['x0', 'x1'], 'y',
+                                                      **kwargs)
+        np.testing.assert_array_equal(imp1, imp2)

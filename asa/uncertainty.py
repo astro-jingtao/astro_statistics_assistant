@@ -15,7 +15,8 @@ def sample_based_propagation(func,
                              kwargs=None,
                              args_pos=None,
                              kwargs_key=None,
-                             n_samples=100):
+                             n_samples=100,
+                             random_state=None):
     '''
     Propagate uncertainties through func by Monte Carlo sampling.
 
@@ -24,6 +25,10 @@ def sample_based_propagation(func,
     replaced by n_samples Gaussian draws of shape (n_samples,) + value.shape
     and func is called once with the sampled arguments, so func must
     broadcast over the leading sample axis.
+
+    random_state: None, int or np.random.Generator
+        seed for the Gaussian draws; the global np.random stream is never
+        consumed nor seeded.
     '''
 
     if args_pos is None:
@@ -32,6 +37,8 @@ def sample_based_propagation(func,
         kwargs_key = {}
     if kwargs is None:
         kwargs = {}
+
+    rng = np.random.default_rng(random_state)
 
     for i in args_pos:
         v, e = args[i]
@@ -42,7 +49,7 @@ def sample_based_propagation(func,
                 f"The dimension of value and error are different for argument {i}."
             )
         size = (n_samples, ) + v.shape
-        args[i] = np.random.normal(v, e, size=size)
+        args[i] = rng.normal(v, e, size=size)
 
     for k in kwargs_key:
         v, e = kwargs[k]
@@ -53,7 +60,7 @@ def sample_based_propagation(func,
                 "The dimension of value and error are different for keyword argument {k}."
             )
         size = (n_samples, ) + v.shape
-        kwargs[k] = np.random.normal(v, e, size=size)
+        kwargs[k] = rng.normal(v, e, size=size)
 
     return func(*args, **kwargs)
 

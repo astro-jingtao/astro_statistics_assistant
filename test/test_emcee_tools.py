@@ -13,6 +13,10 @@ def make_sampler(ndim=2, nwalkers=32, seed=42):
     rng = np.random.default_rng(seed)
     p0 = rng.normal(size=(nwalkers, ndim))
     sampler = emcee.EnsembleSampler(nwalkers, ndim, log_prob)
+    # emcee snapshots the GLOBAL np.random state at construction; seed the
+    # sampler's internal generator explicitly so the chains do not depend on
+    # the stream position left by whatever ran before this test
+    sampler.random_state = np.random.RandomState(seed).get_state()
     return p0, sampler
 
 

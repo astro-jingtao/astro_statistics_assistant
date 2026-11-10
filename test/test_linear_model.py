@@ -31,8 +31,11 @@ def make_line(n=300, k=2.0, b=1.0, noise=0.1, seed=0):
 class TestGetOLS:
 
     def test_get_OLS_nd(self):
-        X = np.random.normal(size=(1000, 3))
-        y = X @ np.array([1, 0.1, -1]) + np.random.normal(size=1000) + 0.5
+        # seeded generator: this test used to draw from the unseeded global
+        # stream, making the tolerance check order-dependent (flaky)
+        rng = np.random.default_rng(0)
+        X = rng.normal(size=(1000, 3))
+        y = X @ np.array([1, 0.1, -1]) + rng.normal(size=1000) + 0.5
         results, func = get_OLS_nd(X, y)
 
         assert results.params.shape == (4, )
@@ -368,3 +371,46 @@ class TestPosterior:
                                  b_range=(0, 2),
                                  sig_int_range=(0, 0.5))
         assert sampler.get_chain().shape[2] == 3
+
+
+class TestSeeding:
+
+    def test_get_OLS_bs_random_state_reproducible(self):
+        rng = np.random.default_rng(21)
+        x = rng.normal(size=30)
+        y = 2 * x + 1 + rng.normal(0, 0.1, size=30)
+
+        res1 = get_OLS_bs(x, y, bs_times=20, random_state=0)
+        res2 = get_OLS_bs(x, y, bs_times=20, random_state=0)
+        assert res1['k'] == res2['k']
+        assert res1['b'] == res2['b']
+        assert res1['std'] == res2['std']
+
+    def test_mcmc_posterior_random_state_reproducible(self):
+        # emcee's moves still draw from the global np.random stream, so the
+        # global stream is seeded as well to make the chains comparable;
+        # random_state itself seeds the walker start points
+        rng = np.random.default_rng(22)
+        x = rng.normal(size=20)
+        y = 2 * x + 1 + rng.normal(0, 0.1, size=20)
+        x_err = np.full(20, 0.1)
+        y_err = np.full(20, 0.1)
+        emcee_kwargs = {'nwalkers': 8, 'steps': 50, 'progress': False}
+
+        state = np.random.get_state()
+        np.random.seed(0)
+        s1 = mcmc_posterior(x, y, x_err, y_err,
+                            k_range=(-10, 10),
+                            b_range=(-10, 10),
+                            sig_int_range=(0, 1),
+                            emcee_kwargs=dict(emcee_kwargs),
+                            random_state=0)
+        np.random.seed(0)
+        s2 = mcmc_posterior(x, y, x_err, y_err,
+                            k_range=(-10, 10),
+                            b_range=(-10, 10),
+                            sig_int_range=(0, 1),
+                            emcee_kwargs=dict(emcee_kwargs),
+                            random_state=0)
+        np.random.set_state(state)
+        np.testing.assert_array_equal(s1.flatchain, s2.flatchain)

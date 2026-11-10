@@ -64,7 +64,13 @@ def get_linear_model_interval_bs(func_lst, alpha):
     return func_interval
 
 
-def get_OLS_bs(x, y, bs_N=0.8, bs_times=1000, return_res=False, alpha=0.32):
+def get_OLS_bs(x,
+               y,
+               bs_N=0.8,
+               bs_times=1000,
+               return_res=False,
+               alpha=0.32,
+               random_state=None):
     '''
     Bootstrap-resampled OLS: fit get_OLS on random subsamples and summarize.
 
@@ -79,6 +85,9 @@ def get_OLS_bs(x, y, bs_N=0.8, bs_times=1000, return_res=False, alpha=0.32):
         if True, return the list of raw get_OLS results instead of the summary
     alpha: float
         percentile level for the confidence intervals
+    random_state: None, int or np.random.Generator
+        seed for the resample index draws; the global np.random stream is
+        never consumed nor seeded
 
     Returns
     -------
@@ -88,10 +97,11 @@ def get_OLS_bs(x, y, bs_N=0.8, bs_times=1000, return_res=False, alpha=0.32):
     if bs_N < 1:
         bs_N = x.shape[0] * bs_N
 
+    rng = np.random.default_rng(random_state)
     results_lst = []
 
     for _ in range(bs_times):
-        idx = np.random.choice(x.shape[0], int(bs_N), replace=False)
+        idx = rng.choice(x.shape[0], int(bs_N), replace=False)
         res = get_OLS(x[idx], y[idx], return_res=return_res)
         results_lst.append(res)
 
@@ -685,7 +695,8 @@ def mcmc_posterior(x,
                    k_range=(-1e10, 1e10),
                    b_range=(-1e10, 1e10),
                    sig_int_range=(0, 1e10),
-                   emcee_kwargs=None):
+                   emcee_kwargs=None,
+                   random_state=None):
     '''
     emcee posterior sampling of the maximum_likelihood model
     (y = k * x + b with intrinsic scatter; uniform priors over the ranges).
@@ -698,6 +709,9 @@ def mcmc_posterior(x,
     emcee_kwargs: dict, optional
         passed to the sampler; recognized keys 'nwalkers' (default 8),
         'steps' (default 5000), 'progress' (default True)
+    random_state: None, int or np.random.Generator
+        seed for the walker start points; the global np.random stream is
+        never consumed nor seeded
 
     Returns
     -------
@@ -740,12 +754,11 @@ def mcmc_posterior(x,
                                     log_probability,
                                     args=(x, y, x_err, y_err))
 
+    rng = np.random.default_rng(random_state)
     pos = np.array([
-        np.random.uniform(k_range[0], k_range[1], size=(nwalkers, )),
-        np.random.uniform(b_range[0], b_range[1], size=(nwalkers, )),
-        np.random.uniform(sig_int_range[0],
-                          sig_int_range[1],
-                          size=(nwalkers, ))
+        rng.uniform(k_range[0], k_range[1], size=(nwalkers, )),
+        rng.uniform(b_range[0], b_range[1], size=(nwalkers, )),
+        rng.uniform(sig_int_range[0], sig_int_range[1], size=(nwalkers, ))
     ])
 
     sampler.run_mcmc(pos.T,

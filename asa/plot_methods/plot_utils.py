@@ -223,16 +223,19 @@ class GaussianJitter(Jitter):
 
     Parameters:
     - scale: float - Standard deviation of the Gaussian noise. Default is 0.1.
+    - random_state: None, int or np.random.Generator - seed of the noise
+      draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self, scale=0.1):
-        """Store the noise standard deviation."""
+    def __init__(self, scale=0.1, random_state=None):
+        """Store the noise standard deviation and the draw generator."""
         self.scale = scale
+        self.rng = np.random.default_rng(random_state)
         super().__init__()
 
     def jitter(self, x):
         """Return x plus Gaussian noise of the stored scale."""
-        return x + np.random.normal(0, self.scale, size=x.size)
+        return x + self.rng.normal(0, self.scale, size=x.size)
 
 
 class UniformJitter(Jitter):
@@ -241,16 +244,19 @@ class UniformJitter(Jitter):
 
     Parameters:
     - scale: float - Total width of the uniform noise interval. Default is 0.1.
+    - random_state: None, int or np.random.Generator - seed of the noise
+      draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self, scale=0.1):
-        """Store the total width of the noise interval."""
+    def __init__(self, scale=0.1, random_state=None):
+        """Store the total width of the noise interval and the draw generator."""
         self.scale = scale
+        self.rng = np.random.default_rng(random_state)
         super().__init__()
 
     def jitter(self, x):
         """Return x plus uniform noise over the stored interval."""
-        return x + np.random.uniform(
+        return x + self.rng.uniform(
             -self.scale / 2, self.scale / 2, size=x.size)
 
 

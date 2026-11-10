@@ -5,10 +5,19 @@
 Array-level entry point (the `Dataset` facade adds subsampling and
 name plumbing): `get_RF_importance(x, y, problem_type,
 importance_type='gini', test_size=0.2, return_more=False,
-add_random=False, n_random=1, RF_kwargs=None)`. With
+add_random=False, n_random=1, RF_kwargs=None, random_state=None)`. With
 `return_more=True` you also get scores, the fitted forest, and the
 train/test splits. `add_random=True` stacks permuted-y columns onto x
 — a real feature must beat them to matter.
+
+`random_state` (None, int, or `np.random.Generator`) seeds every draw
+of the call — the permutations, the train/test split, the forest, and
+the permutation importances — so one value makes the whole call
+reproducible; the global `np.random` stream is never consumed. The
+same parameter exists on the Dataset facades (`get_RF_importance`,
+`get_RF_importance_bootstrap`, `search_combination_RF`) and on
+`random_subsample`; bootstrap rounds all draw from one shared
+generator, so one seed reproduces the full bootstrap.
 
 `get_RF_importance_bootstrap` (Dataset facade) repeats the fit under
 bootstrap resampling and stacks the per-run results into arrays.
@@ -39,7 +48,8 @@ repeated-projection loops for class separation.
 ## Class balancing & type checks (`asa.utils`)
 
 - `balance_class(x, y, random_state=None)` — random undersampling of
-  majority classes before classification fits.
+  majority classes before classification fits; `random_state` feeds a
+  private generator (it does not seed the global `np.random` stream).
 - `is_int` / `is_float` / `is_bool` / `is_real_number` — strict
   element checks used to guess problem types and validate columns.
 - `guess_problem_type(y)` (in `asa.dataset`) applies the same logic to

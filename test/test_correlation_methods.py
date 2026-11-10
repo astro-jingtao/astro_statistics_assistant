@@ -218,3 +218,66 @@ class TestGetMI:
         assert x_scaler.shape == (2,)
         assert y_scaler.shape == (1,)
         assert mi > 0.5
+
+
+class TestRFImportanceSeeding:
+    '''random_state pass-through: reproducible and off the global stream.'''
+
+    @pytest.fixture(autouse=True)
+    def _restore_global_rng(self):
+        '''Keep the global np.random stream where it was for later tests.'''
+        state = np.random.get_state()
+        yield
+        np.random.set_state(state)
+
+    def test_random_state_reproducible(self, monkeypatch):
+        # plain sklearn forests: sklearnex determinism is not guaranteed
+        monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
+        rng = np.random.default_rng(0)
+        x = rng.normal(size=(120, 4))
+        y = (x[:, 0] > 0).astype(int)
+
+        imp1, score1 = get_RF_importance(x,
+                                         y,
+                                         'classification',
+                                         add_random=True,
+                                         RF_kwargs={'n_estimators': 10},
+                                         random_state=42)
+        imp2, score2 = get_RF_importance(x,
+                                         y,
+                                         'classification',
+                                         add_random=True,
+                                         RF_kwargs={'n_estimators': 10},
+                                         random_state=42)
+        np.testing.assert_array_equal(imp1, imp2)
+        assert score1 == score2
+
+    def test_random_state_injected_into_forest(self, monkeypatch):
+        # the seed also reaches the estimator itself (when RF_kwargs has none)
+        monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
+        rng = np.random.default_rng(1)
+        x = rng.normal(size=(100, 3))
+        y = (x[:, 0] > 0).astype(int)
+
+        res = get_RF_importance(x,
+                                y,
+                                'classification',
+                                return_more=True,
+                                RF_kwargs={'n_estimators': 10},
+                                random_state=5)
+        assert res[3].random_state == 5
+
+    def test_global_stream_untouched(self, monkeypatch):
+        monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
+        np.random.seed(123)
+        before = np.random.get_state()[1].copy()
+
+        rng = np.random.default_rng(9)
+        get_RF_importance(rng.normal(size=(60, 3)),
+                          rng.integers(0, 2, 60),
+                          'classification',
+                          importance_type='permutation',
+                          RF_kwargs={'n_estimators': 5},
+                          random_state=7)
+
+        np.testing.assert_array_equal(before, np.random.get_state()[1])

@@ -167,3 +167,26 @@ class Test1D:
 
         index = match_N_1d(x, N_target, edges)
         assert np.array_equal(np.histogram(x[index], bins=edges)[0], N_target)
+
+
+class TestControlSeeding:
+
+    def test_match_N_1d_random_state_reproducible(self):
+        rng = np.random.default_rng(3)
+        x = rng.normal(size=100)
+        n_target = [10, 20, 30, 10]
+        edges = [-2, -1, 0, 1, 2]
+        i1 = match_N_1d(x, n_target, edges, random_state=0)
+        i2 = match_N_1d(x, n_target, edges, random_state=0)
+        np.testing.assert_array_equal(i1, i2)
+
+    def test_control_1d_forwards_random_state(self):
+        rng = np.random.default_rng(4)
+        x_A = rng.normal(size=120)
+        x_B = rng.normal(0.5, 1.2, size=150)
+        kwargs = dict(mode='match_N', auto_method='intersection',
+                      bins=5, random_state=2)
+        r1 = control_1d(x_A, x_B, **kwargs)
+        r2 = control_1d(x_A, x_B, **kwargs)
+        np.testing.assert_array_equal(r1[0], r2[0])
+        np.testing.assert_array_equal(r1[1], r2[1])

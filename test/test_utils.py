@@ -84,6 +84,18 @@ class TestUtils:
         for i in range(3):
             assert (y_balanced == i).sum() == (y_balanced == 0).sum()
 
+        # random_state draws reproducibly and never seeds the global stream
+        x1, _ = balance_class(x, y, random_state=0)
+        x2, _ = balance_class(x, y, random_state=0)
+        np.testing.assert_array_equal(x1, x2)
+
+        state = np.random.get_state()
+        np.random.seed(5)
+        before = np.random.get_state()[1].copy()
+        balance_class(x, y, random_state=0)
+        np.testing.assert_array_equal(before, np.random.get_state()[1])
+        np.random.set_state(state)
+
 
 class TestIsFloat:
 

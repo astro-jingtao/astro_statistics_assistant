@@ -641,3 +641,18 @@ class TestDefaultAxesBranches:
         im = imshow(np.random.default_rng(20).normal(size=(5, 5)))
         assert im is not None
         plt.close('all')
+
+
+class TestJitterSeeding:
+
+    def test_gaussian_jitter_random_state(self):
+        x = np.arange(10, dtype=float)
+        a = GaussianJitter(scale=0.5, random_state=0).jitter(x)
+        b = GaussianJitter(scale=0.5, random_state=0).jitter(x)
+        np.testing.assert_array_equal(a, b)
+
+    def test_uniform_jitter_random_state(self):
+        x = np.arange(10, dtype=float)
+        a = UniformJitter(scale=0.5, random_state=0).jitter(x)
+        b = UniformJitter(scale=0.5, random_state=0).jitter(x)
+        np.testing.assert_array_equal(a, b)

@@ -26,6 +26,20 @@ from .utils import all_asarray, remove_bad
 
 USE_EX = True
 
+
+def _sklearn_random_state(random_state):
+    """Map random_state to a form every sklearn entry point accepts.
+
+    np.random.Generator is accepted by estimator parameters but rejected by
+    train_test_split's check_random_state (sklearn 1.6.1), so a Generator
+    is folded into a 32-bit int seed derived from its stream — a
+    deterministic function of the generator's state.
+    """
+    if isinstance(random_state, np.random.Generator):
+        return int.from_bytes(random_state.bytes(4), 'little')
+    return random_state
+
+
 # TODO: plot method use RF importance and correlation coefficient
 
 def get_RF_importance(x,
@@ -36,7 +50,8 @@ def get_RF_importance(x,
                       return_more=False,
                       add_random=False,
                       n_random=1,
-                      RF_kwargs=None):
+                      RF_kwargs=None,
+                      random_state=None):
     """Get the importance of each feature in a dataset using a random forest.
 
     The data is split into train/test sets; the sklearnex random forests are
@@ -60,6 +75,12 @@ def get_RF_importance(x,
             add_random is True. Defaults to 1.
         RF_kwargs (dict): Extra keyword arguments for the random forest
             estimator.
+        random_state (None, int or np.random.Generator): Seed for every
+            random draw of the call — the add_random permutations, the
+            train/test split, the forest itself (injected into RF_kwargs
+            when not given) and the permutation importances. None draws
+            from fresh entropy like before; the global np.random stream is
+            never consumed nor seeded.
 
     Returns:
         tuple: (feature_importance, score_test) by default, or
@@ -79,15 +100,23 @@ def get_RF_importance(x,
     if RF_kwargs is None:
         RF_kwargs = {}
 
+    rng = np.random.default_rng(random_state)
+
     if add_random:
         x_rand = np.zeros((x.shape[0], n_random))
         for i in range(n_random):
-            x_rand[:, i] = np.random.permutation(y)
+            x_rand[:, i] = rng.permutation(y)
         x = np.hstack([x, x_rand])
 
-    X_train, X_test, y_train, y_test = train_test_split(x,
-                                                        y,
-                                                        test_size=test_size)
+    sklearn_random_state = _sklearn_random_state(random_state)
+    if sklearn_random_state is not None and 'random_state' not in RF_kwargs:
+        RF_kwargs = {**RF_kwargs, 'random_state': sklearn_random_state}
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        x,
+        y,
+        test_size=test_size,
+        random_state=sklearn_random_state)
 
     if problem_type == 'classification':
         if EX_AVAILABLE and USE_EX:
@@ -109,7 +138,11 @@ def get_RF_importance(x,
         feature_importance = rf.feature_importances_
         perm_res = None
     elif importance_type == 'permutation':
-        perm_res = permutation_importance(rf, X_test, y_test, n_repeats=10)
+        perm_res = permutation_importance(rf,
+                                          X_test,
+                                          y_test,
+                                          n_repeats=10,
+                                          random_state=sklearn_random_state)
         feature_importance = perm_res.importances_mean
     else:
         raise ValueError('importance_type must be either gini or permutation.')

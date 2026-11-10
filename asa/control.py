@@ -13,7 +13,8 @@ def control_1d(x_A,
                bins=10,
                _range=None,
                P_atol=1e-3,
-               P_rtol=0):
+               P_rtol=0,
+               random_state=None):
     """
     Control the distribution of x_A and x_B to be the same.
 
@@ -43,6 +44,9 @@ def control_1d(x_A,
         Absolute tolerance for 'match_P' mode, default is 1e-3, only used when mode is 'match_P'.
     P_rtol : float, optional
         Relative tolerance for 'match_P' mode, default is 0, only used when mode is 'match_P'.
+    random_state : None, int or np.random.Generator, optional
+        Seed forwarded to the per-bin index draws; the global np.random
+        stream is never consumed nor seeded.
 
     Returns
     -------
@@ -118,15 +122,17 @@ def control_1d(x_A,
                              dist_target,
                              edges,
                              P_atol=P_atol,
-                             P_rtol=P_rtol)
+                             P_rtol=P_rtol,
+                             random_state=random_state)
         B_index = match_P_1d(x_B,
                              dist_target,
                              edges,
                              P_atol=P_atol,
-                             P_rtol=P_rtol)
+                             P_rtol=P_rtol,
+                             random_state=random_state)
     elif mode == 'match_N':
-        A_index = match_N_1d(x_A, dist_target, edges)
-        B_index = match_N_1d(x_B, dist_target, edges)
+        A_index = match_N_1d(x_A, dist_target, edges, random_state=random_state)
+        B_index = match_N_1d(x_B, dist_target, edges, random_state=random_state)
 
     else:
         raise ValueError('mode must be match_N or match_P')
@@ -134,7 +140,7 @@ def control_1d(x_A,
     return A_index, B_index, dist_target, edges
 
 
-def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0):
+def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0, random_state=None):
     """
     Subsample x_parent so that its binned distribution matches a target probability distribution.
 
@@ -143,6 +149,9 @@ def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0):
     cap min(N_parent, count * P_target) still reproduces P_target within the
     given tolerances; the actual index selection is delegated to
     match_N_1d.
+
+    random_state (None, int or np.random.Generator) seeds the per-bin index
+    draws; the global np.random stream is never consumed nor seeded.
 
     Returns the indices of the selected samples.
 
@@ -177,17 +186,18 @@ def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0):
     else:
         raise ValueError('No match found, try to increase P_atol or P_rtol')
 
-    return match_N_1d(x_parent, N_dist_match, edges)
+    return match_N_1d(x_parent, N_dist_match, edges, random_state=random_state)
 
 
-def match_N_1d(x_parent, N_target, edges):
+def match_N_1d(x_parent, N_target, edges, random_state=None):
     """
     Randomly subsample x_parent to given per-bin counts.
 
     Within each bin (the last bin includes its right edge), exactly
-    N_target[i - 1] samples are drawn without replacement with
-    np.random.choice; the per-bin selections are combined into one index
-    array.
+    N_target[i - 1] samples are drawn without replacement from a
+    np.random.Generator seeded by random_state; the per-bin selections are
+    combined into one index array. The global np.random stream is never
+    consumed nor seeded.
 
     Returns the indices of the selected samples.
 
@@ -205,6 +215,7 @@ def match_N_1d(x_parent, N_target, edges):
         raise ValueError('N_target should contain only integers')
 
     edges = np.asarray(edges)
+    rng = np.random.default_rng(random_state)
 
     _, _, bin_index = binned_statistic(x_parent,
                                        x_parent,
@@ -228,9 +239,9 @@ def match_N_1d(x_parent, N_target, edges):
         if in_this_bin.any():
             # print(index[in_this_bin], N_target[i - 1], i)
             index_selected += list(
-                np.random.choice(index[in_this_bin],
-                                 size=N_target[i - 1],
-                                 replace=False))
+                rng.choice(index[in_this_bin],
+                           size=N_target[i - 1],
+                           replace=False))
 
     # print(index_selected)
     return np.array(index_selected)

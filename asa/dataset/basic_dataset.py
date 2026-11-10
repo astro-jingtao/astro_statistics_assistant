@@ -800,7 +800,8 @@ class BasicDataset:
     def random_subsample(self,
                          N,
                          as_bool=False,
-                         input_subsample=None) -> np.ndarray:
+                         input_subsample=None,
+                         random_state=None) -> np.ndarray:
         '''
         Draw a random subsample without replacement.
 
@@ -816,6 +817,10 @@ class BasicDataset:
             Subsample to draw from (see get_subsample); None draws from all
             samples.
 
+        random_state: None, int or np.random.Generator
+            Seed for the draw; the global np.random stream is never
+            consumed nor seeded.
+
         Raises ValueError when N exceeds the number of available samples.
         '''
 
@@ -830,7 +835,8 @@ class BasicDataset:
                 'N should not be larger than the number of samples in the subsample'
             )
 
-        subsample = np.random.choice(N_input_subsample, N, replace=False)
+        rng = np.random.default_rng(random_state)
+        subsample = rng.choice(N_input_subsample, N, replace=False)
         subsample = input_subsample.nonzero()[0][subsample]
 
         if as_bool:
