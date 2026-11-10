@@ -28,6 +28,13 @@ mypy src/asa/
 
 No build step is required — this is a pure-Python library installed via `pip install -e .`.
 
+The project's linters are ruff (configured in `ruff.toml`; includes TID252 — imports are absolute, never relative) and mypy. Leave `ruff check .` and `mypy src/asa/` free of code findings (import-stub noise excepted) when committing.
+
+```bash
+# Lint
+ruff check .
+```
+
 **Jupyter notebooks**: The repo uses `nbstripout` as a git filter to strip notebook outputs on commit while keeping local outputs intact. After cloning, run the one-time setup:
 ```bash
 git config filter.nbstripout.clean "nbstripout"

@@ -9,6 +9,16 @@ conda install numpy scipy matplotlib statsmodels astropy
 conda install -c conda-forge scikit-learn
 ```
 
+## Development
+
+The project lints with ruff and type-checks with mypy:
+
+```bash
+ruff check .        # lint (configuration in ruff.toml)
+mypy src/asa/       # type check (third-party import-stub errors are known noise)
+pytest test/        # test suite
+```
+
 ## 🛠️ Development Setup for Jupyter Notebooks
 
 To keep the repository lightweight and ensure clean code reviews, this project uses **`nbstripout`**. 
