@@ -19,7 +19,7 @@ pytest test/test_utils.py
 pytest test/test_utils.py::TestUtils::test_list_reshape
 
 # Type checking (mypy cache is present in .mypy_cache/)
-mypy asa/
+mypy src/asa/
 ```
 
 No build step is required — this is a pure-Python library installed via `pip install -e .`.

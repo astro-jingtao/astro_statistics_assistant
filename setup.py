@@ -6,7 +6,8 @@ setup(
     author="Tao Jing, Qinglin Ma",
     author_email="jingt20@mails.tsinghua.edu.cn",
     description="astro statistic assistant",
-    packages=find_packages(),
+    package_dir={"": "src"},
+    packages=find_packages(where="src"),
     package_data={
         "asa.skills": [
             "SKILL-DEPLOY.md",

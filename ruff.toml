@@ -27,12 +27,12 @@
 
 # Minimum Python version that the source code must support. The project keeps
 # Python 3.9 support; annotations using "X | None" require
-# from __future__ import annotations in the module (see asa/dataset).
+# from __future__ import annotations in the module (see src/asa/dataset).
 target-version = "py39"
 
-# Directories that contain first-party source code. Flat layout: the asa
-# package and the test suite sit at the repository root.
-src = ["."]
+# Directories that contain first-party source code. Src layout: the asa
+# package lives under src/, the test suite at the repository root.
+src = ["src", "."]
 
 # Shared width used by the linter and formatter. Ruff treats this as a target,
 # not an absolute limit for URLs, long strings, or other unsplittable constructs.
