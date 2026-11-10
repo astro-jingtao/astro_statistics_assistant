@@ -18,6 +18,10 @@ pytest test/test_utils.py
 # Run a specific test class/method
 pytest test/test_utils.py::TestUtils::test_list_reshape
 
+# Test files mirror the package layout: test/<subpackage>/ for subpackage
+# tests (test/dataset/, test/linear_model/, ...), test/ root for tests of
+# top-level modules.
+
 # Type checking (mypy cache is present in .mypy_cache/)
 mypy src/asa/
 ```
