@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 import inspect
 import sys
 from typing import Any
@@ -12,7 +12,7 @@ import numpy as np
 _range = range
 
 
-def flag_bad(x):
+def flag_bad(x: np.ndarray) -> np.ndarray:
     """
     It returns True if the input is NaN or Inf, and False otherwise
 
@@ -23,7 +23,10 @@ def flag_bad(x):
     return np.isnan(x) | np.isinf(x)
 
 # TODO: move to sklearn_tools
-def balance_class(x, y, random_state=None):
+def balance_class(x: np.ndarray,
+                  y: np.ndarray,
+                  random_state: int | np.random.Generator | None = None,
+                  ) -> tuple[np.ndarray, np.ndarray]:
     """
     Balance the classes in a dataset by randomly removing data points from the majority class(es).
 
@@ -43,14 +46,14 @@ def balance_class(x, y, random_state=None):
     return x[idx], y[idx]
 
 
-def _validate_type(_type):
+def _validate_type(_type: str) -> None:
     """Raise ValueError unless _type is one of 'both', 'number' or 'array'."""
     if _type not in ['both', 'number', 'array']:
         raise ValueError(
             f"type should be 'both', 'number' or 'array', got {_type}")
 
 
-def is_float(x, _type='both'):
+def is_float(x: object, _type: str = 'both') -> bool:
     '''
     check if x is kind of float, such as built-in float, 
     np.float32, np.float64, np.ndarray of float, list of float...
@@ -71,7 +74,7 @@ def is_float(x, _type='both'):
     return flag
 
 
-def is_int(x, _type='both'):
+def is_int(x: object, _type: str = 'both') -> bool:
     '''
     check if x is kind of int, such as built-in int, 
     np.int32, np.int64, np.ndarray of int, list of int...
@@ -91,7 +94,7 @@ def is_int(x, _type='both'):
     return flag
 
 #TODO: support _type
-def is_bool(x):
+def is_bool(x: object) -> bool:
     '''
     check if x is kind of bool, such as built-in bool, np.bool, np.ndarray of bool, list of bool...
     '''
@@ -99,7 +102,7 @@ def is_bool(x):
         x, bool) or (isinstance(x, np.ndarray) and x.dtype.kind == 'b') or (
             isinstance(x, list) and all(isinstance(y, bool) for y in x))
 
-def is_real_number(x, _type='both'):
+def is_real_number(x: object, _type: str = 'both') -> bool:
     '''
     check if x is kind of float or int, such as built-in float, int, 
     np.float32, np.float64, np.int32, np.int64, np.ndarray of float or int, list of float or int...
@@ -107,18 +110,18 @@ def is_real_number(x, _type='both'):
     return is_float(x, _type=_type) or is_int(x, _type=_type)
 
 
-def string_to_list(string):
+def string_to_list(string: str | list[str]) -> list[str]:
     """Wrap a bare string in a one-element list; return other inputs unchanged."""
     return [string] if isinstance(string, str) else string
 
 
-def is_string_or_list_of_string(x):
+def is_string_or_list_of_string(x: object) -> bool:
     """Check if x is a string or a list of strings."""
     return (isinstance(x, str)
             or (isinstance(x, list) and all(isinstance(y, str) for y in x)))
 
 
-def list_reshape(lst: list, shape) -> list[list]:
+def list_reshape(lst: list, shape: Sequence[int]) -> list[list]:
     """
     Reshape a list into a list of lists
     :param lst: the input list
@@ -128,7 +131,7 @@ def list_reshape(lst: list, shape) -> list[list]:
     return [lst[i:i + shape[1]] for i in _range(0, len(lst), shape[1])]
 
 
-def set_range_default(x):
+def set_range_default(x: np.ndarray) -> list[float]:
     """Return a default [min, max] range of x: [0, 1] when x is empty, a +/- 0.5 window around a single value, or the extrema of x."""
     if len(x) == 0:
         return [0, 1]
@@ -137,7 +140,10 @@ def set_range_default(x):
     return [np.min(x), np.max(x)]
 
 
-def auto_set_range(*args, _range=None, auto_p=None):
+def auto_set_range(*args: np.ndarray,
+                   _range: str | list | None = None,
+                   auto_p: list | None = None,
+                   ) -> list:
     """
     Resolve a [min, max] range for each input sample array.
 
@@ -155,7 +161,7 @@ def auto_set_range(*args, _range=None, auto_p=None):
 
     DEFAULT_AUTO_P = (1, 99)
 
-    def is_1d_range(lst):
+    def is_1d_range(lst: Sequence) -> bool:
         """Check whether lst is a valid [min, max] pair with min <= max."""
         flag = (len(lst) == 2)
         if flag:
@@ -169,13 +175,15 @@ def auto_set_range(*args, _range=None, auto_p=None):
 
     n_arg = len(args)
 
-    # case: None
+    # the resolved per-argument ranges
+    range_each: list = []
+
     if _range is None:
-        _range = [set_range_default(x) for x in args]
-    # otherwise, auto_p will be used
+        range_each = [set_range_default(x) for x in args]
     else:
+        # otherwise, auto_p will be used
         if auto_p is None:
-            auto_p = (DEFAULT_AUTO_P for _ in range(n_arg))
+            auto_p = [DEFAULT_AUTO_P for _ in range(n_arg)]
         # case: [min, max]
         elif is_1d_range(auto_p):
             auto_p = [auto_p for _ in range(n_arg)]
@@ -187,38 +195,42 @@ def auto_set_range(*args, _range=None, auto_p=None):
         else:
             raise ValueError(f"auto_p ({auto_p}) can not be parsed")
 
-    # Now auto_p is [[min, max], ...]
-    # case: 'auto'
-    if _range == 'auto':
-        _range = []
-        for x, p in zip(args, auto_p):
-            _range.append([np.percentile(x, p[0]), np.percentile(x, p[1])])
-    # case: [min, max]
-    elif is_1d_range(_range):
-        _range = [_range for _ in range(n_arg)]
-    # case: [[min, max]|None|'auto', ...]
-    elif len(_range) == n_arg:
-        for i, r in enumerate(_range):
-            if r is None:
-                _range[i] = set_range_default(args[i])
-            elif isinstance(r, str) and r == 'auto':
-                p = auto_p[i]
-                x = args[i]
-                _range[i] = [np.percentile(x, p[0]), np.percentile(x, p[1])]
-            elif is_1d_range(r):
-                pass
-            else:
-                raise ValueError(f"_range element {i} ({r}) can not be parsed")
-    else:
-        raise ValueError(f"_range ({_range}) can not be parsed")
+        # Now auto_p is [[min, max], ...]
+        # case: 'auto'
+        if _range == 'auto':
+            for x, p in zip(args, auto_p):
+                range_each.append(
+                    [np.percentile(x, p[0]), np.percentile(x, p[1])])
+        # case: [min, max]
+        elif is_1d_range(_range):
+            range_each = [_range for _ in range(n_arg)]
+        # case: [[min, max]|None|'auto', ...]
+        elif len(_range) == n_arg and not isinstance(_range, str):
+            for i, r in enumerate(_range):
+                if r is None:
+                    range_each.append(set_range_default(args[i]))
+                elif isinstance(r, str) and r == 'auto':
+                    p = auto_p[i]
+                    x = args[i]
+                    range_each.append(
+                        [np.percentile(x, p[0]), np.percentile(x, p[1])])
+                elif is_1d_range(r):
+                    range_each.append(r)
+                else:
+                    raise ValueError(
+                        f"_range element {i} ({r}) can not be parsed")
+        else:
+            raise ValueError(f"_range ({_range}) can not be parsed")
 
-    if (len(_range) == 1) and (n_arg == 1):
-        _range = _range[0]
+    if (len(range_each) == 1) and (n_arg == 1):
+        return range_each[0]
 
-    return _range
+    return range_each
 
 
-def get_kwargs_each(fixed_kwargs, changed_kwargs, shape):
+def get_kwargs_each(fixed_kwargs: dict[str, Any],
+                    changed_kwargs: dict[str, Any],
+                    shape: tuple[int, int]) -> list[list[dict[str, Any]]]:
     """
     Get a list of kwargs for each element in a 2D array
 
@@ -227,7 +239,7 @@ def get_kwargs_each(fixed_kwargs, changed_kwargs, shape):
     :param shape: the shape of the 2D array
     :return: a list of kwargs
     """
-    kwargs_each = []
+    kwargs_each: list[list[dict[str, Any]]] = []
     for i in _range(shape[0]):
         kwargs_each.append([])
         for j in _range(shape[1]):
@@ -240,8 +252,8 @@ def get_kwargs_each(fixed_kwargs, changed_kwargs, shape):
 
 
 def remove_bad(xs: list[np.ndarray],
-               report=False,
-               to_transpose=None) -> list[np.ndarray | None]:
+               report: bool = False,
+               to_transpose: list[int] | None = None) -> list[np.ndarray | None]:
     """
     Remove samples with non-finite values from a list of arrays.
 
@@ -290,32 +302,32 @@ def remove_bad(xs: list[np.ndarray],
     return res_lst
 
 
-def all_asarray(xs):
+def all_asarray(xs: list[np.ndarray | None]) -> list[np.ndarray | None]:
     """Convert every non-None entry of xs with np.asarray, keeping None entries as None."""
     return [np.asarray(x) if x is not None else None for x in xs]
 
 
-def is_empty(x):
+def is_empty(x: np.ndarray | list[Any]) -> bool:
     """Check if x has zero length."""
     return len(x) == 0
 
 
-def any_empty(xs):
+def any_empty(xs: list[np.ndarray | None]) -> bool:
     """Check if any non-None entry of xs is empty."""
     return any(is_empty(x) if x is not None else False for x in xs)
 
 
-def all_subsample(xs, idx):
+def all_subsample(xs: list[np.ndarray | None], idx: np.ndarray) -> list[np.ndarray | None]:
     """Index every non-None entry of xs with idx, keeping None entries as None."""
     return [x[idx] if x is not None else None for x in xs]
 
 
-def get_ndim(x):
+def get_ndim(x: np.ndarray) -> int:
     """Return the number of dimensions of x viewed as an ndarray."""
     return np.asarray(x).ndim
 
 
-def get_shape(x) -> tuple:
+def get_shape(x: np.ndarray) -> tuple:
     """
     Get the shape of array-like x.
 
@@ -332,12 +344,12 @@ def get_shape(x) -> tuple:
     return np.asarray(x).shape
 
 
-def get_rank(x):
+def get_rank(x: np.ndarray) -> np.ndarray:
     """Return the 0-based ranks of x (argsort of argsort)."""
     return np.argsort(np.argsort(x))
 
 
-def to_little_endian(x):
+def to_little_endian(x: np.ndarray) -> np.ndarray:
     """
     It takes a numpy array and returns a new numpy array with little-endian format.
     It checks if the array is already in little-endian format and returns it directly if so.
@@ -351,10 +363,10 @@ def to_little_endian(x):
         # If the array is already little-endian, return it as is.
         return x
     # Otherwise, convert to little-endian.
-    return x.byteswap().newbyteorder('little')
+    return x.astype(x.dtype.newbyteorder('<'))
 
 
-def deduplicate(x_o, max_dx=0.1):
+def deduplicate(x_o: np.ndarray, max_dx: float = 0.1) -> np.ndarray:
     """
     Make a sorted 1D array strictly increasing by spreading runs of duplicates.
 
@@ -428,9 +440,9 @@ def set_default_kwargs(kwargs: Mapping[str, Any] | None,
     return new_kwargs
 
 
-def ensure_parameter_spec(func,
-                          param_name,
-                          expected_default=inspect.Parameter.empty):
+def ensure_parameter_spec(func: Callable[..., Any],
+                          param_name: str,
+                          expected_default: Any = inspect.Parameter.empty) -> None:
     """
     Validate if the function signature matches the decorator requirements.
 

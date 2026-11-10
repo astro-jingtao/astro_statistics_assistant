@@ -31,26 +31,27 @@ class TestDataset:
         assert np.array_equal(dataset[:, 'x'], x)
         assert np.array_equal(dataset[['x', 'y']], np.array([x, y]).T)
 
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError,
+                           match=r'^key should be a tuple of length 2$'):
             dataset[0, 0, 0]
-        assert str(excinfo.value) == 'key should be a tuple of length 2'
 
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(
+                ValueError,
+                match=r'^key\[0\] can not be string or list of string$'):
             dataset['x', 0]
-        assert str(
-            excinfo.value) == 'key[0] can not be string or list of string'
 
     def test_check_same_length(self):
 
         _, x, y, z = gen_dataset()
 
         # this error is handled by pd.DataFrame
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(
+                ValueError,
+                match=r'^Shape of passed values is \(10, 3\), indices '
+                r'imply \(10, 2\)$'):
             Dataset(
                 np.array([x, y, z]).T, ['x', 'y'],
                 ['x label', 'y label', 'z label'])
-        assert str(
-            excinfo.value) == 'Shape of passed values is (10, 3), indices imply (10, 2)'
 
         with pytest.raises(IndexError) as excinfo:
             Dataset(
@@ -63,18 +64,18 @@ class TestDataset:
 
     def test_setitem(self):
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset['x'] = x * 2
         assert np.array_equal(dataset['x'], x * 2)
         dataset[['x', 'y']] = np.array([x * 2, y * 3]).T
         assert np.array_equal(dataset['x'], x * 2)
         assert np.array_equal(dataset['y'], y * 3)
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset[:, 'x'] = x * 2
         assert np.array_equal(dataset['x'], x * 2)
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset[:, ['x', 'y']] = np.array([x * 2, y * 3]).T
         assert np.array_equal(dataset['x'], x * 2)
         assert np.array_equal(dataset['y'], y * 3)
@@ -214,9 +215,8 @@ class TestDataset:
                           err_postfix='errerr')
         assert np.array_equal(dataset.get_data_by_name('x_errerr'), x_err)
 
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match=r"^'x_err' is not in list$"):
             dataset.get_data_by_name('x_err')
-        assert str(excinfo.value) == "'x_err' is not in list"
 
         x_snr = x / x_err
         dataset = Dataset(np.array([x, x_snr]).T, ['x', 'x_snr'])
@@ -236,14 +236,12 @@ class TestDataset:
     def test_remove_postfix(self):
         dataset, _x, _y, _z = gen_dataset()
         assert dataset.remove_snr_postfix('x_snr') == 'x'
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match=r'^x does not end with _snr$'):
             dataset.remove_snr_postfix('x')
-        assert str(excinfo.value) == "x does not end with _snr"
 
         assert dataset.remove_err_postfix('x_err') == 'x'
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match=r'^x does not end with _err$'):
             dataset.remove_err_postfix('x')
-        assert str(excinfo.value) == "x does not end with _err"
 
     def test_is_legal_name(self):
         dataset, _x, _y, _z = gen_dataset()
@@ -397,18 +395,15 @@ class TestDataset:
     def test_get_subsample(self):
         dataset, x, _y, z = gen_dataset()
         # should raise error if subsample name not exist
-        with pytest.raises(ValueError) as excinfo:
-            subsample = dataset.get_subsample('dd', debug=False)
-            assert "dd is not a legal name or inequality" in str(excinfo.value)
+        with pytest.raises(ValueError,
+                           match='dd is not a legal name or inequality'):
+            dataset.get_subsample('dd', debug=False)
 
-        with pytest.raises(ValueError) as excinfo:
-            subsample = dataset.get_subsample('dd & [x > 3]', debug=False)
-            assert "dd is not an inequality" in str(excinfo.value)
+        with pytest.raises(ValueError, match='dd is not an inequality'):
+            dataset.get_subsample('dd & [x > 3]', debug=False)
 
-        with pytest.raises(NameError) as excinfo:
-            dd = 5
-            subsample = dataset.get_subsample('dd + 5 > 3', debug=True)
-            assert "name 'dd' is not defined" in str(excinfo.value)
+        with pytest.raises(NameError, match="name 'dd' is not defined"):
+            dataset.get_subsample('dd + 5 > 3', debug=True)
 
         dataset['x'] = x > 5
         dataset['y'] = z < 10
@@ -643,11 +638,11 @@ class TestBasicDatasetMore:
             dataset.add_col(np.c_[x, y] * u.cm, ['t', 'u'])
 
     def test_del_col_by_name_and_index(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.del_col('x')
         assert list(dataset.names) == ['y', 'z']
 
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.del_col(['x', 'y'])
         assert list(dataset.names) == ['z']
 
@@ -896,7 +891,7 @@ class TestUnits:
 
     def test_setitem_new_key_registers_quantity_unit(self):
         # the same rule through __setitem__'s add path (str and list keys)
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset['m'] = u.Quantity(x, u.M_sun)
         assert dataset.units['m'] == u.M_sun
         np.testing.assert_array_equal(dataset.gdn('m'), x)

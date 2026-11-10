@@ -13,7 +13,7 @@ class TestControlMore:
         x_A = np.array([1, 1, 2, 2, 2, 3])
         x_B = np.array([1, 1, 2, 2, 3, 3])
 
-        A_index, B_index, dist_target, edges = control_1d(x_A,
+        _A_index, _B_index, dist_target, _edges = control_1d(x_A,
                                                           x_B,
                                                           mode='match_N',
                                                           auto_method='x_A',
@@ -156,10 +156,11 @@ class Test1D:
         N_target = [10, 1, 2]
         edges = [0, 3, 6, 10]
 
-        with pytest.raises(ValueError) as excinfo:
-            index = match_N_1d(x, N_target, edges)
-        assert str(
-            excinfo.value) == "x_parent have less data (3) in the bin [0, 3) than N_target requires (10)"
+        with pytest.raises(
+                ValueError,
+                match=r'^x_parent have less data \(3\) in the bin \[0, 3\) '
+                r'than N_target requires \(10\)$'):
+            match_N_1d(x, N_target, edges)
 
         x = np.random.randn(100)
         N_target = [5, 10, 5]

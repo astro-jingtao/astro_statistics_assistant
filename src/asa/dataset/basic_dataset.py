@@ -991,6 +991,7 @@ class BasicDataset:
         names = string_to_list(names)
         subsample = self.get_subsample(subsample)
 
+        edges: np.ndarray | list[np.ndarray]
         if len(names) == 1:
             x = self.get_data_by_name(names[0])
 

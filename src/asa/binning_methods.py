@@ -1,5 +1,9 @@
 '''Binning utilities: robust binned statistics, 2D map binning, per-bin statistic computation and empirical PDF estimation.'''
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
 from functools import partial
 
 from astropy.stats import poisson_conf_interval
@@ -13,7 +17,12 @@ from asa.utils import flag_bad
 _range = range
 
 
-def binned_statistic_robust(x, values, statistic='mean', bins=10, range=None):
+def binned_statistic_robust(x: np.ndarray,
+                            values: np.ndarray,
+                            statistic: str | Callable[[np.ndarray], float] = 'mean',
+                            bins: int | np.ndarray | str = 10,
+                            range: tuple[float, float] | None = None,
+                            ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     '''
     scipy.stats.binned_statistic with non-finite samples (NaN/inf in x or
     values) excluded; binnumber is -1 for the excluded samples.
@@ -38,12 +47,13 @@ def binned_statistic_robust(x, values, statistic='mean', bins=10, range=None):
     return statistic_res, bin_edges, binnumber
 
 
-def binned_statistic_2d_robust(x,
-                               y,
-                               values,
-                               statistic='mean',
-                               bins=10,
-                               range=None):
+def binned_statistic_2d_robust(x: np.ndarray,
+                               y: np.ndarray,
+                               values: np.ndarray,
+                               statistic: str | Callable[[np.ndarray], float] = 'mean',
+                               bins: int | np.ndarray | str = 10,
+                               range: tuple[float, float, float, float] | None = None,
+                               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     '''
     scipy.stats.binned_statistic_2d with non-finite samples (NaN/inf in x, y
     or values) excluded; binnumber has shape (2, N) with -1 for the excluded
@@ -75,7 +85,13 @@ def binned_statistic_2d_robust(x,
     return statistic_res, x_edge, y_edge, binnumber
 
 
-def bin_2d(x, y, z, bins=10, range=None, min_data=0):
+def bin_2d(x: np.ndarray,
+           y: np.ndarray,
+           z: np.ndarray,
+           bins: int | np.ndarray | str = 10,
+           range: tuple[float, float, float, float] | None = None,
+           min_data: int = 0,
+           ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Bin z against (x, y) and return the per-bin mean as a 2D map.
 
@@ -119,15 +135,15 @@ def bin_2d(x, y, z, bins=10, range=None, min_data=0):
     return X, Y, Z, x_edges, y_edges
 
 
-def bin_1d(x,
-           y,
-           weights=None,
-           x_statistic=None,
-           y_statistic=None,
-           bins=10,
-           quantile=False,
-           range=None,
-           min_data=1):
+def bin_1d(x: np.ndarray,
+           y: np.ndarray,
+           weights: np.ndarray | None = None,
+           x_statistic: str | list[str] | None = None,
+           y_statistic: str | list[str] | None = None,
+           bins: int | np.ndarray | str = 10,
+           quantile: bool = False,
+           range: tuple[float, float] | None = None,
+           min_data: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
     # TODO: count
     '''
     Bin y (and optionally x) statistics per bin of x.
@@ -171,9 +187,9 @@ def bin_1d(x,
     if quantile:
         if isinstance(bins, int):
             bins = np.linspace(0, 1, bins + 1)
-        bins = np.quantile(x, bins)
+        bins = np.quantile(x, np.asarray(bins))
         if np.diff(bins).min() == 0:
-            bins = len(bins) - 1
+            bins = int(np.size(bins)) - 1
             print(
                 f'Warning: quantile bins have non-unique values,\n usually due to too many bins compared to the data size.\n Back to bins = {bins}. '
             )
@@ -185,7 +201,7 @@ def bin_1d(x,
                                                   range=range)
 
     # sourcery skip: dict-comprehension
-    statistic = {}
+    statistic: dict[str, Any] = {}
     for x_stat in x_statistic:
         statistic[f'x_{x_stat}'] = []
     for y_stat in y_statistic:
@@ -219,9 +235,9 @@ def bin_1d(x,
     return center, edges, bin_index, statistic
 
 
-def get_stat_method(stat_name):
+def get_stat_method(stat_name: str) -> Callable[..., np.ndarray | np.floating]:
     """Map a statistic name to the corresponding weighted-statistic callable; 'q:<x>' maps to the weighted quantile at x."""
-    mapper = {
+    mapper: dict[str, Callable[..., Any]] = {
         'mean': w.mean,
         'median': w.median,
         'std': partial(w.std, ddof=1),
@@ -234,15 +250,16 @@ def get_stat_method(stat_name):
     return mapper[stat_name]
 
 
-def get_epdf(x,
-             bins=10,
-             range=None,
-             weights=None,
-             density=False,
-             interval="frequentist-confidence",
-             sigma=1,
-             background=0,
-             confidence_level=None):
+def get_epdf(x: np.ndarray,
+             bins: int | np.ndarray | str = 10,
+             range: tuple[float, float] | None = None,
+             weights: np.ndarray | None = None,
+             density: bool = False,
+             interval: str = "frequentist-confidence",
+             sigma: float = 1,
+             background: float = 0,
+             confidence_level: float | None = None,
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Estimate the empirical probability density function (EPDF) of a dataset.
 
@@ -328,7 +345,12 @@ def get_epdf(x,
     return centers, N, lower, upper, edges, d_bin
 
 
-def get_epdf_func(x, bins=10, range=None, weights=None, return_data=False):
+def get_epdf_func(x: np.ndarray,
+                  bins: int | np.ndarray | str = 10,
+                  range: tuple[float, float] | None = None,
+                  weights: np.ndarray | None = None,
+                  return_data: bool = False,
+                  ) -> interpolate.interp1d | tuple[interpolate.interp1d, np.ndarray, np.ndarray]:
     """
     Return a nearest-neighbour interpolator of the empirical PDF of x.
 

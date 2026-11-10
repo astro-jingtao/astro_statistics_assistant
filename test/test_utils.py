@@ -386,9 +386,8 @@ class TestDeduplicate:
         assert np.all(np.diff(x_dedup) > 0)
 
     def test_not_sorted(self):
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(ValueError, match='Input array must be sorted'):
             deduplicate([1., 2., 1., 3.])
-            assert 'Input array must be sorted' in str(excinfo.value)
 
 
 class TestUtilsMore:

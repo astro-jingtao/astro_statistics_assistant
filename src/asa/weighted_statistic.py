@@ -1,5 +1,8 @@
 '''Weighted descriptive statistics: quantile, median, mean, standard deviation, and the standard errors of these estimators.'''
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from functools import wraps
 
 import numpy as np
@@ -9,32 +12,36 @@ from asa.Bcorner import quantile as _quantile
 
 # TODO: in batch by axis
 
-def xw_asarray_wrapper(func):
+def xw_asarray_wrapper(func: Callable[..., np.ndarray | np.floating],
+                       ) -> Callable[..., np.ndarray | np.floating]:
     '''Decorator for weighted-statistic functions: converts the x and w
     arguments to ndarrays with np.asarray (leaving w as None when not given)
     before calling func.'''
     @wraps(func)
-    def wrapper(x, w=None, **kwargs):
+    def wrapper(x: np.ndarray, w: np.ndarray | None = None, **kwargs) -> np.ndarray | np.floating:
         """Call the decorated function on asarray-converted x and w."""
         w = np.asarray(w) if w is not None else None
         x = np.asarray(x)
         return func(x, w=w, **kwargs)
     return wrapper
 
-def quantile(x, w=None, q=0.5, **kwargs):
+def quantile(x: np.ndarray, w: np.ndarray | None = None, q: float = 0.5, **kwargs) -> np.ndarray:
     '''Weighted quantile of x at level(s) q, computed with the Bcorner
     weighted-quantile estimator (kwargs are forwarded to it); returns an
     ndarray.'''
     return np.array(_quantile(x, q, w, **kwargs)[0])
 
 
-def median(x, w=None):
+def median(x: np.ndarray, w: np.ndarray | None = None) -> np.ndarray | np.floating:
     '''Median of x, or the weighted median (the q = 0.5 weighted quantile)
     when weights are given.'''
     return np.median(x) if w is None else quantile(x, w=w, q=0.5)
 
 @xw_asarray_wrapper
-def mean(x, w=None, axis=None, keepdims=False):
+def mean(x: np.ndarray,
+         w: np.ndarray | None = None,
+         axis: int | None = None,
+         keepdims: bool = False) -> np.ndarray | np.floating:
     '''(Weighted) mean of x along axis; with weights, x and w are broadcast
     against each other and averaged with np.average.'''
     if w is None:
@@ -43,10 +50,11 @@ def mean(x, w=None, axis=None, keepdims=False):
     return np.average(x, weights=w, axis=axis, keepdims=keepdims)
 
 @xw_asarray_wrapper
-def std(x,
-        w=None,
-        ddof=0,
-        axis=None):  # sourcery skip: remove-unnecessary-else
+def std(x: np.ndarray,
+        w: np.ndarray | None = None,
+        ddof: int = 0,
+        axis: int | None = None,
+        ) -> np.ndarray | np.floating:  # sourcery skip: remove-unnecessary-else
     '''
     (Weighted) standard deviation of x along axis.
 
@@ -74,7 +82,9 @@ def std(x,
     return np.squeeze(np.sqrt(_var))
 
 
-def std_mean(x, w=None, ddof=0):
+def std_mean(x: np.ndarray,
+             w: np.ndarray | None = None,
+             ddof: int = 0) -> np.ndarray | np.floating:
     '''
     Standard error of the (weighted) mean: std / sqrt(N_eff).
 
@@ -86,7 +96,7 @@ def std_mean(x, w=None, ddof=0):
     return std(x, w=w, ddof=ddof) / np.sqrt(N)
 
 
-def std_median(x, w=None, **kde_kwargs):
+def std_median(x: np.ndarray, w: np.ndarray | None = None, **kde_kwargs) -> float:
     '''
     Standard error of the (weighted) median, estimated from a kernel density
     fit of x: 1 / (2 f(m) sqrt(N_eff)), with f the fitted PDF evaluated at
@@ -102,7 +112,7 @@ def std_median(x, w=None, **kde_kwargs):
     return 1 / (2 * fm * np.sqrt(N))[0]
 
 
-def std_std(x, w=None, ddof=0):
+def std_std(x: np.ndarray, w: np.ndarray | None = None, ddof: int = 0) -> np.ndarray | np.floating:
     '''
     Standard error of the (weighted) sample standard deviation (Gaussian
     approximation): std * sqrt((N_eff**2 - 1) / (N_eff - ddof)**2 - 1) / 2.
@@ -115,14 +125,14 @@ def std_std(x, w=None, ddof=0):
     return std(x, w=w, ddof=ddof) * factor / 2
 
 
-def get_effect_sample_size(w, axis=None):
+def get_effect_sample_size(w: np.ndarray, axis: int | None = None) -> np.ndarray | np.floating:
     '''Effective sample size of the weights w along axis: (sum w)**2 / sum(w**2).'''
     V1 = np.sum(w, axis=axis)
     V2 = np.sum(w**2, axis=axis)
     return V1**2 / V2
 
 
-def broadcast_arrays(*args):
+def broadcast_arrays(*args: np.ndarray) -> list[np.ndarray]:
     """
     Broadcasts any number of arrays against each other.
 

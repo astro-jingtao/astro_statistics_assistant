@@ -1,16 +1,19 @@
 """Robust statistics: iterative sigma clipping built on the weighted estimators of asa.weighted_statistic."""
 
+from __future__ import annotations
+
 import numpy as np
 
 from asa import weighted_statistic as ws
 
 
-def sigma_clip(x,
-               n_sigma=3,
-               n=10,
-               x_err=None,
-               use_median=True,
-               use_quantile=True):
+def sigma_clip(x: np.ndarray,
+               n_sigma: float = 3,
+               n: int = 10,
+               x_err: np.ndarray | None = None,
+               use_median: bool = True,
+               use_quantile: bool = True
+               ) -> tuple[np.ndarray | np.floating, np.ndarray | np.floating, np.ndarray]:
     """
     Perform sigma-clipping on a dataset to remove outliers.
 
@@ -81,15 +84,15 @@ def sigma_clip(x,
 
     if use_quantile:
 
-        def std_func(x, w):
+        def std_func(x: np.ndarray, w: np.ndarray) -> np.ndarray | np.floating:
             """Half the 16-84 weighted quantile range."""
             return (ws.quantile(x, w, q=0.84) - ws.quantile(x, w, q=0.16)) / 2
     else:
         std_func = ws.std
 
     is_good = np.ones_like(x, dtype=bool)
-    m_old = np.nan
-    s_old = np.nan
+    m_old: float | np.ndarray | np.floating = np.nan
+    s_old: float | np.ndarray | np.floating = np.nan
 
     for _ in range(n):
         m = cen_func(x[is_good], w[is_good])

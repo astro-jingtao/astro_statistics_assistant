@@ -1,15 +1,18 @@
 """Sampling helpers for emcee."""
 
+from __future__ import annotations
+
+import emcee
 from emcee.autocorr import AutocorrError
 import numpy as np
 
 
-def sample_until_convergence(p0,
-                             sampler,
-                             n_each,
-                             max_iter,
-                             verbose=False,
-                             **kwargs):
+def sample_until_convergence(p0: np.ndarray,
+                             sampler: emcee.EnsembleSampler,
+                             n_each: int,
+                             max_iter: int,
+                             verbose: bool = False,
+                             **kwargs) -> int:
     """
     Run an emcee sampler in chunks until the autocorrelation time converges.
 

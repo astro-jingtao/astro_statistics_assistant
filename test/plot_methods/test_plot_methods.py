@@ -69,7 +69,7 @@ class TestXY2IJImshow:
 class TestGetSubplots:
 
     def test_shapes(self):
-        fig, axes = get_subplots(2, 3)
+        _fig, axes = get_subplots(2, 3)
         assert axes.shape == (2, 3)  # squeeze only drops size-1 dims
         _fig, axes = get_subplots(2, 3, squeeze=False)
         assert axes.shape == (2, 3)
@@ -79,7 +79,7 @@ class TestGetSubplots:
         assert np.ndim(axes) == 0
 
     def test_ratios_and_spaces(self):
-        fig, axes = get_subplots(1,
+        _fig, axes = get_subplots(1,
                                  3,
                                  wspaces=0.1,
                                  width_ratios=[1, 2, 3],
@@ -114,7 +114,7 @@ class TestColorCycler:
 class TestJitter:
 
     def test_gaussian(self):
-        rng = np.random.seed(0)
+        np.random.seed(0)
         x = np.zeros(1000)
         out = GaussianJitter(scale=0.5).jitter(x)
         assert np.isclose(out.std(), 0.5, atol=0.1)
@@ -313,22 +313,27 @@ class TestTrendHelpers:
             'y_std_median': np.array([0.7]),
         }
         low, up = _trend_get_lower_upper(y_bin, 'q', (0.16, 0.84), statistic)
-        assert low[0] == 1.0 and up[0] == 3.0
+        assert low[0] == 1.0
+        assert up[0] == 3.0
 
         low, up = _trend_get_lower_upper(y_bin, 's', 2, statistic)
-        assert low[0] == 0.0 and up[0] == 4.0
+        assert low[0] == 0.0
+        assert up[0] == 4.0
 
         low, up = _trend_get_lower_upper(y_bin, 'std_mean', 1, statistic)
-        assert low[0] == 1.5 and up[0] == 2.5
+        assert low[0] == 1.5
+        assert up[0] == 2.5
 
         low, up = _trend_get_lower_upper(y_bin, 'std_median', 1, statistic)
-        assert low[0] == pytest.approx(1.3) and up[0] == pytest.approx(2.7)
+        assert low[0] == pytest.approx(1.3)
+        assert up[0] == pytest.approx(2.7)
 
         # Tukey fences use the quantile VALUES, not the probabilities
         stat_iqr = {'y_q:0.25': np.array([1.0]), 'y_q:0.75': np.array([3.0])}
         low, up = _trend_get_lower_upper(y_bin, 'iqr', (0.25, 0.75, 1.5),
                                          stat_iqr)
-        assert low[0] == -2.0 and up[0] == 6.0
+        assert low[0] == -2.0
+        assert up[0] == 6.0
 
         with pytest.raises(ValueError, match='not supported'):
             _trend_get_lower_upper(y_bin, 'mode', None, statistic)
@@ -509,7 +514,7 @@ class TestPlotErrorbar:
 
     def test_without_c(self, ax):
         x, y = make_xy(n=50)
-        out = plot_errorbar(x, y, yerr=np.full_like(x, 0.1), ax=ax)
+        plot_errorbar(x, y, yerr=np.full_like(x, 0.1), ax=ax)
         assert len(ax.containers) == 1
 
     def test_with_c(self, ax):

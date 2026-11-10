@@ -4,6 +4,10 @@
 Modified from the original implementation of Kai Wang (王凯, https://www.kosmoswalker.com/).
 '''
 
+from __future__ import annotations
+
+from collections.abc import Callable
+
 import numpy as np
 from scipy.spatial import KDTree
 
@@ -25,15 +29,15 @@ class LOESS2D:
     """
 
     def __init__(self,
-                 x,
-                 y,
-                 val,
-                 n_nbr,
-                 w=None,
-                 boxsize=None,
-                 xy_ratio=1,
-                 verbose=False,
-                 quiet=False):
+                 x: np.ndarray,
+                 y: np.ndarray,
+                 val: np.ndarray,
+                 n_nbr: float,
+                 w: np.ndarray | None = None,
+                 boxsize: float | np.ndarray | None = None,
+                 xy_ratio: float = 1,
+                 verbose: bool = False,
+                 quiet: bool = False) -> None:
         """
         x, y, val: ndarray with shape (N, )
             input coordinate and values
@@ -62,7 +66,7 @@ class LOESS2D:
         if boxsize is None:
             self._xnorm, _ = self._gen_norm(x, xy_ratio, 'x', quiet)
             self._ynorm, _ = self._gen_norm(y, axis='y', quiet=quiet)
-            tree_boxsize = None
+            tree_boxsize: np.ndarray | None = None
         else:
             # Quantile normalization centers ~half the data at negative
             # values, which a periodic KDTree cannot accept, so in a
@@ -96,7 +100,7 @@ class LOESS2D:
         if verbose:
             print("# of neightbours for smoothing: %d" % self._n_nbr)
 
-    def __call__(self, x, y):
+    def __call__(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """
         Evaluate the smoothed value at each query point (x, y).
 
@@ -114,7 +118,12 @@ class LOESS2D:
         return np.sum(weight * self._val[i_nbr], axis=1) / np.sum(weight,
                                                                   axis=1)
 
-    def _gen_norm(self, arr, ratio=1, axis='', quiet=False, shift=True):
+    def _gen_norm(self,
+                  arr: np.ndarray,
+                  ratio: float = 1,
+                  axis: str = '',
+                  quiet: bool = False,
+                  shift: bool = True) -> tuple[Callable[[np.ndarray], np.ndarray], float]:
         """
         Normalize the coordinate using quantiles rather than the standard deviation
         to avoid the impact of outliners.
@@ -139,7 +148,10 @@ class LOESS2D:
         return lambda x: x / (xu - xl) * ratio, ratio / (xu - xl)
 
 
-def loess_smooth(Z, W=None, n_nbr=0.5, mask=None):
+def loess_smooth(Z: np.ndarray,
+                 W: np.ndarray | None = None,
+                 n_nbr: float = 0.5,
+                 mask: np.ndarray | None = None) -> np.ndarray:
     '''Smooth a 2D map by LOESS over the pixels selected by mask.
 
     The pixels where mask is True (default: all) provide the sample
@@ -164,7 +176,13 @@ def loess_smooth(Z, W=None, n_nbr=0.5, mask=None):
                         n_nbr=n_nbr)
 
 
-def loess_2d_map(x, y, z, xnew, ynew, w=None, n_nbr=0.5):
+def loess_2d_map(x: np.ndarray,
+                 y: np.ndarray,
+                 z: np.ndarray,
+                 xnew: np.ndarray,
+                 ynew: np.ndarray,
+                 w: np.ndarray | None = None,
+                 n_nbr: float = 0.5) -> np.ndarray:
     '''It takes the x, y, and z values of the original data, the xnew and ynew values of the new position, and the
     number of neighbors to use in the LOESS fit, and returns the z values of the new grid
     

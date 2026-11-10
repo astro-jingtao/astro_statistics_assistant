@@ -123,9 +123,9 @@ class TestSphericalCoordinatesTransformer:
 
     def test_unfitted_raises(self):
         t = SphericalCoordinatesTransformer()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='not been fitted yet'):
             t.transform(np.ones((2, 3)))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='not been fitted yet'):
             t.inverse_transform(np.ones((2, 3)))
 
     def test_jacobian_placeholder_returns_identity(self):

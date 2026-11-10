@@ -1,17 +1,22 @@
 """Supervised projections based on linear discriminant analysis (LDA)."""
 
+from __future__ import annotations
+
+from typing import Any
+
 import numpy as np
 from scipy import linalg
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 
 
-def get_LDA_projection(x,
-                       y,
-                       n_components=1,
-                       use_transform=True,
-                       return_more=False,
-                       LDA_kwargs=None):
+def get_LDA_projection(x: np.ndarray,
+                       y: np.ndarray,
+                       n_components: int = 1,
+                       use_transform: bool = True,
+                       return_more: bool = False,
+                       LDA_kwargs: dict[str, Any] | None = None
+                       ) -> np.ndarray | tuple[np.ndarray, LinearDiscriminantAnalysis]:
     """Project data onto the leading LDA components.
 
     Args:
@@ -43,7 +48,7 @@ def get_LDA_projection(x,
         return x_projected, lda
     return x_projected
 
-def lda_loop(X, y, n_loop=2):
+def lda_loop(X: np.ndarray, y: np.ndarray, n_loop: int = 2) -> tuple[np.ndarray, np.ndarray]:
     """Extract n_loop orthonormal LDA discriminant directions from X.
 
     Each round fits a 1-component LDA on the data projected onto the null

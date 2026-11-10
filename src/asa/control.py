@@ -1,20 +1,25 @@
 """Distribution control: subsample 1D samples so that their binned distribution matches a target."""
 
+from __future__ import annotations
+
+from typing import Any
+
 import numpy as np
 from scipy.stats import binned_statistic
 
 
-def control_1d(x_A,
-               x_B,
-               mode='match_P',
-               dist_target=None,
-               edges=None,
-               auto_method='intersection',
-               bins=10,
-               _range=None,
-               P_atol=1e-3,
-               P_rtol=0,
-               random_state=None):
+def control_1d(x_A: np.ndarray,
+               x_B: np.ndarray,
+               mode: str = 'match_P',
+               dist_target: np.ndarray | None = None,
+               edges: np.ndarray | None = None,
+               auto_method: str = 'intersection',
+               bins: int = 10,
+               _range: tuple[float, float] | list[float] | None = None,
+               P_atol: float = 1e-3,
+               P_rtol: float = 0,
+               random_state: int | np.random.Generator | None = None,
+               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Control the distribution of x_A and x_B to be the same.
 
@@ -82,32 +87,32 @@ def control_1d(x_A,
             if _range is None:
                 x_min = np.min(np.concatenate([x_A, x_B]))
                 x_max = np.max(np.concatenate([x_A, x_B]))
-                _range = [x_min, x_max]
+                _range = (x_min, x_max)
 
             N_A, edges = np.histogram(x_A,
                                       density=False,
                                       bins=bins,
-                                      range=_range)
+                                      range=(_range[0], _range[1]))
             N_B, _ = np.histogram(x_B, density=False, bins=edges)
             dist_target = np.min([N_A, N_B], axis=0)
         elif auto_method == 'x_A':
             if _range is None:
                 x_min = np.min(x_A)
                 x_max = np.max(x_A)
-                _range = [x_min, x_max]
+                _range = (x_min, x_max)
             dist_target, edges = np.histogram(x_A,
                                               density=False,
                                               bins=bins,
-                                              range=_range)
+                                              range=(_range[0], _range[1]))
         elif auto_method == 'x_B':
             if _range is None:
                 x_min = np.min(x_B)
                 x_max = np.max(x_B)
-                _range = [x_min, x_max]
+                _range = (x_min, x_max)
             dist_target, edges = np.histogram(x_B,
                                               density=False,
                                               bins=bins,
-                                              range=_range)
+                                              range=(_range[0], _range[1]))
         else:
             raise ValueError('auto_method must be intersection, x_A or x_B')
 
@@ -140,7 +145,12 @@ def control_1d(x_A,
     return A_index, B_index, dist_target, edges
 
 
-def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0, random_state=None):
+def match_P_1d(x_parent: np.ndarray,
+               P_target: np.ndarray,
+               edges: np.ndarray,
+               P_atol: float = 0,
+               P_rtol: float = 0,
+               random_state: int | np.random.Generator | None = None) -> np.ndarray:
     """
     Subsample x_parent so that its binned distribution matches a target probability distribution.
 
@@ -189,7 +199,10 @@ def match_P_1d(x_parent, P_target, edges, P_atol=0, P_rtol=0, random_state=None)
     return match_N_1d(x_parent, N_dist_match, edges, random_state=random_state)
 
 
-def match_N_1d(x_parent, N_target, edges, random_state=None):
+def match_N_1d(x_parent: np.ndarray,
+               N_target: np.ndarray,
+               edges: np.ndarray,
+               random_state: int | np.random.Generator | None = None) -> np.ndarray:
     """
     Randomly subsample x_parent to given per-bin counts.
 
@@ -248,7 +261,7 @@ def match_N_1d(x_parent, N_target, edges, random_state=None):
 
 
 #TODO: to implement
-def match_N_nd(x_parent, N_target, edges):
+def match_N_nd(x_parent: np.ndarray, N_target: np.ndarray, edges: np.ndarray) -> None:
     """Not implemented yet: subsample an N-dimensional sample to given per-bin counts."""
 
     x_parent = np.asarray(x_parent)

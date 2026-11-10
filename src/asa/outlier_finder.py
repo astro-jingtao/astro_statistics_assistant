@@ -1,5 +1,7 @@
 """Outlier detection via density contours of a 2D sample distribution."""
 
+from __future__ import annotations
+
 import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,7 +16,11 @@ class ContourChecker:
     the contour.
     """
 
-    def __init__(self, X, Y, Z, contour_level):
+    def __init__(self,
+                 X: np.ndarray,
+                 Y: np.ndarray,
+                 Z: np.ndarray,
+                 contour_level: float) -> None:
         """
         Initializes the ContourChecker with the given data and contour level.
 
@@ -30,7 +36,7 @@ class ContourChecker:
         self.contour_level = contour_level
         self.paths = self._create_contour_path()
 
-    def _create_contour_path(self):
+    def _create_contour_path(self) -> list[mpath.Path] | None:
         """
         Creates a matplotlib Path object representing the contour line.
         """
@@ -40,11 +46,11 @@ class ContourChecker:
                               levels=[self.contour_level])
 
         # get_paths() returns a list of Path objects directly
-        paths = contour.get_paths()
+        paths: list[mpath.Path] = list(contour.get_paths())
 
         # a level outside the data range yields an empty placeholder path
         # (no vertices, codes=None); only paths with vertices are contours
-        paths = [p for p in paths if len(p.vertices)]
+        paths = [p for p in paths if len(np.asarray(p.vertices))]
 
         if not paths:
             print(
@@ -55,13 +61,13 @@ class ContourChecker:
 
         for p in paths:
             # if not closed; paths without explicit codes are open
-            if p.codes is None or p.codes[-1] != mpath.Path.CLOSEPOLY:
+            if p.codes is None or np.asarray(p.codes)[-1] != mpath.Path.CLOSEPOLY:
                 plt.close()
                 raise ValueError("Contour path is not closed")
         plt.close()  # Close the figure to avoid displaying the contour plot
         return paths
 
-    def is_inside(self, x, y):
+    def is_inside(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """
         Checks if a given set of points (x, y) are inside the contour line.
 
@@ -83,7 +89,11 @@ class ContourChecker:
         return np.any([p.contains_points(points) for p in self.paths], axis=0)
 
 
-def find_contour_outliers(x, y, level, return_checker=True, **kwargs):
+def find_contour_outliers(x: np.ndarray,
+                          y: np.ndarray,
+                          level: float,
+                          return_checker: bool = True,
+                          **kwargs) -> np.ndarray | tuple[np.ndarray, ContourChecker]:
     """Flag samples outside the density contour enclosing a given mass fraction.
 
     A 2D histogram of the (x, y) samples (kwargs are forwarded to

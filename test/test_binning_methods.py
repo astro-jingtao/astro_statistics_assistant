@@ -221,7 +221,7 @@ _all_combinations = [(b, r, w) for b in _bins for r in _ranges
                     for w in _weights]
 
 class TestGetEPDFFunc:
-    @pytest.mark.parametrize('bins, range, weights', _all_combinations)
+    @pytest.mark.parametrize(('bins', 'range', 'weights'), _all_combinations)
     def test_get_epdf_func_basic(self, bins, range, weights):
         x = np.random.randn(100)
         f = get_epdf_func(x, bins=bins, range=range, weights=weights)
@@ -246,10 +246,12 @@ class TestBin1dMore:
 
         _, _, _, stat_str = bin_1d(x, y, x_statistic='mean',
                                    y_statistic='median', bins=5)
-        assert 'x_mean' in stat_str and 'y_median' in stat_str
+        assert 'x_mean' in stat_str
+        assert 'y_median' in stat_str
 
         _, _, _, stat_default = bin_1d(x, y, x_statistic=None, bins=5)
-        assert 'y_mean' in stat_default and 'x_mean' not in stat_default
+        assert 'y_mean' in stat_default
+        assert 'x_mean' not in stat_default
 
     def test_quantile_bins_fallback(self, capsys):
         # duplicated x values collapse quantile edges -> falls back to
@@ -270,4 +272,5 @@ class TestGetEpdfFunc:
                                                     return_data=True)
         assert len(bin_centers_ext) == 12
         assert len(pdf_ext) == 12
-        assert pdf_ext[0] == 0 and pdf_ext[-1] == 0
+        assert pdf_ext[0] == 0
+        assert pdf_ext[-1] == 0
