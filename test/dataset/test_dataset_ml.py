@@ -44,7 +44,7 @@ class TestDatasetGetRFImportance:
 
     def test_regression_default(self, capsys):
         dataset = gen_ml_dataset()
-        importance, score_test = dataset.get_RF_importance(
+        importance, _score_test = dataset.get_RF_importance(
             ['x0', 'x1', 'x2'],
             'y',
             problem_type='regression',
@@ -56,7 +56,7 @@ class TestDatasetGetRFImportance:
 
     def test_classification(self):
         dataset = gen_ml_dataset()
-        importance, score_test = dataset.get_RF_importance(
+        importance, _score_test = dataset.get_RF_importance(
             ['x0', 'x1', 'x2'],
             'label',
             problem_type='classification',
@@ -78,8 +78,8 @@ class TestDatasetGetRFImportance:
                                         problem_type='regression',
                                         return_more=True,
                                         RF_kwargs={'random_state': 0})
-        (importance, score_test, score_train, rf, X_train, X_test, y_train,
-         y_test, perm_res) = res
+        (_importance, _score_test, _score_train, _rf, X_train, X_test, _y_train,
+         _y_test, perm_res) = res
         assert len(res) == 9
         assert X_train.shape[1] == 3
         assert X_train.shape[0] + X_test.shape[0] == 150
@@ -179,7 +179,7 @@ class TestDatasetRFBootstrap:
         # permutation importance must be a plain ndarray per round for the
         # bootstrap stacking to produce a numeric array
         dataset = gen_ml_dataset(n=150)
-        importance_list, test_score_list = dataset.get_RF_importance_bootstrap(
+        importance_list, _test_score_list = dataset.get_RF_importance_bootstrap(
             ['x0', 'x1', 'x2'],
             'y',
             problem_type='regression',
@@ -213,7 +213,7 @@ class TestDatasetLDAProjection:
         label = np.select([x[:, 0] > 1, x[:, 0] < -1], [0, 1], default=2)
         dataset = Dataset(np.c_[x, label], ['x0', 'x1', 'x2', 'label'])
 
-        axis_label_list, lda_project, lda = dataset.get_LDA_projection(
+        axis_label_list, _lda_project, lda = dataset.get_LDA_projection(
             ['x0', 'x1', 'x2'], 'label', n_components=2, return_more=True)
         assert len(axis_label_list) == 2
         assert hasattr(lda, 'scalings_')
@@ -228,12 +228,12 @@ class TestDatasetSearchCombinationOLS:
         assert 0 in best_combination
         assert 'x0 label' in best_string
         # (results, func) tuple; the fit explains most of the variance
-        results, func = best_results
+        results, _func = best_results
         assert results.rsquared > 0.9
 
     def test_return_more(self):
         dataset = gen_ml_dataset()
-        strings, best_combination, best_results, results, rank, res_metric = \
+        strings, _best_combination, _best_results, results, rank, res_metric = \
             dataset.search_combination_OLS(['x0', 'x1', 'x2'],
                                            'y',
                                            return_more=True,
@@ -246,7 +246,7 @@ class TestDatasetSearchCombinationOLS:
 
     def test_allow_small_n(self):
         dataset = gen_ml_dataset()
-        best_string, best_combination, best_results = \
+        _best_string, best_combination, _best_results = \
             dataset.search_combination_OLS(['x0', 'x1', 'x2'],
                                            'y',
                                            allowe_small_n=True)
@@ -256,7 +256,7 @@ class TestDatasetSearchCombinationOLS:
     def test_sigma_clip(self):
         dataset = gen_ml_dataset()
         dataset[0, 'y'] = 1000.0  # an outlier
-        best_string, best_combination, best_results = \
+        _best_string, best_combination, _best_results = \
             dataset.search_combination_OLS(['x0', 'x1', 'x2'],
                                            'y',
                                            is_sigma_clip=True,
@@ -288,7 +288,7 @@ class TestDatasetSearchCombinationRF:
 
     def test_classification_default_metric(self):
         dataset = gen_ml_dataset()
-        best_string, best_combination, best_results = \
+        _best_string, best_combination, _best_results = \
             dataset.search_combination_RF(['x0', 'x1', 'x2'],
                                           'label',
                                           problem_type='classification',
@@ -299,8 +299,8 @@ class TestDatasetSearchCombinationRF:
 
     def test_return_more(self):
         dataset = gen_ml_dataset()
-        (strings, best_combination, best_results, results, rank,
-         res_metric) = dataset.search_combination_RF(['x0', 'x1', 'x2'],
+        (_strings, _best_combination, best_results, results, _rank,
+         _res_metric) = dataset.search_combination_RF(['x0', 'x1', 'x2'],
                                                      'y',
                                                      problem_type='regression',
                                                      CVS_method='grid',
@@ -313,7 +313,7 @@ class TestDatasetSearchCombinationRF:
 
     def test_auto_balance_classification(self):
         dataset = gen_ml_dataset()
-        best_string, best_combination, best_results = \
+        _best_string, best_combination, _best_results = \
             dataset.search_combination_RF(['x0', 'x1', 'x2'],
                                           'label',
                                           problem_type='classification',
@@ -333,7 +333,7 @@ class TestDatasetSearchCombinationRF:
 
     def test_max_sample(self, capsys):
         dataset = gen_ml_dataset(n=200)
-        best_string, best_combination, best_results = \
+        _best_string, best_combination, _best_results = \
             dataset.search_combination_RF(['x0', 'x1', 'x2'],
                                           'y',
                                           problem_type='regression',
@@ -361,10 +361,10 @@ class TestRandomStatePassthrough:
     def test_get_RF_importance_random_state(self, monkeypatch):
         monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
         dataset = gen_ml_dataset()
-        kwargs = dict(problem_type='regression',
-                      check_res=False,
-                      RF_kwargs={'n_estimators': 10},
-                      random_state=3)
+        kwargs = {'problem_type': 'regression',
+                      'check_res': False,
+                      'RF_kwargs': {'n_estimators': 10},
+                      'random_state': 3}
         imp1, score1 = dataset.get_RF_importance(['x0', 'x1', 'x2'], 'y',
                                                  **kwargs)
         imp2, score2 = dataset.get_RF_importance(['x0', 'x1', 'x2'], 'y',
@@ -375,11 +375,11 @@ class TestRandomStatePassthrough:
     def test_bootstrap_random_state(self, monkeypatch):
         monkeypatch.setattr('asa.correlation_methods.USE_EX', False)
         dataset = gen_ml_dataset()
-        kwargs = dict(problem_type='regression',
-                      check_res=False,
-                      N_bootstrap=3,
-                      RF_kwargs={'n_estimators': 5},
-                      random_state=3)
+        kwargs = {'problem_type': 'regression',
+                      'check_res': False,
+                      'N_bootstrap': 3,
+                      'RF_kwargs': {'n_estimators': 5},
+                      'random_state': 3}
         imp1, _ = dataset.get_RF_importance_bootstrap(['x0', 'x1'], 'y',
                                                       **kwargs)
         imp2, _ = dataset.get_RF_importance_bootstrap(['x0', 'x1'], 'y',

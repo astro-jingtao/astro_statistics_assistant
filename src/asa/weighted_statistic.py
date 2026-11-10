@@ -5,7 +5,7 @@ from functools import wraps
 import numpy as np
 from sklearn.neighbors import KernelDensity
 
-from .Bcorner import quantile as _quantile
+from asa.Bcorner import quantile as _quantile
 
 # TODO: in batch by axis
 

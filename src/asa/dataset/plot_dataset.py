@@ -13,7 +13,8 @@ import itertools
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..plot_methods import (
+from asa.dataset.basic_dataset import BasicDataset
+from asa.plot_methods import (
     plot_contour,
     plot_corner,
     plot_heatmap,
@@ -21,8 +22,7 @@ from ..plot_methods import (
     plot_scatter,
     plot_trend,
 )
-from ..utils import all_subsample, flag_bad, get_ndim, string_to_list
-from .basic_dataset import BasicDataset
+from asa.utils import all_subsample, flag_bad, string_to_list
 
 
 class PlotDataset(BasicDataset):

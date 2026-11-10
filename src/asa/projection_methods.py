@@ -4,7 +4,6 @@ import numpy as np
 from scipy import linalg
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
-from .utils import remove_bad
 
 
 def get_LDA_projection(x,

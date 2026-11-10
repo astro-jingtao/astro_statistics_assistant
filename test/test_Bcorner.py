@@ -105,13 +105,13 @@ class TestCorner:
         assert fig is not None
 
     def test_contour_variants(self):
-        for kwargs in [dict(levels=[0.2, 0.6], fill_contours=True),
-                       dict(no_fill_contours=True),
-                       dict(plot_density=False, plot_contours=False),
-                       dict(contour_kwargs={'linestyles': 'dashed'},
-                            contourf_kwargs={'alpha': 0.5},
-                            data_kwargs={'ms': 1},
-                            pcolor_kwargs={'rasterized': True})]:
+        for kwargs in [{'levels': [0.2, 0.6], 'fill_contours': True},
+                       {'no_fill_contours': True},
+                       {'plot_density': False, 'plot_contours': False},
+                       {'contour_kwargs': {'linestyles': 'dashed'},
+                            'contourf_kwargs': {'alpha': 0.5},
+                            'data_kwargs': {'ms': 1},
+                            'pcolor_kwargs': {'rasterized': True}}]:
             fig = corner(make_samples(seed=3), quiet=True, **kwargs)
             assert fig is not None
 
@@ -202,16 +202,16 @@ class TestHist2d:
         rng = np.random.default_rng(7)
         x = rng.normal(size=500)
         y = rng.normal(size=500)
-        for kwargs in [dict(),
-                       dict(levels=[0.3, 0.7]),
-                       dict(kde_smooth=True),
-                       dict(smooth=1.0),
-                       dict(plot_datapoints=False),
-                       dict(plot_density=False),
-                       dict(plot_contours=False),
-                       dict(no_fill_contours=True),
-                       dict(fill_contours=True),
-                       dict(quiet=True)]:
+        for kwargs in [{},
+                       {'levels': [0.3, 0.7]},
+                       {'kde_smooth': True},
+                       {'smooth': 1.0},
+                       {'plot_datapoints': False},
+                       {'plot_density': False},
+                       {'plot_contours': False},
+                       {'no_fill_contours': True},
+                       {'fill_contours': True},
+                       {'quiet': True}]:
             _, ax = plt.subplots()
             hist2d(x, y, ax=ax, **kwargs)
 

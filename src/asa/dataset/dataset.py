@@ -11,15 +11,15 @@ import warnings
 
 import numpy as np
 
-from ..correlation_methods import get_RF_importance
-from ..feature_selection_methods import (
+from asa.correlation_methods import get_RF_importance
+from asa.dataset.plot_dataset import PlotDataset
+from asa.feature_selection_methods import (
     search_combination_OLS,
     search_combination_RF_cls,
     search_combination_RF_reg,
 )
-from ..projection_methods import get_LDA_projection
-from ..utils import balance_class, is_bool, is_float, is_int, remove_bad, string_to_list
-from .plot_dataset import PlotDataset
+from asa.projection_methods import get_LDA_projection
+from asa.utils import balance_class, is_bool, is_float, is_int, remove_bad, string_to_list
 
 
 class Dataset(PlotDataset):

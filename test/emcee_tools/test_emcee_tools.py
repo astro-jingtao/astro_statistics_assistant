@@ -1,6 +1,5 @@
 import emcee
 import numpy as np
-import pytest
 
 from asa.emcee_tools.sample import sample_until_convergence
 

@@ -4,7 +4,6 @@ import pytest
 from asa.linear_model import (
     get_ans_posterior,
     get_err_str,
-    get_linear_model,
     get_linear_regression,
     get_ODR,
     get_ODR_nd,

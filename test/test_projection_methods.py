@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 from asa.projection_methods import get_LDA_projection, lda_loop
@@ -7,8 +6,8 @@ from asa.projection_methods import get_LDA_projection, lda_loop
 
 def make_two_class_data(n=100, seed=0):
     rng = np.random.default_rng(seed)
-    x0 = rng.normal(size=(n, 3)) - [2, 0, 0]
-    x1 = rng.normal(size=(n, 3)) + [2, 0, 0]
+    x0 = rng.normal(size=(n, 3)) - np.array([2, 0, 0])
+    x1 = rng.normal(size=(n, 3)) + np.array([2, 0, 0])
     x = np.vstack([x0, x1])
     y = np.array([0] * n + [1] * n)
     return x, y
@@ -52,7 +51,7 @@ class TestGetLDAProjection:
 
     def test_lda_kwargs_passed_through(self):
         x, y = make_two_class_data()
-        proj, lda = get_LDA_projection(x, y, return_more=True,
+        proj, _lda = get_LDA_projection(x, y, return_more=True,
                                        LDA_kwargs={'solver': 'eigen'})
         assert proj.shape == (2 * 100, 1)
 

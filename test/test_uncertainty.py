@@ -208,7 +208,7 @@ class TestPropagationSeeding:
 
     def test_random_state_reproducible(self):
         func = lambda x, y: x + y  # noqa: E731
-        kwargs = dict(args_pos=[0, 1], n_samples=100, random_state=0)
+        kwargs = {'args_pos': [0, 1], 'n_samples': 100, 'random_state': 0}
         s1 = unc.sample_based_propagation(func, [(5, 1), (3, 0.5)], **kwargs)
         s2 = unc.sample_based_propagation(func, [(5, 1), (3, 0.5)], **kwargs)
         np.testing.assert_array_equal(s1, s2)

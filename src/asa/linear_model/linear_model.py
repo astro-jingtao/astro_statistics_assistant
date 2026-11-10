@@ -16,7 +16,7 @@ from scipy.odr import ODR, Data, Model
 from scipy.optimize import minimize
 import statsmodels.api as sm
 
-from ..utils import all_asarray, flag_bad, remove_bad
+from asa.utils import all_asarray, remove_bad
 
 
 def get_linear_model(k, b):

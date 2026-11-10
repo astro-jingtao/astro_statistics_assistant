@@ -1,14 +1,12 @@
 """Plotting utilities: subplot grids, axis splitting, per-axes color cycling, and jitter strategies."""
 
-import functools
 from typing import Final
 
 from matplotlib import gridspec
-from matplotlib.axes import Axes
 import matplotlib.pyplot as plt
 import numpy as np
 
-from asa.utils import all_asarray, any_empty, ensure_parameter_spec, is_empty, remove_bad
+from asa.utils import all_asarray, any_empty, is_empty, remove_bad
 
 
 def xy2ij_imshow(x, y, img_shape, extent, origin):
@@ -79,11 +77,11 @@ def get_subplots(nrows,
     """
     if wspaces is None:
         wspaces = [0.2] * (ncols - 1)
-    elif isinstance(wspaces, float) or isinstance(wspaces, int):
+    elif isinstance(wspaces, (float, int)):
         wspaces = [wspaces] * (ncols - 1)
     if hspaces is None:
         hspaces = [0.2] * (nrows - 1)
-    elif isinstance(hspaces, float) or isinstance(hspaces, int):
+    elif isinstance(hspaces, (float, int)):
         hspaces = [hspaces] * (nrows - 1)
 
     if width_ratios is None:

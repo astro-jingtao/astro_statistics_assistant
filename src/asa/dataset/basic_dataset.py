@@ -17,11 +17,11 @@ import astropy.units as u
 import numpy as np
 import pandas as pd
 
-from .. import uncertainty as unc
-from ..binning_methods import binned_statistic_2d_robust, binned_statistic_robust
-from ..utils import flag_bad, is_string_or_list_of_string, list_reshape, string_to_list
-from .inequality_utlis import is_inequality, parse_and_or, parse_inequality, parse_op
-from .labels import OP_MAP_LABEL, _get_label_by_name
+from asa import uncertainty as unc
+from asa.binning_methods import binned_statistic_2d_robust, binned_statistic_robust
+from asa.dataset.inequality_utlis import is_inequality, parse_and_or, parse_inequality, parse_op
+from asa.dataset.labels import OP_MAP_LABEL, _get_label_by_name
+from asa.utils import flag_bad, is_string_or_list_of_string, list_reshape, string_to_list
 
 _range = range
 
@@ -402,7 +402,7 @@ class BasicDataset:
 
         n_names = len(new_names)
 
-        if isinstance(new_cols, list) or isinstance(new_cols, tuple):
+        if isinstance(new_cols, (list, tuple)):
             if n_names == len(new_cols):
                 for nc, nn in zip(new_cols, new_names):
                     self.add_col(nc, nn)

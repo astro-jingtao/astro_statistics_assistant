@@ -256,7 +256,7 @@ class TestBin1dMore:
         # a plain bin count with a warning
         x = np.array([1.0] * 50 + [2.0] * 50)
         y = np.arange(100, dtype=float)
-        x_center, edges, _, stat = bin_1d(x, y, bins=10, quantile=True)
+        _x_center, edges, _, _stat = bin_1d(x, y, bins=10, quantile=True)
         assert 'quantile bins have non-unique values' in capsys.readouterr(
         ).out
         assert len(edges) == 11
@@ -266,7 +266,7 @@ class TestGetEpdfFunc:
 
     def test_return_data(self):
         x = np.random.normal(size=200)
-        f, bin_centers_ext, pdf_ext = get_epdf_func(x, bins=10,
+        _f, bin_centers_ext, pdf_ext = get_epdf_func(x, bins=10,
                                                     return_data=True)
         assert len(bin_centers_ext) == 12
         assert len(pdf_ext) == 12

@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from asa.empirical_bayes.shrink import shrink_gg
 

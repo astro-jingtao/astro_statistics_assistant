@@ -40,26 +40,26 @@ def drawn_count(axes):
 class TestAutoSubplots:
 
     def test_single(self):
-        fig, axes = auto_subplots(1)
+        _fig, axes = auto_subplots(1)
         assert axes.shape == (1, )
 
     def test_square_layout(self):
-        fig, axes = auto_subplots(5)
+        _fig, axes = auto_subplots(5)
         assert axes.size == 9  # 3x3 grid for 5 panels
 
     def test_grid(self):
-        fig, axes = auto_subplots(2, 3)
+        _fig, axes = auto_subplots(2, 3)
         assert axes.shape == (3, 2)  # (vertical, horizontal)
 
     def test_figshape_override(self):
-        fig, axes = auto_subplots(4, figshape=(1, 4), figsize=(10, 3))
+        _fig, axes = auto_subplots(4, figshape=(1, 4), figsize=(10, 3))
         assert axes.shape == (4, )
 
 
 class TestTrendFacade:
 
     def test_single(self, ds):
-        fig, axes = ds.trend('x0', 'y0')
+        _fig, axes = ds.trend('x0', 'y0')
         ax = axes.flatten()[0]
         assert len(ax.lines) >= 1
         assert ax.get_xlabel() == 'x0 label'
@@ -68,18 +68,18 @@ class TestTrendFacade:
         assert ax.get_xlim() == (1.0, 9.0)
 
     def test_broadcast_y(self, ds):
-        fig, axes = ds.trend('x0', ['y0', 'y1'])
+        _fig, axes = ds.trend('x0', ['y0', 'y1'])
         # square grid (2x2) holds the two drawn panels
         assert axes.size == 4
         assert drawn_count(axes) == 2
 
     def test_broadcast_xy(self, ds):
-        fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'])
+        _fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'])
         assert axes.size == 4
         assert drawn_count(axes) == 4
 
     def test_no_broadcast(self, ds):
-        fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'], broadcast=False)
+        _fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'], broadcast=False)
         assert axes.size == 4
         assert drawn_count(axes) == 2
 
@@ -89,21 +89,21 @@ class TestTrendFacade:
 
     def test_each_kwargs(self, ds):
         # per-panel bins via _each suffix
-        fig, axes = ds.trend('x0', ['y0', 'y1'], bins_each=[5, 15])
+        _fig, axes = ds.trend('x0', ['y0', 'y1'], bins_each=[5, 15])
         assert drawn_count(axes) == 2
 
     def test_weights_by_name(self, ds):
-        fig, axes = ds.trend('x0', 'y0', weights='w')
+        _fig, axes = ds.trend('x0', 'y0', weights='w')
         assert axes.size == 1
 
     def test_legend_from_errorbar_label(self, ds):
-        fig, axes = ds.trend('x0', 'y0',
+        _fig, axes = ds.trend('x0', 'y0',
                              errorbar_kwargs={'label': 'trend'})
         ax = axes.flatten()[0]
         assert ax.get_legend() is not None
 
     def test_ax_properties_overrides(self, ds):
-        fig, axes = ds.trend('x0',
+        _fig, axes = ds.trend('x0',
                              'y0',
                              xlabel='custom x',
                              ylabel=False,
@@ -120,27 +120,27 @@ class TestTrendFacade:
     def test_subsample(self, ds):
         ds['sel'] = np.zeros(ds.shape[0], dtype=bool)
         ds[:100, 'sel'] = True
-        fig, axes = ds.trend('x0', 'y0', subsample='sel')
+        _fig, axes = ds.trend('x0', 'y0', subsample='sel')
         assert axes.size == 1
 
 
 class TestScatterFacade:
 
     def test_single_with_z(self, ds):
-        fig, axes = ds.scatter('x0', 'y0', z_name='x1')
+        _fig, axes = ds.scatter('x0', 'y0', z_name='x1')
         assert axes.size == 1
 
     def test_with_err_names(self, ds):
-        fig, axes = ds.scatter('x0', 'y0', xerr_name='x0_err')
+        _fig, axes = ds.scatter('x0', 'y0', xerr_name='x0_err')
         ax = axes.flatten()[0]
         assert len(ax.containers) >= 1
 
     def test_broadcast_xy(self, ds):
-        fig, axes = ds.scatter(['x0', 'x1'], ['y0', 'y1'])
+        _fig, axes = ds.scatter(['x0', 'x1'], ['y0', 'y1'])
         assert axes.size == 4
 
     def test_label_legend(self, ds):
-        fig, axes = ds.scatter('x0', 'y0', label='points')
+        _fig, axes = ds.scatter('x0', 'y0', label='points')
         ax = axes.flatten()[0]
         assert ax.get_legend() is not None
 
@@ -148,39 +148,39 @@ class TestScatterFacade:
 class TestContourFacade:
 
     def test_contour(self, ds):
-        fig, axes = ds.contour('x0', 'y0', quiet=True)
+        _fig, axes = ds.contour('x0', 'y0', quiet=True)
         ax = axes.flatten()[0]
         assert ax.has_data()
 
     def test_default_range_from_data(self, ds):
         # x1 has no declared range: default comes from the data itself
-        fig, axes = ds.contour('x1', 'y1', quiet=True)
+        _fig, axes = ds.contour('x1', 'y1', quiet=True)
         assert axes.size == 1
 
 
 class TestHeatmapFacade:
 
     def test_heatmap_with_z(self, ds):
-        fig, axes = ds.heatmap('x0', 'y0', z_name='x1', bins=8)
+        _fig, axes = ds.heatmap('x0', 'y0', z_name='x1', bins=8)
         ax = axes.flatten()[0]
         assert ax.has_data()
         # title defaults to the z label
         assert ax.get_title() == 'x1 label'
 
     def test_heatmap_without_z_warns(self, ds, capsys):
-        fig, axes = ds.heatmap('x0', 'y0', z_name=None, bins=8)
+        _fig, _axes = ds.heatmap('x0', 'y0', z_name=None, bins=8)
         assert 'z_name is not specified' in capsys.readouterr().out
 
 
 class TestSampleToPointFacade:
 
     def test_sample_to_point(self, ds):
-        fig, axes = ds.sample_to_point('x0', 'y0')
+        _fig, axes = ds.sample_to_point('x0', 'y0')
         ax = axes.flatten()[0]
         assert len(ax.containers) == 1
 
     def test_broadcast(self, ds):
-        fig, axes = ds.sample_to_point('x0', ['y0', 'y1'])
+        _fig, axes = ds.sample_to_point('x0', ['y0', 'y1'])
         assert drawn_count(axes) == 2
 
 
@@ -213,22 +213,22 @@ class TestFacadeVariants:
             if method == ds.heatmap:
                 kwargs['z_name'] = 'x1'
                 kwargs['bins'] = 5
-            fig, axes = method(['x0', 'x1'], ['y0', 'y1'],
+            _fig, axes = method(['x0', 'x1'], ['y0', 'y1'],
                                broadcast=False, **kwargs)
             assert drawn_count(axes) == 2
 
     def test_axes_provided(self, ds):
         fig, axes = plt.subplots(2, 2)
-        fig2, axes2 = ds.scatter(['x0', 'x1'], ['y0', 'y1'], axes=axes)
+        fig2, _axes2 = ds.scatter(['x0', 'x1'], ['y0', 'y1'], axes=axes)
         assert drawn_count(axes) == 4
         assert fig2 is fig
 
         single = fig.add_subplot(2, 2, 4)
-        fig3, axes3 = ds.trend('x0', 'y0', axes=single)
+        _fig3, axes3 = ds.trend('x0', 'y0', axes=single)
         assert drawn_count(axes3) == 1
 
     def test_no_broadcast_each_kwargs(self, ds):
-        fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'],
+        _fig, axes = ds.trend(['x0', 'x1'], ['y0', 'y1'],
                              broadcast=False, bins_each=[5, 15])
         assert drawn_count(axes) == 2
 
@@ -236,7 +236,7 @@ class TestFacadeVariants:
         rng = np.random.default_rng(20)
         ds['x0_err_lo'] = np.abs(rng.normal(size=ds.shape[0]) * 0.05)
         ds['x0_err_hi'] = np.abs(rng.normal(size=ds.shape[0]) * 0.07)
-        fig, axes = ds.scatter('x0', 'y0',
+        _fig, axes = ds.scatter('x0', 'y0',
                                xerr_name=['x0_err_lo', 'x0_err_hi'])
         ax = axes.flatten()[0]
         assert len(ax.containers) >= 1

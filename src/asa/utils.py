@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 import inspect
 import sys
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 
@@ -118,7 +118,7 @@ def is_string_or_list_of_string(x):
             or (isinstance(x, list) and all(isinstance(y, str) for y in x)))
 
 
-def list_reshape(lst: List, shape) -> List[List]:
+def list_reshape(lst: list, shape) -> list[list]:
     """
     Reshape a list into a list of lists
     :param lst: the input list
@@ -239,9 +239,9 @@ def get_kwargs_each(fixed_kwargs, changed_kwargs, shape):
     return kwargs_each
 
 
-def remove_bad(xs: List[np.ndarray],
+def remove_bad(xs: list[np.ndarray],
                report=False,
-               to_transpose=None) -> List[np.ndarray | None]:
+               to_transpose=None) -> list[np.ndarray | None]:
     """
     Remove samples with non-finite values from a list of arrays.
 
@@ -396,7 +396,7 @@ def deduplicate(x_o, max_dx=0.1):
 
 
 def set_default_kwargs(kwargs: Mapping[str, Any] | None,
-                       **defaults) -> Dict[str, Any]:
+                       **defaults) -> dict[str, Any]:
     """
     Return a new dict with defaults merged in; leave `kwargs` untouched.
     Raises TypeError if kwargs is not a mapping.

@@ -71,6 +71,10 @@ select = [
     # isort: group and sort standard-library, third-party, and first-party imports.
     "I",
 
+    # flake8-tidy-imports: ban relative imports — the package imports
+    # absolutely internally (from asa.x import y).
+    "TID252",
+
     # pyupgrade: version-aware modernization based on target-version.
     "UP",
 
@@ -246,11 +250,6 @@ split-on-trailing-comma = true
 
 # If Ruff cannot identify the package as first-party, add a project-specific line:
 # known-first-party = ["package_name"]
-
-# NOTE: TID252 (ban relative imports) is deliberately not selected: this
-# package's established policy is relative imports internally
-# (from .utils import ...); forcing absolute imports is a separate, deliberate
-# migration, not an autofix.
 
 
 [lint.pydocstyle]

@@ -21,7 +21,7 @@ class TestControlMore:
         assert np.array_equal(np.histogram(x_A, bins=2, range=(1, 3))[0],
                               dist_target)
 
-        A_index, B_index, dist_target, edges = control_1d(x_A,
+        _A_index, _B_index, dist_target, _edges = control_1d(x_A,
                                                           x_B,
                                                           mode='match_N',
                                                           auto_method='x_B',
@@ -102,7 +102,7 @@ class Test1D:
         x_A = np.array([1, 1, 2, 2, 2, 3])
         x_B = np.array([1, 2, 2, 2, 3, 3])
 
-        A_index, B_index, dist_target, edges = control_1d(x_A,
+        A_index, B_index, _dist_target, edges = control_1d(x_A,
                                                           x_B,
                                                           mode='match_N',
                                                           bins=2)
@@ -184,8 +184,8 @@ class TestControlSeeding:
         rng = np.random.default_rng(4)
         x_A = rng.normal(size=120)
         x_B = rng.normal(0.5, 1.2, size=150)
-        kwargs = dict(mode='match_N', auto_method='intersection',
-                      bins=5, random_state=2)
+        kwargs = {'mode': 'match_N', 'auto_method': 'intersection',
+                      'bins': 5, 'random_state': 2}
         r1 = control_1d(x_A, x_B, **kwargs)
         r2 = control_1d(x_A, x_B, **kwargs)
         np.testing.assert_array_equal(r1[0], r2[0])

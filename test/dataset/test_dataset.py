@@ -79,7 +79,7 @@ class TestDataset:
         assert np.array_equal(dataset['x'], x * 2)
         assert np.array_equal(dataset['y'], y * 3)
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset['x2'] = x * 2
         assert np.array_equal(dataset['x2'], x * 2)
         # two new columns
@@ -172,7 +172,7 @@ class TestDataset:
 
     def test_get_data_by_name(self):
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
 
         assert np.array_equal(dataset.get_data_by_name('x'), x)
         assert np.array_equal(dataset.get_data_by_names(['x', 'y']),
@@ -234,7 +234,7 @@ class TestDataset:
         assert np.array_equal(dataset.get_data_by_name('xsnr'), x)
 
     def test_remove_postfix(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert dataset.remove_snr_postfix('x_snr') == 'x'
         with pytest.raises(ValueError) as excinfo:
             dataset.remove_snr_postfix('x')
@@ -246,7 +246,7 @@ class TestDataset:
         assert str(excinfo.value) == "x does not end with _err"
 
     def test_is_legal_name(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert dataset.is_legal_name('x')
         assert dataset.is_legal_name('y')
         assert dataset.is_legal_name('z')
@@ -262,7 +262,7 @@ class TestDataset:
         assert not dataset.is_legal_name('log10@t_err')
 
     def test_random_subsample(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, _z = gen_dataset()
         assert len(dataset.random_subsample(5)) == 5
         assert dataset.random_subsample(5, as_bool=True).sum() == 5
 
@@ -274,7 +274,7 @@ class TestDataset:
             assert np.all(x[subsample] < 5)
 
     def test_get_label_by_name(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.unit_labels = {'x': 'a'}
         assert dataset.get_label_by_name('x') == 'x label a'
         assert dataset.get_label_by_name('y') == 'y label'
@@ -291,7 +291,7 @@ class TestDataset:
                                          with_unit=False) == 'log10x'
 
     def test_get_unit_by_name(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert dataset.get_unit_by_name('x') == 1
         assert dataset.get_unit_by_name('y') == 1
 
@@ -386,7 +386,7 @@ class TestDataset:
             dataset.add_col(np.ones((2, 3, 2)), 't')
 
     def test_short_name(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert np.array_equal(dataset.gdn('x'), dataset.get_data_by_name('x'))
         assert np.array_equal(dataset.gdns(['x', 'y']),
                               dataset.get_data_by_names(['x', 'y']))
@@ -395,7 +395,7 @@ class TestDataset:
                              'y']) == dataset.get_labels_by_names(['x', 'y'])
 
     def test_get_subsample(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, z = gen_dataset()
         # should raise error if subsample name not exist
         with pytest.raises(ValueError) as excinfo:
             subsample = dataset.get_subsample('dd', debug=False)
@@ -589,13 +589,13 @@ class TestBasicDatasetMore:
             Dataset(np.array([x, y, z]).T, ['x', 'y', 'z'], labels=5)
 
     def test_iteration_and_contains(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert list(dataset) == ['x', 'y', 'z']
         assert 'x' in dataset
         assert 'not_in' not in dataset
 
     def test_setitem_error_and_index(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match='tuple of length 2'):
             dataset[0, 0, 0] = 1
         with pytest.raises(ValueError, match='key\\[0\\] can not be string'):
@@ -610,14 +610,14 @@ class TestBasicDatasetMore:
         assert np.array_equal(dataset[0], [1, 2, 3])
 
     def test_repr_and_str(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         text = repr(dataset)
         assert 'Dataset summary' in text
         assert 'Data shape' in text
         assert 'x label' in text
 
     def test_update_unit_labels_and_ranges(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_unit_labels({'x': '[cm]'})
         dataset.update_ranges({'x': [0, 5]})
 
@@ -625,20 +625,20 @@ class TestBasicDatasetMore:
         assert dataset.get_range_by_name('x') == [0, 5]
 
     def test_summary_with_stats(self, capsys):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.summary(stats_info=True)
         out = capsys.readouterr().out
         assert 'Dataset summary' in out
         assert 'mean' in out  # describe() output
 
     def test_add_row(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.add_row([100, 200, 300])
         assert dataset.shape[0] == 11
         assert np.array_equal(dataset[-1], [100, 200, 300])
 
     def test_add_col_multiple_quantity_raises(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         with pytest.raises(ValueError, match='Multiple columns with unit'):
             dataset.add_col(np.c_[x, y] * u.cm, ['t', 'u'])
 
@@ -651,19 +651,19 @@ class TestBasicDatasetMore:
         dataset.del_col(['x', 'y'])
         assert list(dataset.names) == ['z']
 
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.del_col(0)
         assert list(dataset.names) == ['y', 'z']
 
     def test_del_row(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.del_row([0, 1])
         assert dataset.shape[0] == 8
         # index is reset after deletion
         assert np.array_equal(dataset[0], [2, 4, 6])
 
     def test_get_snr_err_not_found_raises(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match='can not find err_name'):
             dataset.get_data_by_name('x_snr')
         with pytest.raises(ValueError, match='can not find err_name'):
@@ -681,7 +681,7 @@ class TestBasicDatasetMore:
         assert dataset.get_range_by_name('z') is None
 
     def test_get_subsample_array_and_int_index(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         bool_mask = np.array([True] + [False] * 9)
         assert np.array_equal(dataset.get_subsample(bool_mask), bool_mask)
 
@@ -691,7 +691,7 @@ class TestBasicDatasetMore:
         assert out.sum() == 3
 
     def test_random_subsample_too_large_raises(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match='N should not be larger'):
             dataset.random_subsample(11)
         # ...but only w.r.t. the input subsample
@@ -731,7 +731,7 @@ class TestBasicDatasetMore:
         yy = rng.normal(size=300)
         dataset = Dataset(np.c_[xx, yy], ['x', 'y'])
 
-        subsample_each, title_each, edges = \
+        subsample_each, _title_each, edges = \
             dataset.get_subsample_each_bin_by_name(['x', 'y'],
                                                    bins=3,
                                                    return_edges=True)
@@ -744,12 +744,12 @@ class TestBasicDatasetMore:
         assert total.sum() == 300
 
     def test_get_subsample_each_bin_too_many_names(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match='more than two names'):
             dataset.get_subsample_each_bin_by_name(['x', 'y', 'z'])
 
     def test_get_linear_combination_string(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         s = dataset.get_linear_combination_string([1.234, -2.0, 0.5],
                                                   ['x', 'y', 'z'])
         assert 'x label' in s
@@ -758,19 +758,19 @@ class TestBasicDatasetMore:
         assert 'z label' in s
 
     def test_get_func_combination_string(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         s = dataset.get_func_combination_string(['x', 'y'], 'RF')
         assert s == 'RF(x label, y label)'
 
     def test_inequality_debug_prints(self, capsys):
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, _z = gen_dataset()
         out = dataset.inequality_to_subsample('x > 3 & y > 5', debug=True)
         captured = capsys.readouterr().out
         assert 'command:' in captured
         assert out.sum() == (x > 3).sum()  # y > 5 never true for y in 0..18
 
     def test_inequality_single_debug_prints(self, capsys):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.inequality_to_subsample_single('x > 5', debug=True)
         captured = capsys.readouterr().out
         assert 'inequality_to_subsample_single begin' in captured
@@ -815,7 +815,7 @@ class TestUnits:
     docs/dataset-units.md): data are plain numbers, units are metadata.'''
 
     def test_with_unit_returns_quantity_only_for_declared(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, _z = gen_dataset()
         # undeclared column: get_unit_by_name is the int 1, so the
         # multiplication is a no-op and the result stays a plain ndarray
         out = dataset.get_data_by_name('x', with_unit=True)
@@ -828,7 +828,7 @@ class TestUnits:
         np.testing.assert_array_equal(out.value, x)
 
     def test_derived_names_drop_units(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'y': u.cm})
         dataset['y_err'] = np.ones(10)
         assert not isinstance(
@@ -839,19 +839,19 @@ class TestUnits:
     def test_setitem_existing_column_converts_quantity_to_declared(self):
         # like add_col, assigning a Quantity to an existing column converts
         # it to the column's declared unit before the values are stored
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'x': u.cm})
         dataset['x'] = u.Quantity(np.arange(10), u.m)
         np.testing.assert_allclose(dataset.gdn('x'), np.arange(10) * 100)
 
     def test_setitem_existing_column_quantity_undeclared_raises(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match='unit of x is not specified'):
             dataset['x'] = u.Quantity(np.arange(10), u.m)
 
     def test_setitem_existing_column_plain_array_unchanged(self):
         # plain arrays pass through without inspection, like add_col
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'x': u.cm})
         dataset['x'] = np.arange(10)
         np.testing.assert_array_equal(dataset.gdn('x'), np.arange(10))
@@ -859,33 +859,33 @@ class TestUnits:
     def test_unit_label_falls_back_to_declared_unit_tex(self):
         # no unit_labels entry: the declared astropy unit is rendered as
         # inline LaTeX and appended to the label
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'x': u.km / u.s})
         assert dataset.get_label_by_name('x') == r'x label $\mathrm{km\,s^{-1}}$'
         assert dataset.get_label_by_name(
             'log10@x') == r'$\log$x label $\mathrm{km\,s^{-1}}$'
 
     def test_unit_label_entry_beats_declared_unit(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'x': u.cm})
         dataset.update_unit_labels({'x': 'cm (comoving)'})
         assert dataset.get_label_by_name('x') == 'x label cm (comoving)'
 
     def test_unit_label_absent_everywhere_is_label_only(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         assert dataset.get_label_by_name('x') == 'x label'
 
     def test_unit_label_dimensionless_declared_unit_appends_nothing(self):
         # a dimensionless unit renders as an empty math environment;
         # nothing is appended in that case
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({'x': u.dimensionless_unscaled})
         assert dataset.get_label_by_name('x') == 'x label'
 
     def test_add_col_new_key_registers_quantity_unit(self):
         # a Quantity added under a NEW, undeclared name registers its own
         # unit instead of raising
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, _z = gen_dataset()
         dataset.add_col(u.Quantity(x, u.kg), 'm')
         assert dataset.units['m'] == u.kg
         np.testing.assert_array_equal(dataset.gdn('m'), x)
@@ -901,7 +901,7 @@ class TestUnits:
         assert dataset.units['m'] == u.M_sun
         np.testing.assert_array_equal(dataset.gdn('m'), x)
 
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset[['m', 'n']] = np.c_[x, y] * u.m
         assert dataset.units['m'] == u.m
         assert dataset.units['n'] == u.m
@@ -911,7 +911,7 @@ class TestUnits:
         # existing column converts to its declared unit, new column
         # registers the Quantity's unit — both through the two canonical
         # column entries
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset.update_units({'x': u.cm})
         dataset[['x', 'm']] = np.c_[x, y] * u.m
         np.testing.assert_allclose(dataset.gdn('x'), x * 100)
@@ -920,21 +920,21 @@ class TestUnits:
 
     def test_add_col_declared_unit_still_wins(self):
         # a declared unit converts the Quantity; nothing is re-registered
-        dataset, x, y, z = gen_dataset()
+        dataset, x, _y, _z = gen_dataset()
         dataset.update_units({'m': u.cm})
         dataset.add_col(u.Quantity(x, u.m), 'm')
         assert dataset.units['m'] == u.cm
         np.testing.assert_allclose(dataset.gdn('m'), x * 100)
 
     def test_add_col_scalar_quantity_new_key_registers(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         dataset.add_col(5 * u.m, 'm')
         assert dataset.units['m'] == u.m
         assert np.all(dataset['m'] == 5)
 
     def test_add_col_convertible_mix_collapses_to_common_unit(self):
         # kg + g are convertible: astropy collapses them to the common unit
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         values = [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8
         dataset.add_col(values, 'm')
         assert dataset.units['m'] == u.kg
@@ -942,7 +942,7 @@ class TestUnits:
                                    np.array([1, 2, 3, 3, 3, 3, 3, 3, 3, 3]))
 
     def test_add_col_non_convertible_mix_raises(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         values = [1 * u.kg, 2 * u.s] + [3 * u.kg] * 8
         with pytest.raises(ValueError, match='non-convertible units'):
             dataset.add_col(values, 'm')
@@ -996,13 +996,13 @@ class TestRandomSubsampleSeeding:
         np.random.set_state(state)
 
     def test_random_state_reproducible(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         s1 = dataset.random_subsample(5, random_state=0)
         s2 = dataset.random_subsample(5, random_state=0)
         np.testing.assert_array_equal(s1, s2)
 
     def test_global_stream_untouched(self):
-        dataset, x, y, z = gen_dataset()
+        dataset, _x, _y, _z = gen_dataset()
         np.random.seed(11)
         before = np.random.get_state()[1].copy()
         dataset.random_subsample(4, random_state=0)

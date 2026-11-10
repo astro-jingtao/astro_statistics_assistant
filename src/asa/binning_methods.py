@@ -7,8 +7,8 @@ import numpy as np
 from scipy import interpolate
 from scipy.stats import binned_statistic, binned_statistic_2d
 
-from . import weighted_statistic as w
-from .utils import flag_bad
+from asa import weighted_statistic as w
+from asa.utils import flag_bad
 
 _range = range
 

@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from scipy.stats import kendalltau, pearsonr, spearmanr
+from scipy.stats import pearsonr
 
 from asa.correlation_methods import (
     get_correlation_coefficients,
@@ -43,7 +43,7 @@ class TestGetRFImportance:
         # The permutation path returns importances_mean as a plain
         # ndarray, aligned with the gini path and the docstring.
         x, y = make_regression_data()
-        importance, score_test = get_RF_importance(
+        importance, _score_test = get_RF_importance(
             x, y, 'regression', importance_type='permutation',
             RF_kwargs={'n_estimators': 10, 'random_state': 0})
         assert isinstance(importance, np.ndarray)
@@ -85,8 +85,8 @@ class TestGetRFImportance:
         res = get_RF_importance(x, y, 'regression', return_more=True,
                                 RF_kwargs={'n_estimators': 10,
                                            'random_state': 0})
-        (importance, score_test, score_train, rf, X_train, X_test, y_train,
-         y_test, perm_res) = res
+        (importance, score_test, score_train, _rf, X_train, X_test, y_train,
+         _y_test, perm_res) = res
         assert importance.shape == (4,)
         assert X_train.shape[0] + X_test.shape[0] == 300
         assert y_train.shape[0] == X_train.shape[0]

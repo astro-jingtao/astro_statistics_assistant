@@ -5,10 +5,9 @@ import itertools
 from astropy.stats import sigma_clip
 import numpy as np
 
-from .correlation_methods import get_RF_importance
-from .linear_model.linear_model import get_OLS_nd
-from .sklearn_tools.auto_tune import get_RF_CVS
-from .utils import get_rank, remove_bad
+from asa.linear_model.linear_model import get_OLS_nd
+from asa.sklearn_tools.auto_tune import get_RF_CVS
+from asa.utils import get_rank, remove_bad
 
 
 def search_combination_OLS(X,

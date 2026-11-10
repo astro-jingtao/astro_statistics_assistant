@@ -36,7 +36,7 @@ import matplotlib.pyplot as pl
 from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
 import numpy as np
 
-from .utils import auto_set_range, deduplicate, flag_bad
+from asa.utils import auto_set_range, deduplicate, flag_bad
 
 try:
     from scipy.ndimage import gaussian_filter
@@ -394,7 +394,7 @@ def corner(xs,
 
             if verbose:
                 print("Quantiles:")
-                print([item for item in zip(quantiles, qvalues)])
+                print(list(zip(quantiles, qvalues)))
 
         if show_titles:
             title = None
@@ -762,7 +762,7 @@ def hist2d(x,
     # contours are filled.
     rgba_color = colorConverter.to_rgba(color)
     contour_cmap = [list(rgba_color) for l in levels] + [rgba_color]
-    for i, l in enumerate(levels):
+    for i, _l in enumerate(levels):
         contour_cmap[i][-1] *= float(i) / (len(levels) + 1)
 
     # TODO: early check dynamic range

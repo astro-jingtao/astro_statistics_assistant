@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from . import weighted_statistic as ws
+from asa import weighted_statistic as ws
 
 
 def sigma_clip(x,

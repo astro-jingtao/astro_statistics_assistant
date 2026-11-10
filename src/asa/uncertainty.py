@@ -48,7 +48,7 @@ def sample_based_propagation(func,
             raise ValueError(
                 f"The dimension of value and error are different for argument {i}."
             )
-        size = (n_samples, ) + v.shape
+        size = (n_samples, *v.shape)
         args[i] = rng.normal(v, e, size=size)
 
     for k in kwargs_key:
@@ -59,7 +59,7 @@ def sample_based_propagation(func,
             raise ValueError(
                 "The dimension of value and error are different for keyword argument {k}."
             )
-        size = (n_samples, ) + v.shape
+        size = (n_samples, *v.shape)
         kwargs[k] = rng.normal(v, e, size=size)
 
     return func(*args, **kwargs)

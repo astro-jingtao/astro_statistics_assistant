@@ -43,7 +43,7 @@ def _close_figures():
 
 @pytest.fixture
 def ax():
-    fig, _ax = plt.subplots()
+    _fig, _ax = plt.subplots()
     return _ax
 
 
@@ -71,11 +71,11 @@ class TestGetSubplots:
     def test_shapes(self):
         fig, axes = get_subplots(2, 3)
         assert axes.shape == (2, 3)  # squeeze only drops size-1 dims
-        fig, axes = get_subplots(2, 3, squeeze=False)
+        _fig, axes = get_subplots(2, 3, squeeze=False)
         assert axes.shape == (2, 3)
 
     def test_single(self):
-        fig, axes = get_subplots(1, 1)
+        _fig, axes = get_subplots(1, 1)
         assert np.ndim(axes) == 0
 
     def test_ratios_and_spaces(self):
@@ -86,7 +86,7 @@ class TestGetSubplots:
                                  height_ratios=[1],
                                  figsize=(8, 3))
         assert len(axes) == 3
-        fig, axes = get_subplots(2, 2, wspaces=[0.1, 0.1],
+        _fig, axes = get_subplots(2, 2, wspaces=[0.1, 0.1],
                                  hspaces=[0.3], squeeze=False)
         assert axes.shape == (2, 2)
 
@@ -102,7 +102,7 @@ class TestSplitAx:
 class TestColorCycler:
 
     def test_cycles_and_per_ax_state(self, ax):
-        fig2, ax2 = plt.subplots()
+        _fig2, ax2 = plt.subplots()
         cycler = ColorCycler()
         first = cycler.next(ax=ax)
         second = cycler.next(ax=ax)
@@ -267,7 +267,7 @@ class TestPlotHist:
         rng = np.random.default_rng(2)
         out = plot_hist(rng.normal(size=300), ax=ax, return_data=True)
         assert len(out) == 3
-        a, sm, data = out
+        _a, sm, data = out
         assert sm is None
         assert set(data.keys()) == {'N', 'edges', 'centers', 'lower', 'upper'}
         assert data['N'].sum() == 300
@@ -276,12 +276,12 @@ class TestPlotHist:
         rng = np.random.default_rng(3)
         x = rng.normal(size=300)
         z = x * 2
-        a, sm = plot_hist(x, z=z, cmap='viridis', ax=ax)
+        _a, sm = plot_hist(x, z=z, cmap='viridis', ax=ax)
         assert sm is not None
 
     def test_density(self, ax):
         rng = np.random.default_rng(4)
-        a, sm, data = plot_hist(rng.normal(size=500),
+        _a, _sm, data = plot_hist(rng.normal(size=500),
                                 ax=ax,
                                 density=True,
                                 return_data=True)
@@ -516,7 +516,7 @@ class TestPlotErrorbar:
         rng = np.random.default_rng(12)
         x, y = make_xy(n=30, seed=12)
         c = rng.normal(size=30)
-        ax_out, sm = plot_errorbar(x, y, c=c, yerr=np.full_like(x, 0.1),
+        _ax_out, sm = plot_errorbar(x, y, c=c, yerr=np.full_like(x, 0.1),
                                    with_colorbar=True, ax=ax)
         assert sm is not None
 

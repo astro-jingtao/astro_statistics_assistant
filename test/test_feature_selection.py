@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 from asa.feature_selection_methods import (
-    CVBest,
     search_combination_OLS,
     search_combination_RF_cls,
     search_combination_RF_reg,
@@ -50,7 +49,7 @@ class TestRFSearches:
 
     def test_rf_cls_default_return(self):
         X, _, label = self.make_data()
-        best_combination, best_results = search_combination_RF_cls(
+        best_combination, _best_results = search_combination_RF_cls(
             X, label, CVS_method='grid', param_grid=SMALL_GRID,
             CVS_kwargs={'cv': 3})
         assert 0 in best_combination
@@ -76,7 +75,7 @@ class TestRFSearches:
 
     def test_cvbest_repr(self):
         X, y, _ = self.make_data()
-        best_combination, best_results = search_combination_RF_reg(
+        _best_combination, best_results = search_combination_RF_reg(
             X, y, CVS_method='grid', param_grid=SMALL_GRID,
             CVS_kwargs={'cv': 3}, drop_estimator=True)
         assert best_results.best_estimator_ is None

@@ -22,7 +22,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import QuantileTransformer
 
-from .utils import all_asarray, remove_bad
+from asa.utils import all_asarray, remove_bad
 
 USE_EX = True
 
