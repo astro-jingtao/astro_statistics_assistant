@@ -281,12 +281,11 @@ def remove_bad(xs: list[np.ndarray],
     for i, x in enumerate(xs):
         if x is None:
             continue
-        if i in to_transpose:
-            x = x.T
-        if x.ndim == 1:
-            bad |= flag_bad(x)
+        x_used = x.T if i in to_transpose else x
+        if x_used.ndim == 1:
+            bad |= flag_bad(x_used)
         else:
-            bad |= flag_bad(x).any(axis=1)
+            bad |= flag_bad(x_used).any(axis=1)
     if report and np.any(bad):
         print(f"Bad sample detected: {np.where(bad)[0]}")
 

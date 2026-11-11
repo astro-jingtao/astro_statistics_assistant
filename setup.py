@@ -1,3 +1,5 @@
+"""Setuptools packaging for the asa library (src layout)."""
+
 from setuptools import find_packages, setup
 
 setup(

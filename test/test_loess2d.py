@@ -183,7 +183,7 @@ class TestLOESS2D:
     def test_verbose_prints_neighbor_count(self, capsys):
         x, y, z = make_plane(n=50, seed=7)
         LOESS2D(x, y, z, 10, verbose=True)
-        assert 'neightbours' in capsys.readouterr().out
+        assert 'neighbors for smoothing' in capsys.readouterr().out
 
 
 class TestLoessSmooth:

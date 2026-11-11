@@ -98,7 +98,7 @@ class LOESS2D:
                 "Number of smoothing neighbors exceeds the total number of points"
             )
         if verbose:
-            print("# of neightbours for smoothing: %d" % self._n_nbr)
+            print(f"# of neighbors for smoothing: {self._n_nbr}")
 
     def __call__(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """

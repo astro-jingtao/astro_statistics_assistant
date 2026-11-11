@@ -1,5 +1,7 @@
 """Gaussian mixture models extended with freezable weights/means and Gaussian-prior posterior updates."""
 
+from __future__ import annotations
+
 import numpy as np
 from sklearn.frozen import FrozenEstimator
 from sklearn.mixture import GaussianMixture as SK_GaussianMixture
@@ -23,26 +25,29 @@ class GaussianMixture(SK_GaussianMixture):
     sklearn.mixture.GaussianMixture.
     """
 
+    # fitted by the sklearn parent, annotated for the read in _m_step
+    means_: np.ndarray
+
     def __init__(
         self,
-        n_components=1,
+        n_components: int = 1,
         *,
-        covariance_type="full",
-        tol=1e-3,
-        reg_covar=1e-6,
-        max_iter=100,
-        n_init=1,
-        init_params="kmeans",
-        fix_weights=False,
-        weights_init=None,
-        fix_means=False,
-        means_init=None,
-        precisions_init=None,
-        random_state=None,
-        warm_start=False,
-        verbose=0,
-        verbose_interval=10,
-    ):
+        covariance_type: str = "full",
+        tol: float = 1e-3,
+        reg_covar: float = 1e-6,
+        max_iter: int = 100,
+        n_init: int = 1,
+        init_params: str = "kmeans",
+        fix_weights: bool = False,
+        weights_init: np.ndarray | None = None,
+        fix_means: bool = False,
+        means_init: np.ndarray | None = None,
+        precisions_init: np.ndarray | None = None,
+        random_state: int | np.random.RandomState | None = None,
+        warm_start: bool = False,
+        verbose: int = 0,
+        verbose_interval: int = 10,
+    ) -> None:
         """Validate the fix_weights/fix_means pairing and defer to sklearn (see class docstring)."""
         if fix_weights and weights_init is None:
             raise ValueError(
@@ -71,7 +76,7 @@ class GaussianMixture(SK_GaussianMixture):
             verbose_interval=verbose_interval,
         )
 
-    def _m_step(self, X, log_resp):
+    def _m_step(self, X: np.ndarray, log_resp: np.ndarray) -> None:
         """M step.
 
         Parameters
@@ -94,7 +99,7 @@ class GaussianMixture(SK_GaussianMixture):
         self.precisions_cholesky_ = _compute_precision_cholesky(
             self.covariances_, self.covariance_type)
 
-    def _n_parameters(self):
+    def _n_parameters(self) -> int:
         """Return the number of free parameters in the model."""
         _, n_features = self.means_.shape
         if self.covariance_type == "full":
@@ -114,7 +119,12 @@ class GaussianMixture(SK_GaussianMixture):
         weights_params = 0 if self.fix_weights else self.n_components - 1
         return int(cov_params + mean_params + weights_params)
 
-    def posterior_GMM(self, X_obs, Sigma_obs, A):
+    def posterior_GMM(
+        self,
+        X_obs: np.ndarray,
+        Sigma_obs: np.ndarray,
+        A: np.ndarray,
+    ) -> list[FrozenEstimator]:
         """
         Compute the posterior P(Z|X_obs) of the mixture for Gaussian observations.
 
@@ -162,7 +172,11 @@ class GaussianMixture(SK_GaussianMixture):
 
         return GMM_lst
 
-    def new_GMM(self, post_covariances_, post_means_):
+    def new_GMM(
+        self,
+        post_covariances_: np.ndarray,
+        post_means_: np.ndarray,
+    ) -> GaussianMixture:
         # pylint: disable=attribute-defined-outside-init
         """Build a new GaussianMixture with the given covariances and means, inheriting the weights and constructor parameters of this estimator."""
         GMM_post = GaussianMixture(**self.get_params())
@@ -175,12 +189,14 @@ class GaussianMixture(SK_GaussianMixture):
         return GMM_post
 
 
-def _estimate_gaussian_parameters(X,
-                                  resp,
-                                  reg_covar,
-                                  covariance_type,
-                                  means,
-                                  fix_means=False):
+def _estimate_gaussian_parameters(
+    X: np.ndarray,
+    resp: np.ndarray,
+    reg_covar: float,
+    covariance_type: str,
+    means: np.ndarray,
+    fix_means: bool = False,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Estimate the Gaussian distribution parameters.
 
     Parameters

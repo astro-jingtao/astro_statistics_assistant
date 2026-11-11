@@ -1,5 +1,7 @@
 """Dependency measures: random-forest feature importance, classical correlation coefficients and Kraskov mutual information."""
 
+from __future__ import annotations
+
 import numpy as np
 from scipy.stats import kendalltau, pearsonr, spearmanr
 
@@ -13,6 +15,7 @@ except ImportError:
     EX_AVAILABLE = False
 
 from math import log
+from typing import Any
 
 from scipy.optimize import differential_evolution
 import scipy.spatial as ss

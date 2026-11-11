@@ -1,6 +1,10 @@
 """Feature selection by exhaustive combination search with OLS or cross-validated random forests."""
 
+from __future__ import annotations
+
+from collections.abc import Iterable
 import itertools
+from typing import Any
 
 from astropy.stats import sigma_clip
 import numpy as np
@@ -10,14 +14,16 @@ from asa.sklearn_tools.auto_tune import get_RF_CVS
 from asa.utils import get_rank, remove_bad
 
 
-def search_combination_OLS(X,
-                           y,
-                           n_components=2,
-                           allowe_small_n=False,
-                           return_more=False,
-                           metric='mse_resid',
-                           is_sigma_clip=False,
-                           sigma=3.0):
+# X and y are Any, not ndarray: remove_bad rebinds them from
+# list[np.ndarray | None], whose item type is not assignable to ndarray.
+def search_combination_OLS(X: Any,
+                           y: Any,
+                           n_components: int = 2,
+                           allowe_small_n: bool = False,
+                           return_more: bool = False,
+                           metric: str = 'mse_resid',
+                           is_sigma_clip: bool = False,
+                           sigma: float = 3.0) -> tuple:
     """Search for the best combination of features using OLS.
 
     Args:
@@ -44,7 +50,7 @@ def search_combination_OLS(X,
             the rank array and the metric values of all combinations.
     """
 
-    def get_metric(results, metric='mse_resid'):
+    def get_metric(results: Any, metric: str = 'mse_resid') -> Any:
         '''Extract the comparison metric from an OLS result object.'''
         if metric == 'mse_resid':
             return results.mse_resid
@@ -66,6 +72,7 @@ def search_combination_OLS(X,
 
     results = {}
 
+    all_combinations: Iterable[tuple[int, ...]]
     if allowe_small_n:
         all_combinations = itertools.chain(*[
             itertools.combinations(range(X.shape[1]), n_components - i)
@@ -98,17 +105,17 @@ def search_combination_OLS(X,
 
 
 # TODO: docstring
-def search_combination_RF_cls(X,
-                              y,
-                              n_components=2,
-                              allowe_small_n=False,
-                              return_more=False,
-                              metric='balanced_accuracy',
-                              CVS_method='grid',
-                              param_grid='basic',
-                              param_distributions=None,
-                              drop_estimator=False,
-                              CVS_kwargs=None):
+def search_combination_RF_cls(X: Any,
+                              y: Any,
+                              n_components: int = 2,
+                              allowe_small_n: bool = False,
+                              return_more: bool = False,
+                              metric: str = 'balanced_accuracy',
+                              CVS_method: str = 'grid',
+                              param_grid: Any = 'basic',
+                              param_distributions: Any = None,
+                              drop_estimator: bool = False,
+                              CVS_kwargs: dict[str, Any] | None = None) -> tuple:
     """Search for the best combination of features using a classification random forest.
 
     Each candidate combination is scored by a cross-validated random forest
@@ -162,6 +169,7 @@ def search_combination_RF_cls(X,
 
     results = {}
 
+    all_combinations: Iterable[tuple[int, ...]]
     if allowe_small_n:
         all_combinations = itertools.chain(*[
             itertools.combinations(range(X.shape[1]), n_components - i)
@@ -196,17 +204,17 @@ def search_combination_RF_cls(X,
 
 
 # TODO: docstring
-def search_combination_RF_reg(X,
-                              y,
-                              n_components=2,
-                              allowe_small_n=False,
-                              return_more=False,
-                              metric='mse_resid',
-                              CVS_method='grid',
-                              param_grid='basic',
-                              param_distributions=None,
-                              drop_estimator=False,
-                              CVS_kwargs=None):
+def search_combination_RF_reg(X: Any,
+                              y: Any,
+                              n_components: int = 2,
+                              allowe_small_n: bool = False,
+                              return_more: bool = False,
+                              metric: str = 'mse_resid',
+                              CVS_method: str = 'grid',
+                              param_grid: Any = 'basic',
+                              param_distributions: Any = None,
+                              drop_estimator: bool = False,
+                              CVS_kwargs: dict[str, Any] | None = None) -> tuple:
     """Search for the best combination of features using a regression random forest.
 
     Each candidate combination is scored by a cross-validated random forest
@@ -263,6 +271,7 @@ def search_combination_RF_reg(X,
 
     results = {}
 
+    all_combinations: Iterable[tuple[int, ...]]
     if allowe_small_n:
         all_combinations = itertools.chain(*[
             itertools.combinations(range(X.shape[1]), n_components - i)
@@ -306,11 +315,11 @@ class CVBest:
     (best_estimator_).
     """
 
-    def __init__(self, cvs, drop_estimator=False):
+    def __init__(self, cvs: Any, drop_estimator: bool = False) -> None:
         """Store the best score of the fitted search; keep its best estimator unless drop_estimator is True."""
-        self.best_score_ = cvs.best_score_
-        self.best_estimator_ = None if drop_estimator else cvs.best_estimator_
+        self.best_score_: float = cvs.best_score_
+        self.best_estimator_: Any = None if drop_estimator else cvs.best_estimator_
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Show the stored best score and best estimator."""
         return f'CVBest(\n    best_score={self.best_score_}, \n    best_estimator={self.best_estimator_}\n)'

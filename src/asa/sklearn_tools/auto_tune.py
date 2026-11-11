@@ -1,5 +1,11 @@
 """Cross-validated hyperparameter tuning for random forests (optionally through sklearnex accelerated estimators)."""
 
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
 try:
     from sklearnex.ensemble import (
         RandomForestClassifier as RandomForestClassifier_ex,
@@ -14,13 +20,13 @@ from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 USE_EX = True
 
 
-def get_RF_CVS(X,
-               y,
-               problem_type,
-               CVS_method='grid',
-               param_grid='basic',
-               param_distributions=None,
-               CVS_kwargs=None):
+def get_RF_CVS(X: np.ndarray,
+               y: np.ndarray,
+               problem_type: str,
+               CVS_method: str = 'grid',
+               param_grid: dict[str, Any] | str = 'basic',
+               param_distributions: dict[str, Any] | None = None,
+               CVS_kwargs: dict[str, Any] | None = None) -> GridSearchCV | RandomizedSearchCV:
     """Run a cross-validated hyperparameter search for a random forest.
 
     Uses the sklearnex random forest estimators when available (and USE_EX

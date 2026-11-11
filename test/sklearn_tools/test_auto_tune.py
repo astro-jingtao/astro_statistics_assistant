@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
 from sklearn.datasets import make_classification, make_regression
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
+import asa.sklearn_tools.auto_tune as auto_tune
 from asa.sklearn_tools.auto_tune import get_RF_CVS
 
 
@@ -35,7 +37,6 @@ class TestGetRFCS:
         assert cvs.best_score_ <= 1.0
 
     def test_plain_sklearn_fallback(self, monkeypatch):
-        from asa.sklearn_tools import auto_tune
         monkeypatch.setattr(auto_tune, 'EX_AVAILABLE', False)
 
         X, y = reg_data()
@@ -43,14 +44,12 @@ class TestGetRFCS:
                          param_grid={'n_estimators': [5], 'max_depth': [3]},
                          CVS_kwargs={'cv': 3})
         assert cvs.best_params_ == {'n_estimators': 5, 'max_depth': 3}
-        from sklearn.ensemble import RandomForestRegressor
         assert isinstance(cvs.best_estimator_, RandomForestRegressor)
 
         X, y = clf_data()
         cvs = get_RF_CVS(X, y, 'classification', CVS_method='grid',
                          param_grid={'n_estimators': [5], 'max_depth': [3]},
                          CVS_kwargs={'cv': 3})
-        from sklearn.ensemble import RandomForestClassifier
         assert isinstance(cvs.best_estimator_, RandomForestClassifier)
 
     def test_random_search_with_basic_grid_alias(self):

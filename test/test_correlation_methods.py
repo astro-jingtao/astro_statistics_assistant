@@ -95,8 +95,7 @@ class TestGetRFImportance:
         assert perm_res is None
 
     def test_plain_sklearn_fallback(self, monkeypatch):
-        import asa.correlation_methods as cm
-        monkeypatch.setattr(cm, 'EX_AVAILABLE', False)
+        monkeypatch.setattr('asa.correlation_methods.EX_AVAILABLE', False)
         x, y = make_regression_data()
         importance, _ = get_RF_importance(
             x, y, 'regression',
