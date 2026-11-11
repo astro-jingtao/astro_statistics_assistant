@@ -3,7 +3,7 @@
 import numpy as np
 
 
-def shrink_gg(x_obs, x_err):
+def shrink_gg(x_obs: np.ndarray, x_err: np.ndarray) -> np.ndarray:
     """
     Shrink observed values towards the sample mean (Gaussian-Gaussian
     empirical Bayes).

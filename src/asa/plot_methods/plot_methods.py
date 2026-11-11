@@ -1,5 +1,16 @@
 """Plotting functions: binned trends, scatter plots, corner plots, contours, heatmaps, error bars, volcano plots, and confusion matrices."""
 
+from __future__ import annotations
+
+from typing import Any, cast
+
+import matplotlib.axes
+import matplotlib.cm
+import matplotlib.collections
+import matplotlib.colors
+import matplotlib.container
+import matplotlib.contour
+import matplotlib.figure
 import matplotlib.pyplot as plt
 from matplotlib.scale import scale_factory
 import numpy as np
@@ -11,7 +22,7 @@ from asa.Bcorner import corner, hist2d, quantile
 from asa.binning_methods import bin_1d, bin_2d
 from asa.correlation_methods import get_correlation_coefficients
 from asa.loess2d import loess_2d_map
-from asa.plot_methods.plot_utils import ColorCycler, jitter_data, prepare_data
+from asa.plot_methods.plot_utils import ColorCycler, Jitter, jitter_data, prepare_data
 from asa.utils import auto_set_range, flag_bad, set_default_kwargs
 
 TREND_QUANTILE_ALIASES = ['q', 'quantile', 'percentile']
@@ -23,28 +34,28 @@ TREMD_STD_MEDIAN_ALIASES = ['std_median']
 trend_color_cycle = ColorCycler()
 
 
-def plot_trend(x,
-               y,
+def plot_trend(x: np.ndarray,
+               y: np.ndarray,
                *,
-               bins=20,
-               quantile=False,
-               x_method='center',
-               y_method='median',
-               yerr_method='quantile',
-               yerr_args=None,
-               is_x_interval=False,
-               fbetween_method=None,
-               fbetween_args=None,
-               fbetween_bad_policy='omit',
-               ax=None,
-               range=None,
-               auto_p=None,
-               weights=None,
-               N_min=1,
-               color=None,
-               errorbar_kwargs=None,
-               fbetween_kwargs=None,
-               plot_kwargs=None):
+               bins: int | np.ndarray = 20,
+               quantile: bool = False,
+               x_method: str = 'center',
+               y_method: str | None = 'median',
+               yerr_method: str | None = 'quantile',
+               yerr_args: Any = None,
+               is_x_interval: bool = False,
+               fbetween_method: str | None = None,
+               fbetween_args: Any = None,
+               fbetween_bad_policy: str = 'omit',
+               ax: matplotlib.axes.Axes | None = None,
+               range: Any = None,
+               auto_p: list | None = None,
+               weights: np.ndarray | None = None,
+               N_min: int = 1,
+               color: Any = None,
+               errorbar_kwargs: dict[str, Any] | None = None,
+               fbetween_kwargs: dict[str, Any] | None = None,
+               plot_kwargs: dict[str, Any] | None = None) -> None:
     """
     Plot the trend line between two variables with options for error bars and shadowed intervals.
 
@@ -152,6 +163,7 @@ def plot_trend(x,
     else:
         raise ValueError(f"x_type {x_method} is not supported")
 
+    y_statistic: list[str] | None
     if y_method is None:
         if yerr_method in TREND_STD_ALIASES:
             raise ValueError(
@@ -265,9 +277,9 @@ def plot_trend(x,
         ax.fill_between(_x_bin, _fbt_low, _fbt_up, **fbetween_kwargs)
 
 
-def _trend_get_y_statistic(method, args):
+def _trend_get_y_statistic(method: str | None, args: Any) -> tuple[list[str], Any]:
     """Translate a trend interval method name (quantile/std/iqr/std_mean/std_median aliases) and its args into the list of `bin_1d` y-statistic keys, filling in default args when `args` is None; return (y_statistic, args)."""
-    y_statistic = []
+    y_statistic: list[str] = []
 
     if method is None:
         return y_statistic, args
@@ -300,7 +312,10 @@ def _trend_get_y_statistic(method, args):
     return y_statistic, args
 
 
-def _trend_get_lower_upper(y_bin, method, args, statistic):
+def _trend_get_lower_upper(y_bin: Any,
+                           method: str | None,
+                           args: Any,
+                           statistic: dict[str, np.ndarray]) -> tuple[Any, Any]:
     """Return per-bin (lower, upper) interval bounds from the binned `statistic` dict: quantiles directly, std/std_mean/std_median as y_bin +/- args * std, and iqr as the q_low/q_up quantile fences extended by m * IQR."""
 
     # y_bin is needed for TREND_STD_ALIASES, TREND_STD_MEAN_ALIASES, and TREMD_STD_MEDIAN_ALIASES
@@ -325,9 +340,19 @@ def _trend_get_lower_upper(y_bin, method, args, statistic):
     raise ValueError(f"{method} is not supported")
 
 
-def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
-                    yerr_method, yerr_args, errorbar_kwargs, fbetween_method,
-                    fbetween_args, fbetween_kwargs):
+def _trend_interval(ax: matplotlib.axes.Axes,
+                    x_edges: np.ndarray,
+                    x_bin: np.ndarray | None,
+                    y_bin: np.ndarray | None,
+                    statistic: dict[str, np.ndarray],
+                    color: Any,
+                    plot_kwargs: dict[str, Any] | None,
+                    yerr_method: str | None,
+                    yerr_args: Any,
+                    errorbar_kwargs: dict[str, Any] | None,
+                    fbetween_method: str | None,
+                    fbetween_args: Any,
+                    fbetween_kwargs: dict[str, Any] | None) -> None:
     """Plot a trend as per-bin segments (`is_x_interval=True` mode of `plot_trend`): a horizontal line per x bin, per-bin x and y error bars, and a per-bin filled band between the fbetween bounds, skipping bins with bad values individually."""
 
     if y_bin is not None:
@@ -359,10 +384,10 @@ def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
                     this_yerr_up) in enumerate(zip(x_bin, y_bin, *xerr,
                                                    *yerr)):
                 if ~np.any(
-                        flag_bad([
+                        flag_bad(cast(np.ndarray, [
                             this_x, this_y, this_xerr_low, this_xerr_up,
                             this_yerr_low, this_yerr_up
-                        ])):
+                        ]))):
                     # print(this_xerr_low, this_xerr_up)
                     ax.errorbar(this_x,
                                 this_y,
@@ -385,7 +410,7 @@ def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
                                              alpha=0.2)
 
         for i, (this_low, this_up) in enumerate(zip(_fbt_low, _fbt_up)):
-            if not np.any(flag_bad([this_low, this_up])):
+            if not np.any(flag_bad(cast(np.ndarray, [this_low, this_up]))):
                 x_min, x_max = x_edges[i:i + 2]
                 ax.fill_between([x_min, x_max], this_low, this_up,
                                 **fbetween_kwargs)
@@ -394,29 +419,29 @@ def _trend_interval(ax, x_edges, x_bin, y_bin, statistic, color, plot_kwargs,
 scatter_color_cycle = ColorCycler()
 
 
-def plot_scatter(x,
-                 y,
+def plot_scatter(x: np.ndarray,
+                 y: np.ndarray,
                  *,
-                 xerr=None,
-                 yerr=None,
-                 z=None,
-                 color=None,
-                 with_colorbar=True,
-                 ax=None,
-                 range=None,
-                 auto_p=None,
-                 weights=None,
-                 x_jitter=None,
-                 y_jitter=None,
-                 label=None,
-                 is_z_kde=False,
-                 kde_bw_method=None,
-                 if_smooth_z=False,
-                 n_smooth=0.5,
-                 linestyle=None,
-                 line_kwargs=None,
-                 errorbar_kwargs=None,
-                 **kwargs):
+                 xerr: np.ndarray | None = None,
+                 yerr: np.ndarray | None = None,
+                 z: np.ndarray | None = None,
+                 color: Any = None,
+                 with_colorbar: bool = True,
+                 ax: matplotlib.axes.Axes | None = None,
+                 range: Any = None,
+                 auto_p: list | None = None,
+                 weights: np.ndarray | None = None,
+                 x_jitter: Jitter | tuple[str, float] | None = None,
+                 y_jitter: Jitter | tuple[str, float] | None = None,
+                 label: str | None = None,
+                 is_z_kde: bool = False,
+                 kde_bw_method: Any = None,
+                 if_smooth_z: bool = False,
+                 n_smooth: float = 0.5,
+                 linestyle: str | None = None,
+                 line_kwargs: dict[str, Any] | None = None,
+                 errorbar_kwargs: dict[str, Any] | None = None,
+                 **kwargs) -> None:
     '''
     KDE for z is inspired by the plots of Yunning Zhao (赵韵宁).
     '''
@@ -528,7 +553,8 @@ def plot_scatter(x,
                       ax=ax,
                       color=_color,
                       with_colorbar=False,
-                      **errorbar_kwargs)
+                      # cast: set to a dict whenever has_err is True
+                      **cast(dict[str, Any], errorbar_kwargs))
 
     sc = ax.scatter(_x, _y, c=_z, label=label, color=_color, **kwargs)
 
@@ -537,40 +563,45 @@ def plot_scatter(x,
 
     if has_line:
         # TODO: somehow derive the color from _z and cmap? if has_z
-        ax.plot(_x, _y, linestyle=linestyle, color=color, **line_kwargs)
+        # cast: set to a dict whenever has_line is True
+        ax.plot(_x,
+                _y,
+                linestyle=linestyle,
+                color=color,
+                **cast(dict[str, Any], line_kwargs))
 
 
-def plot_corner(xs,
+def plot_corner(xs: np.ndarray,
                 *,
-                bins=20,
-                range=None,
-                weights=None,
-                color="k",
-                hist_bin_factor=1,
-                kde_smooth=False,
-                kde_smooth1d=False,
-                smooth=None,
-                smooth1d=None,
-                labels=None,
-                label_kwargs=None,
-                show_titles=False,
-                title_fmt=".2f",
-                title_kwargs=None,
-                truths=None,
-                truth_color="#4682b4",
-                scale_hist=False,
-                quantiles=None,
-                verbose=False,
-                fig=None,
-                max_n_ticks=5,
-                top_ticks=False,
-                use_math_text=False,
-                reverse=False,
-                hist_kwargs=None,
-                plot_add=None,
-                plot_add_1d=None,
-                dpi=None,
-                **hist2d_kwargs):
+                bins: int | np.ndarray = 20,
+                range: Any = None,
+                weights: np.ndarray | None = None,
+                color: str = "k",
+                hist_bin_factor: float = 1,
+                kde_smooth: bool = False,
+                kde_smooth1d: bool = False,
+                smooth: float | None = None,
+                smooth1d: float | None = None,
+                labels: list[str] | None = None,
+                label_kwargs: dict[str, Any] | None = None,
+                show_titles: bool = False,
+                title_fmt: str = ".2f",
+                title_kwargs: dict[str, Any] | None = None,
+                truths: list | None = None,
+                truth_color: str = "#4682b4",
+                scale_hist: bool = False,
+                quantiles: list[float] | None = None,
+                verbose: bool = False,
+                fig: matplotlib.figure.Figure | None = None,
+                max_n_ticks: int = 5,
+                top_ticks: bool = False,
+                use_math_text: bool = False,
+                reverse: bool = False,
+                hist_kwargs: dict[str, Any] | None = None,
+                plot_add: Any = None,
+                plot_add_1d: Any = None,
+                dpi: int | None = None,
+                **hist2d_kwargs) -> Any:
     # docstring should be copied from Bcorner.corner
     """
     The wrapper of ``Bcorner.corner``.
@@ -714,28 +745,28 @@ def plot_corner(xs,
                   **hist2d_kwargs)
 
 
-def plot_contour(x,
-                 y,
+def plot_contour(x: np.ndarray,
+                 y: np.ndarray,
                  *,
-                 bins=20,
-                 range='auto',
-                 kde_smooth=False,
-                 auto_p=None,
-                 weights=None,
-                 levels=5,
-                 smooth=None,
-                 ax=None,
-                 color=None,
-                 quiet=False,
-                 plot_datapoints=True,
-                 plot_density=True,
-                 plot_contours=True,
-                 no_fill_contours=False,
-                 fill_contours=False,
-                 contour_kwargs=None,
-                 contourf_kwargs=None,
-                 data_kwargs=None,
-                 pcolor_kwargs=None):
+                 bins: int | np.ndarray = 20,
+                 range: Any = 'auto',
+                 kde_smooth: bool = False,
+                 auto_p: list | None = None,
+                 weights: np.ndarray | None = None,
+                 levels: int | np.ndarray = 5,
+                 smooth: float | None = None,
+                 ax: matplotlib.axes.Axes | None = None,
+                 color: str | None = None,
+                 quiet: bool = False,
+                 plot_datapoints: bool = True,
+                 plot_density: bool = True,
+                 plot_contours: bool = True,
+                 no_fill_contours: bool = False,
+                 fill_contours: bool = False,
+                 contour_kwargs: dict[str, Any] | None = None,
+                 contourf_kwargs: dict[str, Any] | None = None,
+                 data_kwargs: dict[str, Any] | None = None,
+                 pcolor_kwargs: dict[str, Any] | None = None) -> None:
     # docstring should be copied from Bcorner.hist2d
     """
     The wrapper of ``Bcorner.hist2d``.
@@ -842,21 +873,21 @@ def plot_contour(x,
            pcolor_kwargs=pcolor_kwargs)
 
 
-def plot_heatmap(x,
-                 y,
-                 z,
+def plot_heatmap(x: np.ndarray,
+                 y: np.ndarray,
+                 z: np.ndarray,
                  *,
-                 weights=None,
-                 ax=None,
-                 bins=10,
-                 min_data=0,
-                 range=None,
-                 auto_p=None,
-                 map_kind='pcolor',
-                 pcolor_kwargs=None,
-                 contour_kwargs=None,
-                 set_clabel=False,
-                 clabel_kwargs=None):  # sourcery skip: avoid-builtin-shadow
+                 weights: np.ndarray | None = None,
+                 ax: matplotlib.axes.Axes | None = None,
+                 bins: int = 10,
+                 min_data: int = 0,
+                 range: Any = None,
+                 auto_p: list | None = None,
+                 map_kind: str = 'pcolor',
+                 pcolor_kwargs: dict[str, Any] | None = None,
+                 contour_kwargs: dict[str, Any] | None = None,
+                 set_clabel: bool = False,
+                 clabel_kwargs: dict[str, Any] | None = None) -> matplotlib.collections.Collection | matplotlib.contour.QuadContourSet:  # sourcery skip: avoid-builtin-shadow
     """
     kind: 'pcolor' or 'contour'
     """
@@ -900,16 +931,16 @@ def plot_heatmap(x,
     return cont
 
 
-def plot_sample_to_point(x,
-                         y,
+def plot_sample_to_point(x: np.ndarray,
+                         y: np.ndarray,
                          *,
-                         ax=None,
-                         weights=None,
-                         ddof=0,
-                         center_type='mean',
-                         error_type='std',
-                         quantiles=None,
-                         errorbar_kwargs=None):
+                         ax: matplotlib.axes.Axes | None = None,
+                         weights: np.ndarray | None = None,
+                         ddof: int = 0,
+                         center_type: str = 'mean',
+                         error_type: str = 'std',
+                         quantiles: list[float] | None = None,
+                         errorbar_kwargs: dict[str, Any] | None = None) -> None:
     """
     The function to summarize a sample to a point and then plot it
 
@@ -952,8 +983,9 @@ def plot_sample_to_point(x,
         x_cen = weighted_stats.mean[0]
         y_cen = weighted_stats.mean[1]
     elif center_type == 'median':
-        x_cen = quantile(x, q=0.5, weights=weights)[0]
-        y_cen = quantile(y, q=0.5, weights=weights)[0]
+        # cast: scalar q is accepted by Bcorner.quantile at runtime
+        x_cen = quantile(x, q=cast(Any, 0.5), weights=weights)[0]
+        y_cen = quantile(y, q=cast(Any, 0.5), weights=weights)[0]
     else:
         raise ValueError('center_type must be one of mean or median')
 
@@ -968,8 +1000,13 @@ def plot_sample_to_point(x,
     elif error_type == 'quantile':
         if quantiles is None:
             quantiles = [0.16, 0.84]
-        x_quant = quantile(x, q=quantiles, weights=weights).reshape(-1, 1)
-        y_quant = quantile(y, q=quantiles, weights=weights).reshape(-1, 1)
+        # cast: Bcorner.quantile returns ndarray for list q
+        x_quant = cast(
+            np.ndarray, quantile(x, q=quantiles,
+                                 weights=weights)).reshape(-1, 1)
+        y_quant = cast(
+            np.ndarray, quantile(y, q=quantiles,
+                                 weights=weights)).reshape(-1, 1)
         x_err = np.abs(x_quant - x_cen)
         y_err = np.abs(y_quant - y_cen)
     else:
@@ -980,19 +1017,20 @@ def plot_sample_to_point(x,
 
 # TODO: single err for all
 # TODO: different upper and lower err
-def plot_errorbar(x,
-                  y,
+def plot_errorbar(x: np.ndarray,
+                  y: np.ndarray,
                   *,
-                  xerr=None,
-                  yerr=None,
-                  c=None,
-                  ax=None,
-                  vmin=None,
-                  vmax=None,
-                  cmap=None,
-                  norm=None,
-                  with_colorbar=False,
-                  **kwargs):
+                  xerr: np.ndarray | list | None = None,
+                  yerr: np.ndarray | list | None = None,
+                  c: Any = None,
+                  ax: matplotlib.axes.Axes | None = None,
+                  vmin: float | None = None,
+                  vmax: float | None = None,
+                  cmap: str | matplotlib.colors.Colormap | None = None,
+                  norm: Any = None,
+                  with_colorbar: bool = False,
+                  **kwargs) -> matplotlib.container.ErrorbarContainer | tuple[
+                      matplotlib.axes.Axes, matplotlib.cm.ScalarMappable]:
     """
     Plot error bars with color coding based on a third variable 'c'.
 
@@ -1074,7 +1112,12 @@ def plot_errorbar(x,
     return ax, sm
 
 
-def plot_volcano(x_lst, y, *, method='pearsonr', ax=None, **kwargs):
+def plot_volcano(x_lst: list[np.ndarray],
+                 y: np.ndarray,
+                 *,
+                 method: str = 'pearsonr',
+                 ax: matplotlib.axes.Axes | None = None,
+                 **kwargs) -> matplotlib.axes.Axes:
     """
     Plot a volcano plot of the correlation between each x and y.
 
@@ -1105,7 +1148,7 @@ def plot_volcano(x_lst, y, *, method='pearsonr', ax=None, **kwargs):
     if ax is None:
         ax = plt.gca()
 
-    corr_dict = {'pvalue': [], 'statistic': []}
+    corr_dict: dict[str, list[Any]] = {'pvalue': [], 'statistic': []}
     for x in x_lst:
         this_res = get_correlation_coefficients(x, y)[method]
         corr_dict['pvalue'].append(this_res.pvalue)
@@ -1117,13 +1160,13 @@ def plot_volcano(x_lst, y, *, method='pearsonr', ax=None, **kwargs):
 
 
 # TODO: update it
-def plot_confusion_matrix(y_A,
-                          y_B,
+def plot_confusion_matrix(y_A: np.ndarray,
+                          y_B: np.ndarray,
                           *,
-                          labels=None,
-                          cmap='Blues',
-                          figsize=(9, 6),
-                          ax=None):
+                          labels: list[str] | None = None,
+                          cmap: str = 'Blues',
+                          figsize: tuple[int, int] = (9, 6),
+                          ax: matplotlib.axes.Axes | None = None) -> matplotlib.axes.Axes:
     """
     比较两种方法的一致性：混淆矩阵按总样本归一化，
     右侧给出四种条件概率。

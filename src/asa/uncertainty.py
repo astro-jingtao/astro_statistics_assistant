@@ -7,16 +7,21 @@ https://en.wikipedia.org/wiki/Propagation_of_uncertainty
 # TODO: test cover all
 # TODO: sqrt
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 
 
-def sample_based_propagation(func,
-                             args,
-                             kwargs=None,
-                             args_pos=None,
-                             kwargs_key=None,
-                             n_samples=100,
-                             random_state=None):
+def sample_based_propagation(func: Callable[..., Any],
+                             args: list[Any],
+                             kwargs: dict[str, Any] | None = None,
+                             args_pos: list[int] | None = None,
+                             kwargs_key: dict[str, Any] | None = None,
+                             n_samples: int = 100,
+                             random_state: int | np.random.Generator | None = None) -> Any:
     '''
     Propagate uncertainties through func by Monte Carlo sampling.
 
@@ -68,7 +73,8 @@ def sample_based_propagation(func,
 # 1 element
 
 
-def log(x, x_err, with_value=False):
+def log(x: np.ndarray, x_err: np.ndarray,
+        with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
     calculate the error of log(x)
@@ -79,7 +85,8 @@ def log(x, x_err, with_value=False):
     return np.abs(x_err / x)
 
 
-def log10(x, x_err, with_value=False):
+def log10(x: np.ndarray, x_err: np.ndarray,
+          with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
     calculate the error of log10(x)
@@ -90,7 +97,7 @@ def log10(x, x_err, with_value=False):
     return np.abs(x_err / x / np.log(10))
 
 
-def log10_snr(x, x_snr):
+def log10_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
     '''
     calculate the snr of log10(x)
     
@@ -99,7 +106,8 @@ def log10_snr(x, x_snr):
     return np.log10(x) * (x_snr * np.log(10))
 
 
-def exp(x, x_err, with_value=False):
+def exp(x: np.ndarray, x_err: np.ndarray,
+        with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     '''
     calculate the error of exp(x)
     
@@ -112,7 +120,8 @@ def exp(x, x_err, with_value=False):
     return np.abs(x_err * value)
 
 
-def power(x, x_err, a=1, with_value=False):
+def power(x: np.ndarray, x_err: np.ndarray, a: float = 1,
+          with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     '''
     calculate the error of x**a
     
@@ -128,7 +137,7 @@ def power(x, x_err, a=1, with_value=False):
     return np.abs(a * np.power(x, a - 1) * x_err)
 
 
-def power_snr(x, x_snr, a=1):
+def power_snr(x: np.ndarray, x_snr: np.ndarray, a: float = 1) -> np.ndarray:
     '''
     calculate the snr of x**a
     
@@ -137,12 +146,13 @@ def power_snr(x, x_snr, a=1):
     return np.abs(x_snr / a)
 
 
-def square(x, x_err, with_value=False):
+def square(x: np.ndarray, x_err: np.ndarray,
+           with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     '''Error of x**2, as a special case of power.'''
     return power(x, x_err, a=2, with_value=with_value)
 
 
-def square_snr(x, x_snr):
+def square_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
     '''SNR of x**2, as a special case of power_snr.'''
     return power_snr(x, x_snr, a=2)
 
@@ -150,7 +160,11 @@ def square_snr(x, x_snr):
 # 2 elements
 
 
-def ratio(x, y, x_err, y_err, with_value=False):
+def ratio(x: np.ndarray,
+          y: np.ndarray,
+          x_err: np.ndarray,
+          y_err: np.ndarray,
+          with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
     The error of x/y
@@ -164,7 +178,11 @@ def ratio(x, y, x_err, y_err, with_value=False):
     return err
 
 
-def multiply(x, y, x_err, y_err, with_value=False):
+def multiply(x: np.ndarray,
+             y: np.ndarray,
+             x_err: np.ndarray,
+             y_err: np.ndarray,
+             with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
     calculate the error of xy
@@ -179,7 +197,11 @@ def multiply(x, y, x_err, y_err, with_value=False):
 # n elements
 
 
-def sum(xs, x_errs, w=None, a=None, with_value=False):
+def sum(xs: np.ndarray,
+        x_errs: np.ndarray,
+        w: np.ndarray | None = None,
+        a: np.ndarray | None = None,
+        with_value: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     '''
     return the error of

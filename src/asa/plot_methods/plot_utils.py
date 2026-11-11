@@ -1,15 +1,23 @@
 """Plotting utilities: subplot grids, axis splitting, per-axes color cycling, and jitter strategies."""
 
-from typing import Final
+from __future__ import annotations
+
+from typing import Any, Final, cast
 
 from matplotlib import gridspec
+import matplotlib.axes
+import matplotlib.figure
 import matplotlib.pyplot as plt
 import numpy as np
 
 from asa.utils import all_asarray, any_empty, is_empty, remove_bad
 
 
-def xy2ij_imshow(x, y, img_shape, extent, origin):
+def xy2ij_imshow(x: np.ndarray,
+                 y: np.ndarray,
+                 img_shape: tuple[int, int],
+                 extent: tuple[float, float, float, float],
+                 origin: str) -> tuple[int, int]:
     """
     Convert x, y coordinates to the index of the image.
 
@@ -41,18 +49,18 @@ def xy2ij_imshow(x, y, img_shape, extent, origin):
     return int(np.squeeze(i)), int(np.squeeze(j))
 
 
-def get_subplots(nrows,
-                 ncols,
-                 squeeze=True,
-                 left=None,
-                 right=None,
-                 bottom=None,
-                 top=None,
-                 wspaces=None,
-                 hspaces=None,
-                 height_ratios=None,
-                 width_ratios=None,
-                 **fig_kwargs):
+def get_subplots(nrows: int,
+                 ncols: int,
+                 squeeze: bool = True,
+                 left: float | None = None,
+                 right: float | None = None,
+                 bottom: float | None = None,
+                 top: float | None = None,
+                 wspaces: float | list[float] | None = None,
+                 hspaces: float | list[float] | None = None,
+                 height_ratios: list | None = None,
+                 width_ratios: list | None = None,
+                 **fig_kwargs) -> tuple[matplotlib.figure.Figure, np.ndarray]:
     """
     Create a figure and a grid of subplots with per-gap spacing control.
 
@@ -121,14 +129,14 @@ def get_subplots(nrows,
     return fig, axes
 
 
-def split_ax(ax,
-             nrows,
-             ncols,
-             ax_off=True,
-             wspace=None,
-             hspace=None,
-             height_ratios=None,
-             width_ratios=None):
+def split_ax(ax: matplotlib.axes.Axes,
+             nrows: int,
+             ncols: int,
+             ax_off: bool = True,
+             wspace: float | None = None,
+             hspace: float | None = None,
+             height_ratios: list | None = None,
+             width_ratios: list | None = None) -> np.ndarray:
     """
     Split an existing axes into a grid of new axes occupying its area.
 
@@ -151,7 +159,8 @@ def split_ax(ax,
     sub_sub_gridspec = gridspec.GridSpecFromSubplotSpec(
         nrows,
         ncols,
-        subplot_spec=ax.get_subplotspec(),
+        # cast: get_subplotspec is Optional but None is not a valid spec here
+        subplot_spec=cast(gridspec.SubplotSpec, ax.get_subplotspec()),
         wspace=wspace,
         hspace=hspace,
         height_ratios=height_ratios,
@@ -181,13 +190,13 @@ class ColorCycler:
     are unaffected.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Start with an empty per-axes color-position record."""
         # self.color_index = 0
         # self.current_ax = None
-        self.record = {}
+        self.record: dict[matplotlib.axes.Axes, int] = {}
 
-    def next(self, ax=None):
+    def next(self, ax: matplotlib.axes.Axes | None = None) -> Any:
         """
         Return the next color for `ax` (the current axes if None), advancing that axes' position in the cycle.
         """
@@ -208,10 +217,10 @@ class Jitter:
     subclasses implement `jitter(x)` returning the displaced array.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """No state; concrete strategies carry their own parameters."""
 
-    def jit(self, x):
+    def jit(self, x: np.ndarray) -> None:
         """Empty placeholder; subclasses implement `jitter` instead."""
 
 
@@ -225,13 +234,15 @@ class GaussianJitter(Jitter):
       draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self, scale=0.1, random_state=None):
+    def __init__(self,
+                 scale: float = 0.1,
+                 random_state: int | np.random.Generator | None = None) -> None:
         """Store the noise standard deviation and the draw generator."""
         self.scale = scale
         self.rng = np.random.default_rng(random_state)
         super().__init__()
 
-    def jitter(self, x):
+    def jitter(self, x: np.ndarray) -> np.ndarray:
         """Return x plus Gaussian noise of the stored scale."""
         return x + self.rng.normal(0, self.scale, size=x.size)
 
@@ -246,13 +257,15 @@ class UniformJitter(Jitter):
       draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self, scale=0.1, random_state=None):
+    def __init__(self,
+                 scale: float = 0.1,
+                 random_state: int | np.random.Generator | None = None) -> None:
         """Store the total width of the noise interval and the draw generator."""
         self.scale = scale
         self.rng = np.random.default_rng(random_state)
         super().__init__()
 
-    def jitter(self, x):
+    def jitter(self, x: np.ndarray) -> np.ndarray:
         """Return x plus uniform noise over the stored interval."""
         return x + self.rng.uniform(
             -self.scale / 2, self.scale / 2, size=x.size)
@@ -266,17 +279,17 @@ class FixedJitter(Jitter):
     - offset: float - The constant offset added to every point. Default is 0.1.
     """
 
-    def __init__(self, offset=0.1):
+    def __init__(self, offset: float = 0.1) -> None:
         """Store the constant shift."""
         self.offset = offset
         super().__init__()
 
-    def jitter(self, x):
+    def jitter(self, x: np.ndarray) -> np.ndarray:
         """Return x shifted by the stored offset."""
         return x + self.offset
 
 
-def jitter_data(x, jitter):
+def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.ndarray:
     """
     Apply jittering to x according to the given strategy.
 
@@ -301,17 +314,21 @@ def jitter_data(x, jitter):
             jitter = FixedJitter(offset=jitter[1])
         else:
             raise ValueError(f'Invalid jitter type: {jitter[0]}')
-    return jitter.jitter(x)
+    # cast: concrete strategies implement `jitter`, which Jitter only documents
+    return cast(Any, jitter).jitter(x)
 
-def prepare_data(*args, arg_names=None, to_transpose=None):
+def prepare_data(*args, arg_names: list[str] | None = None,
+                 to_transpose: list[int] | None = None) -> Any:
     """
     all_asarray + remove_bad + check empty
     """
-    args = all_asarray(args)
-    args = remove_bad(args, to_transpose=to_transpose)
+    # cast: the vararg tuple is handed to the list-taking asa.utils helpers
+    # and the result is rebound onto `args`; the runtime values are unchanged.
+    args = cast(Any, all_asarray(cast(list, args)))
+    args = cast(Any, remove_bad(cast(list, args), to_transpose=to_transpose))
 
     if arg_names is None:
-        if any_empty(args):
+        if any_empty(cast(list, args)):
             raise ValueError('Some data are empty after removing bad values.')
     elif len(arg_names) != len(args):
         raise ValueError(

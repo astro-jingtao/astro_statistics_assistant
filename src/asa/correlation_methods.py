@@ -30,7 +30,7 @@ from asa.utils import all_asarray, remove_bad
 USE_EX = True
 
 
-def _sklearn_random_state(random_state):
+def _sklearn_random_state(random_state: int | np.random.Generator | None) -> int | None:
     """Map random_state to a form every sklearn entry point accepts.
 
     np.random.Generator is accepted by estimator parameters but rejected by
@@ -45,16 +45,20 @@ def _sklearn_random_state(random_state):
 
 # TODO: plot method use RF importance and correlation coefficient
 
-def get_RF_importance(x,
-                      y,
-                      problem_type,
-                      importance_type='gini',
-                      test_size=0.2,
-                      return_more=False,
-                      add_random=False,
-                      n_random=1,
-                      RF_kwargs=None,
-                      random_state=None):
+def get_RF_importance(x: np.ndarray,
+                      y: np.ndarray,
+                      problem_type: str,
+                      importance_type: str = 'gini',
+                      test_size: float = 0.2,
+                      return_more: bool = False,
+                      add_random: bool = False,
+                      n_random: int = 1,
+                      RF_kwargs: dict[str, Any] | None = None,
+                      random_state: int | np.random.Generator | None = None
+                      ) -> (tuple[np.ndarray, float]
+                            | tuple[np.ndarray, float, float, Any,
+                                    np.ndarray, np.ndarray, np.ndarray,
+                                    np.ndarray, Any]):
     """Get the importance of each feature in a dataset using a random forest.
 
     The data is split into train/test sets; the sklearnex random forests are
@@ -158,7 +162,9 @@ def get_RF_importance(x,
     return feature_importance, score_test
 
 
-def get_correlation_coefficients(x, y):
+# x and y are Any, not ndarray: all_asarray/remove_bad rebind them from
+# list[np.ndarray | None], whose item type is not assignable to ndarray.
+def get_correlation_coefficients(x: Any, y: Any) -> dict[str, Any]:
     # TODO: kwargs
     """Spearman, Pearson and Kendall correlation coefficients of x and y.
 
@@ -175,16 +181,19 @@ def get_correlation_coefficients(x, y):
     }
 
 
-def get_MI(x,
-           y,
-           k=5,
-           is_qt=False,
-           x_qt_kwargs=None,
-           y_qt_kwargs=None,
-           robust=False,
-           x_scaler_bounds=None,
-           y_scaler_bounds=None,
-           da_kwargs=None):
+# x and y are Any, not ndarray: remove_bad rebinds them from
+# list[np.ndarray | None], whose item type is not assignable to ndarray.
+def get_MI(x: Any,
+           y: Any,
+           k: int = 5,
+           is_qt: bool = False,
+           x_qt_kwargs: dict[str, Any] | None = None,
+           y_qt_kwargs: dict[str, Any] | None = None,
+           robust: bool = False,
+           x_scaler_bounds: list[tuple[float, float]] | None = None,
+           y_scaler_bounds: list[tuple[float, float]] | None = None,
+           da_kwargs: dict[str, Any] | None = None
+           ) -> float | tuple[np.ndarray, np.ndarray, float]:
     """Estimate the mutual information between x and y with the KSG estimator.
 
     Non-finite samples are removed first and 1D inputs are reshaped to
@@ -226,7 +235,7 @@ def get_MI(x,
         n_x = x.shape[1]
         n_y = y.shape[1]
 
-        def target(scaler):
+        def target(scaler: np.ndarray) -> float:
             """Negative MI of the scaled inputs; the objective minimized by differential evolution."""
             x_scaler = scaler[:n_x]
             y_scaler = scaler[n_x:]
@@ -254,7 +263,7 @@ def get_MI(x,
     return kraskov_mi(_x, _y, k=k)
 
 
-def kraskov_mi(x, y, k=5):
+def kraskov_mi(x: np.ndarray, y: np.ndarray, k: int = 5) -> float:
     '''
         Estimate the mutual information I(X;Y) of X and Y from samples {x_i, y_i}_{i=1}^N
         Using KSG mutual information estimator

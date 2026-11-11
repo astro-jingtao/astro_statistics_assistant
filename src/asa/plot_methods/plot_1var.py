@@ -1,6 +1,11 @@
 """Plotting functions for single-variable (1-D) data, currently histograms."""
 
+from __future__ import annotations
+
+from typing import Any
+
 from matplotlib import cm as _cm, colors as _mcolors
+import matplotlib.axes
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -8,29 +13,29 @@ from asa.binning_methods import bin_1d, get_epdf
 from asa.plot_methods.plot_utils import prepare_data
 
 
-def plot_hist(x,
+def plot_hist(x: np.ndarray,
               *,
-              bins=10,
-              range=None,
-              weights=None,
-              ax=None,
-              density=False,
-              interval="frequentist-confidence",
-              sigma=1,
-              background=0,
-              confidence_level=None,
-              return_data=False,
-              hide_zero_errorbar=False,
-              z=None,
-              z_statistic='mean',
-              cmap=None,
-              vmin=None,
-              vmax=None,
-              color=None,
-              facecolor=None,
-              edgecolor=None,
-              ecolor=None,
-              **kwargs):
+              bins: int | np.ndarray = 10,
+              range: tuple[float, float] | None = None,
+              weights: np.ndarray | None = None,
+              ax: matplotlib.axes.Axes | None = None,
+              density: bool = False,
+              interval: str = "frequentist-confidence",
+              sigma: float = 1,
+              background: float = 0,
+              confidence_level: float | None = None,
+              return_data: bool = False,
+              hide_zero_errorbar: bool = False,
+              z: np.ndarray | None = None,
+              z_statistic: str = 'mean',
+              cmap: str | _mcolors.Colormap | None = None,
+              vmin: float | None = None,
+              vmax: float | None = None,
+              color: Any = None,
+              facecolor: Any = None,
+              edgecolor: Any = None,
+              ecolor: Any = None,
+              **kwargs) -> tuple[Any, ...]:
     """
     Plot the histogram of x with optional color-coding by z variable.
     
@@ -168,7 +173,7 @@ def plot_hist(x,
            ecolor=final_ecolor,
            **kwargs)
 
-    return_lst = [ax, sm]
+    return_lst: list[Any] = [ax, sm]
 
     if return_data:
         return_lst.append({

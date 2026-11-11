@@ -27,11 +27,16 @@
 """Corner plot and 2-D density visualization tools for multi-dimensional sample (e.g. posterior) distributions.
 """
 
+from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import suppress
 import logging
+from typing import Any, cast
 
+from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap, colorConverter
+from matplotlib.figure import Figure
 import matplotlib.pyplot as pl
 from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
 import numpy as np
@@ -48,36 +53,36 @@ from scipy.stats import gaussian_kde
 __all__ = ["corner", "hist2d", "quantile"]
 
 
-def corner(xs,
-           bins=20,
-           range=None,
-           weights=None,
-           color="k",
-           hist_bin_factor=1,
-           kde_smooth=False,
-           kde_smooth1d=False,
-           smooth=None,
-           smooth1d=None,
-           labels=None,
-           label_kwargs=None,
-           show_titles=False,
-           title_fmt=".2f",
-           title_kwargs=None,
-           truths=None,
-           truth_color="#4682b4",
-           scale_hist=False,
-           quantiles=None,
-           verbose=False,
-           fig=None,
-           max_n_ticks=5,
-           top_ticks=False,
-           use_math_text=False,
-           reverse=False,
-           hist_kwargs=None,
-           plot_add=None,
-           plot_add_1d=None,
-           dpi=None,
-           **hist2d_kwargs):
+def corner(xs: Any,
+           bins: Any = 20,
+           range: list | str | None = None,
+           weights: np.ndarray | None = None,
+           color: str = "k",
+           hist_bin_factor: Any = 1,
+           kde_smooth: bool = False,
+           kde_smooth1d: bool = False,
+           smooth: float | None = None,
+           smooth1d: float | None = None,
+           labels: list | None = None,
+           label_kwargs: dict[str, Any] | None = None,
+           show_titles: bool = False,
+           title_fmt: str | None = ".2f",
+           title_kwargs: dict[str, Any] | None = None,
+           truths: list | None = None,
+           truth_color: str = "#4682b4",
+           scale_hist: bool = False,
+           quantiles: list | None = None,
+           verbose: bool = False,
+           fig: Figure | None = None,
+           max_n_ticks: int = 5,
+           top_ticks: bool = False,
+           use_math_text: bool = False,
+           reverse: bool = False,
+           hist_kwargs: dict[str, Any] | None = None,
+           plot_add: Callable | None = None,
+           plot_add_1d: Callable | None = None,
+           dpi: int | None = None,
+           **hist2d_kwargs) -> Figure:
     """
     Make a *sick* corner plot showing the projections of a data set in a
     multi-dimensional space. kwargs are passed to hist2d() or used for
@@ -359,7 +364,8 @@ def corner(xs,
                                 bins=bins[i],
                                 weights=weights,
                                 density=True,
-                                range=np.sort(range[i]))
+                                range=cast('tuple[float, float]',
+                                           np.sort(range[i])))
             if kde_smooth1d:
                 if weights is None:
                     kernel = gaussian_kde(x[x_good])
@@ -547,7 +553,10 @@ def corner(xs,
     return fig
 
 
-def quantile(x, q, weights=None, N_min=2):
+def quantile(x: np.ndarray,
+             q: Any,
+             weights: Any = None,
+             N_min: int = 2) -> np.ndarray | list:
     """
     Compute sample quantiles with support for weighted samples.
 
@@ -616,28 +625,28 @@ def quantile(x, q, weights=None, N_min=2):
 
 
 # TODO: reject to do KDE when sample size is too large
-def hist2d(x,
-           y,
-           bins=20,
-           range='auto',
-           kde_smooth=False,
-           auto_p=None,
-           weights=None,
-           levels=5,
-           smooth=None,
-           ax=None,
-           color=None,
-           quiet=False,
-           plot_datapoints=True,
-           plot_density=True,
-           plot_contours=True,
-           no_fill_contours=False,
-           fill_contours=False,
-           contour_kwargs=None,
-           contourf_kwargs=None,
-           data_kwargs=None,
-           pcolor_kwargs=None,
-           **kwargs):
+def hist2d(x: np.ndarray,
+           y: np.ndarray,
+           bins: Any = 20,
+           range: list | str | None = 'auto',
+           kde_smooth: bool = False,
+           auto_p: list | None = None,
+           weights: np.ndarray | None = None,
+           levels: Any = 5,
+           smooth: float | None = None,
+           ax: Axes | None = None,
+           color: str | tuple | None = None,
+           quiet: bool = False,
+           plot_datapoints: bool = True,
+           plot_density: bool = True,
+           plot_contours: bool = True,
+           no_fill_contours: bool = False,
+           fill_contours: bool = False,
+           contour_kwargs: dict[str, Any] | None = None,
+           contourf_kwargs: dict[str, Any] | None = None,
+           data_kwargs: dict[str, Any] | None = None,
+           pcolor_kwargs: dict[str, Any] | None = None,
+           **kwargs) -> None:
     """
     Plot a 2-D histogram of samples.
 
@@ -760,7 +769,7 @@ def hist2d(x,
 
     # This "color map" is the list of colors for the contour levels if the
     # contours are filled.
-    rgba_color = colorConverter.to_rgba(color)
+    rgba_color: Any = colorConverter.to_rgba(color)
     contour_cmap = [list(rgba_color) for l in levels] + [rgba_color]
     for i, _l in enumerate(levels):
         contour_cmap[i][-1] *= float(i) / (len(levels) + 1)
@@ -890,7 +899,7 @@ def hist2d(x,
         if contour_kwargs is None:
             contour_kwargs = {}
         if "colors" not in contour_kwargs:
-            _colors = color
+            _colors: Any = color
             if isinstance(_colors, tuple):
                 _colors = [_colors]
             contour_kwargs["colors"] = _colors

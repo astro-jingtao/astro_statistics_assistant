@@ -10,6 +10,11 @@ intrinsic scatter (maximum_likelihood) and its emcee posterior
 format fitted values with their errors.
 '''
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, cast
+
 import emcee
 import numpy as np
 from scipy.odr import ODR, Data, Model
@@ -19,7 +24,7 @@ import statsmodels.api as sm
 from asa.utils import all_asarray, remove_bad
 
 
-def get_linear_model(k, b):
+def get_linear_model(k: float, b: float) -> Callable[[np.ndarray], np.ndarray]:
     '''
     Return a callable evaluating the linear model y = k * x + b.
 
@@ -29,14 +34,17 @@ def get_linear_model(k, b):
         maps x (scalar or ndarray) to k * x + b
     '''
 
-    def func(x):
+    def func(x: np.ndarray) -> np.ndarray:
         '''Evaluate k * x + b.'''
         return k * x + b
 
     return func
 
 
-def get_linear_model_interval_bs(func_lst, alpha):
+def get_linear_model_interval_bs(
+        func_lst: list[Callable[[np.ndarray], np.ndarray]],
+        alpha: float) -> Callable[[np.ndarray],
+                                  tuple[np.ndarray, np.ndarray]]:
     '''
     Build a pointwise confidence envelope from a list of fitted models.
 
@@ -53,7 +61,7 @@ def get_linear_model_interval_bs(func_lst, alpha):
         maps x to (y_lower, y_upper) percentile bounds across func_lst
     '''
 
-    def func_interval(x):
+    def func_interval(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         '''Pointwise (y_lower, y_upper) percentile bounds across func_lst.'''
         y_lst = [func(x) for func in func_lst]
         y_l, y_u = np.percentile(y_lst,
@@ -64,13 +72,14 @@ def get_linear_model_interval_bs(func_lst, alpha):
     return func_interval
 
 
-def get_OLS_bs(x,
-               y,
-               bs_N=0.8,
-               bs_times=1000,
-               return_res=False,
-               alpha=0.32,
-               random_state=None):
+def get_OLS_bs(x: np.ndarray,
+               y: np.ndarray,
+               bs_N: float = 0.8,
+               bs_times: int = 1000,
+               return_res: bool = False,
+               alpha: float = 0.32,
+               random_state: int | np.random.Generator | None = None
+               ) -> list[Any] | dict[str, Any]:
     '''
     Bootstrap-resampled OLS: fit get_OLS on random subsamples and summarize.
 
@@ -134,7 +143,9 @@ def get_OLS_bs(x,
     }
 
 
-def get_OLS(x, y, return_res=False):
+def get_OLS(x: np.ndarray,
+            y: np.ndarray,
+            return_res: bool = False) -> dict[str, Any] | Any:
     '''
     Ordinary least squares of y = k * x + b with HC1 robust errors.
 
@@ -170,7 +181,8 @@ def get_OLS(x, y, return_res=False):
     return {'k': (k, k_err), 'b': (b, b_err), 'std': std, 'func': func}
 
 
-def get_OLS_nd(X, y):
+def get_OLS_nd(X: np.ndarray,
+               y: np.ndarray) -> tuple[Any, Callable[[np.ndarray], Any]]:
     '''
     Multivariate OLS on a design matrix (constant added internally).
 
@@ -190,14 +202,17 @@ def get_OLS_nd(X, y):
     model = sm.OLS(y, X)
     results = model.fit()
 
-    def func(X):
+    def func(X: np.ndarray) -> Any:
         '''Predict with the fitted coefficients on new samples.'''
         return results.predict(sm.add_constant(X))
 
     return results, func
 
 
-def get_WLS(x, y, y_err, return_res=False):
+def get_WLS(x: np.ndarray,
+            y: np.ndarray,
+            y_err: np.ndarray,
+            return_res: bool = False) -> dict[str, Any] | Any:
     '''
     Weighted least squares of y = k * x + b (weights 1 / y_err^2, HC1 errors).
 
@@ -233,7 +248,10 @@ def get_WLS(x, y, y_err, return_res=False):
     return {'k': (k, k_err), 'b': (b, b_err), 'std': std, 'func': func}
 
 
-def get_WLS_nd(X, y, y_err, return_res=False):
+def get_WLS_nd(X: np.ndarray,
+               y: np.ndarray,
+               y_err: np.ndarray,
+               return_res: bool = False) -> tuple[Any, Callable[[np.ndarray], Any]]:
     """
     多元加权最小二乘法 (Multivariate WLS)
     支持 y_err 作为输入进行加权
@@ -251,14 +269,18 @@ def get_WLS_nd(X, y, y_err, return_res=False):
     model = sm.WLS(y, X_with_const, weights=weights)
     results = model.fit()
 
-    def func(X):
+    def func(X: np.ndarray) -> Any:
         '''Predict with the fitted coefficients on new samples.'''
         return results.predict(sm.add_constant(X))
 
     return results, func
 
 
-def get_ODR(x, y, x_err=None, y_err=None, return_res=False):
+def get_ODR(x: np.ndarray,
+            y: np.ndarray,
+            x_err: np.ndarray | None = None,
+            y_err: np.ndarray | None = None,
+            return_res: bool = False) -> dict[str, Any] | Any:
     '''
     Orthogonal distance regression of y = k * x + b — handles errors in
     both axes (scipy ODR; missing errors default to unit weights).
@@ -280,7 +302,7 @@ def get_ODR(x, y, x_err=None, y_err=None, return_res=False):
 
     # https://docs.scipy.org/doc/scipy/reference/odr.html
 
-    def f(B, x):
+    def f(B: np.ndarray, x: np.ndarray) -> np.ndarray:
         '''ODR model: B[0] * x + B[1].'''
         return B[0] * x + B[1]
 
@@ -323,13 +345,13 @@ def get_ODR(x, y, x_err=None, y_err=None, return_res=False):
 
 
 def get_ODR_nd(
-    X,
-    y,
-    X_err=None,
-    y_err=None,
-    input_mode="samples_features",  # "samples_features" or "features_samples"
-    return_res=False,
-):
+    X: np.ndarray,
+    y: np.ndarray,
+    X_err: np.ndarray | None = None,
+    y_err: np.ndarray | None = None,
+    input_mode: str = "samples_features",  # "samples_features" or "features_samples"
+    return_res: bool = False,
+) -> dict[str, Any] | Any:
     """
     Multivariate Orthogonal Distance Regression (ODR)
 
@@ -413,7 +435,7 @@ def get_ODR_nd(
     # 4️⃣ 定义 ODR 模型
     # =========================
 
-    def f(B, x):
+    def f(B: np.ndarray, x: np.ndarray) -> np.ndarray:
         '''ODR model for p features: dot(B[:-1], x) + B[-1] (x shape (p, n)).'''
         # x shape: (p, n)
         return np.dot(B[:-1], x) + B[-1]
@@ -441,7 +463,7 @@ def get_ODR_nd(
     # 6️⃣ 预测函数（根据 input_mode 兼容）
     # =========================
 
-    def func_xy(x_input):
+    def func_xy(x_input: np.ndarray) -> np.ndarray:
         """
         支持:
         - (n_samples, n_features)
@@ -486,7 +508,10 @@ def get_ODR_nd(
     }
 
 
-def get_linear_regression(x, y, x_err, y_err):
+def get_linear_regression(x: np.ndarray,
+                          y: np.ndarray,
+                          x_err: np.ndarray,
+                          y_err: np.ndarray) -> dict[str, Any]:
     '''
     Run the 1D regression suite at once: OLS (both directions), WLS
     (both directions), and unweighted plus weighted ODR.
@@ -506,7 +531,12 @@ def get_linear_regression(x, y, x_err, y_err):
     }
 
 
-def xy2logxy(x, y, x_err, y_err, no_invalid_value_warning=False):
+def xy2logxy(x: np.ndarray,
+             y: np.ndarray,
+             x_err: np.ndarray,
+             y_err: np.ndarray,
+             no_invalid_value_warning: bool = False
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Convert x, y, x_err, y_err to logx, logy, logx_err, logy_err; log means log10.
 
@@ -523,7 +553,7 @@ def xy2logxy(x, y, x_err, y_err, no_invalid_value_warning=False):
     """
 
     # Save the current error handling settings
-    old_settings = np.seterr(
+    old_settings: Any = np.seterr(
         invalid='ignore') if no_invalid_value_warning else None
 
     try:
@@ -539,14 +569,14 @@ def xy2logxy(x, y, x_err, y_err, no_invalid_value_warning=False):
     return logx, logy, logx_err, logy_err
 
 
-def get_string(k,
-               b,
-               order='xy',
-               x_name='x',
-               y_name='y',
-               k_err=None,
-               b_err=None,
-               format='.2f'):
+def get_string(k: float,
+               b: float,
+               order: str = 'xy',
+               x_name: str = 'x',
+               y_name: str = 'y',
+               k_err: float | None = None,
+               b_err: float | None = None,
+               format: str = '.2f') -> Any:
     '''
     Format a fitted line as a human-readable equation string.
 
@@ -575,7 +605,10 @@ def get_string(k,
         return f'{x_name} = {get_with_err_str(k, k_err, format=format)}{y_name} {sign} {get_with_err_str(np.abs(b), b_err, format=format)}'
 
 
-def get_with_err_str(value, err, format='.2f', err_style='pm_latex'):
+def get_with_err_str(value: float,
+                     err: float | None,
+                     format: str = '.2f',
+                     err_style: str = 'pm_latex') -> str:
     '''
     Format a value together with its error, e.g. "1.23$\\pm$0.05".
 
@@ -593,7 +626,9 @@ def get_with_err_str(value, err, format='.2f', err_style='pm_latex'):
     return f'{value:{format}}{err_str}'
 
 
-def get_err_str(err, style='pm_latex', format='.2f'):
+def get_err_str(err: float | None,
+                style: str = 'pm_latex',
+                format: str = '.2f') -> str:
     '''
     Format an error alone: '$\\pm$...' (pm_latex, default), '+/-...'
     (pm_unicode), or '(...)' (bracket); an empty string for err=None.
@@ -624,7 +659,10 @@ def get_err_str(err, style='pm_latex', format='.2f'):
     return err_str
 
 
-def get_ans_posterior(X, y, y_err=None):
+def get_ans_posterior(X: np.ndarray,
+                      y: np.ndarray,
+                      y_err: np.ndarray | None = None
+                      ) -> tuple[np.ndarray, np.ndarray]:
     '''
     Analytic Gaussian posterior of linear coefficients: beta = pinv(X^T X) X^T y.
 
@@ -654,7 +692,13 @@ def get_ans_posterior(X, y, y_err=None):
     return beta, Sigma
 
 
-def maximum_likelihood(x, y, x_err, y_err, k0=1, b0=0, sig_int0=0):
+def maximum_likelihood(x: np.ndarray,
+                       y: np.ndarray,
+                       x_err: np.ndarray,
+                       y_err: np.ndarray,
+                       k0: float = 1,
+                       b0: float = 0,
+                       sig_int0: float = 0) -> Any:
     '''
     Maximum-likelihood fit of y = k * x + b with an intrinsic scatter
     sig_int: total sigma^2 = (k x_err)^2 + y_err^2 + sig_int^2.
@@ -670,7 +714,9 @@ def maximum_likelihood(x, y, x_err, y_err, k0=1, b0=0, sig_int0=0):
     scipy OptimizeResult; soln.x is (k, b, sig_int)
     '''
 
-    def log_likelihood(theta, x, y, x_err, y_err):
+    def log_likelihood(theta: np.ndarray, x: np.ndarray, y: np.ndarray,
+                       x_err: np.ndarray,
+                       y_err: np.ndarray) -> float:
         '''
         y = kx + b
         sig = sqrt((k x_err)^2 + y_err^2 + sig_int^2)
@@ -688,15 +734,16 @@ def maximum_likelihood(x, y, x_err, y_err, k0=1, b0=0, sig_int0=0):
     return soln
 
 
-def mcmc_posterior(x,
-                   y,
-                   x_err,
-                   y_err,
-                   k_range=(-1e10, 1e10),
-                   b_range=(-1e10, 1e10),
-                   sig_int_range=(0, 1e10),
-                   emcee_kwargs=None,
-                   random_state=None):
+def mcmc_posterior(x: np.ndarray,
+                   y: np.ndarray,
+                   x_err: np.ndarray,
+                   y_err: np.ndarray,
+                   k_range: tuple[float, float] = (-1e10, 1e10),
+                   b_range: tuple[float, float] = (-1e10, 1e10),
+                   sig_int_range: tuple[float, float] = (0, 1e10),
+                   emcee_kwargs: dict[str, Any] | None = None,
+                   random_state: int | np.random.Generator | None = None
+                   ) -> emcee.EnsembleSampler:
     '''
     emcee posterior sampling of the maximum_likelihood model
     (y = k * x + b with intrinsic scatter; uniform priors over the ranges).
@@ -718,7 +765,9 @@ def mcmc_posterior(x,
     emcee EnsembleSampler after run_mcmc (use sampler.flatchain etc.)
     '''
 
-    def log_likelihood(theta, x, y, x_err, y_err):
+    def log_likelihood(theta: np.ndarray, x: np.ndarray, y: np.ndarray,
+                       x_err: np.ndarray,
+                       y_err: np.ndarray) -> float:
         '''
         y = kx + b
         sig = sqrt((k x_err)^2 + y_err^2 + sig_int^2)
@@ -728,14 +777,16 @@ def mcmc_posterior(x,
         sigma2 = np.square(k * x_err) + np.square(y_err) + np.square(sig_int)
         return -0.5 * np.sum((y - model)**2 / sigma2 + np.log(sigma2))
 
-    def log_prior(theta):
+    def log_prior(theta: np.ndarray) -> float:
         '''Uniform prior: 0.0 inside the parameter ranges, -inf outside.'''
         k, b, sig_int = theta
         return 0.0 if k_range[0] <= k <= k_range[1] and b_range[
             0] <= b <= b_range[1] and sig_int_range[
                 0] <= sig_int <= sig_int_range[1] else -np.inf
 
-    def log_probability(theta, x, y, x_err, y_err):
+    def log_probability(theta: np.ndarray, x: np.ndarray, y: np.ndarray,
+                        x_err: np.ndarray,
+                        y_err: np.ndarray) -> float:
         '''log_prior + log_likelihood; -inf where the prior forbids.'''
         lp = log_prior(theta)
         return lp + log_likelihood(theta, x, y, x_err,
@@ -768,8 +819,9 @@ def mcmc_posterior(x,
     return sampler
 
 
-def preprocess(xs):
+def preprocess(xs: list) -> list[np.ndarray]:
     '''
     allasarray + remove_bad
     '''
-    return remove_bad(all_asarray(xs))
+    arrays: Any = all_asarray(xs)
+    return cast('list[np.ndarray]', remove_bad(arrays))

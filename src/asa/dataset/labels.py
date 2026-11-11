@@ -8,6 +8,8 @@ label.
 
 from __future__ import annotations
 
+from collections.abc import ItemsView, KeysView, ValuesView
+
 OP_MAP_LABEL: dict[str, str] = {'log10': r'$\log$', 'square': ''}
 
 
@@ -18,7 +20,7 @@ class Labels:
 
     def __init__(self,
                  labels: dict[str, str] | None = None,
-                 units: dict[str, str] | None = None):
+                 units: dict[str, str] | None = None) -> None:
         '''
         Initialize the container.
 
@@ -32,15 +34,15 @@ class Labels:
         self.labels: dict[str, str] = labels if labels is not None else {}
         self.unit_labels: dict[str, str] = units if units is not None else {}
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> str:
         '''Return the display label of a name (plain dict access).'''
         return self.labels[key]
 
-    def __setitem__(self, key, value):
+    def __setitem__(self, key: str, value: str) -> None:
         '''Set the display label of a name.'''
         self.labels[key] = value
 
-    def get(self, name, with_unit=True, op_bracket='{label}') -> str:
+    def get(self, name: str, with_unit: bool = True, op_bracket: str = '{label}') -> str:
         '''
         Return the display label for a column name.
 
@@ -70,25 +72,25 @@ class Labels:
                                   op_bracket=op_bracket,
                                   op_map_label=self.OP_MAP_LABEL)
 
-    def keys(self):
+    def keys(self) -> KeysView[str]:
         '''Return the keys of the underlying labels dict.'''
         return self.labels.keys()
 
-    def values(self):
+    def values(self) -> ValuesView[str]:
         '''Return the values of the underlying labels dict.'''
         return self.labels.values()
 
-    def items(self):
+    def items(self) -> ItemsView[str, str]:
         '''Return the items of the underlying labels dict.'''
         return self.labels.items()
 
 
-def _get_label_by_name(name,
-                       labels,
-                       unit_label,
-                       space_before_unit=True,
-                       op_bracket='{label}',
-                       op_map_label=None) -> str:
+def _get_label_by_name(name: str,
+                       labels: dict[str, str],
+                       unit_label: str,
+                       space_before_unit: bool = True,
+                       op_bracket: str = '{label}',
+                       op_map_label: dict[str, str] | None = None) -> str:
     '''
     Resolve a column name to its display label.
 

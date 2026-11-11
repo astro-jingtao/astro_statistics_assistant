@@ -1,10 +1,20 @@
 """2-D map (image) plotting: an imshow wrapper with masking and percentile-based color scaling."""
 
+from __future__ import annotations
+
+import matplotlib.axes
+import matplotlib.image
 import matplotlib.pyplot as plt
 import numpy as np
 
 
-def imshow(X, *, ax=None, mask=None, pmin=None, pmax=None, **kwargs):
+def imshow(X: np.ndarray,
+           *,
+           ax: matplotlib.axes.Axes | None = None,
+           mask: np.ndarray | None = None,
+           pmin: float | None = None,
+           pmax: float | None = None,
+           **kwargs) -> matplotlib.image.AxesImage:
     """
     imshow wrapper with masking and percentile-based color scaling.
 

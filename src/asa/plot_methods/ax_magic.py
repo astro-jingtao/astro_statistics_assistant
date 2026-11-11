@@ -1,10 +1,19 @@
 """Axes-level plotting helpers: full-span band fills and reference lines (straight and power-law)."""
 
+from __future__ import annotations
+
+from typing import Any
+
+import matplotlib.axes
 import matplotlib.pyplot as plt
 import numpy as np
 
 
-def ax_fill_between(y1, y2, *, ax=None, **kwargs):
+def ax_fill_between(y1: float,
+                    y2: float,
+                    *,
+                    ax: matplotlib.axes.Axes | None = None,
+                    **kwargs) -> None:
     """
     Fill a horizontal band between y1 and y2 spanning the axes' current x-limits.
 
@@ -26,7 +35,11 @@ def ax_fill_between(y1, y2, *, ax=None, **kwargs):
     ax.set_xlim(this_xlim)
 
 
-def ax_fill_betweenx(x1, x2, *, ax=None, **kwargs):
+def ax_fill_betweenx(x1: float,
+                     x2: float,
+                     *,
+                     ax: matplotlib.axes.Axes | None = None,
+                     **kwargs) -> None:
     """
     Fill a vertical band between x1 and x2 spanning the axes' current y-limits.
 
@@ -49,14 +62,14 @@ def ax_fill_betweenx(x1, x2, *, ax=None, **kwargs):
 
 
 def plot_line(*,
-              x=None,
-              y=None,
-              p1=None,
-              p2=None,
-              k=None,
-              b=None,
-              ax=None,
-              **kwargs):
+              x: float | None = None,
+              y: float | None = None,
+              p1: tuple[Any, Any] | None = None,
+              p2: tuple[Any, Any] | None = None,
+              k: float | None = None,
+              b: float | None = None,
+              ax: matplotlib.axes.Axes | None = None,
+              **kwargs) -> None:
     """
     Plot a line on the given axes.
 
@@ -108,15 +121,15 @@ def plot_line(*,
 
 
 def plot_log_line(*,
-                  p1=None,
-                  p2=None,
-                  k=None,
-                  b=None,
-                  ax=None,
-                  range=None,
-                  N=1000,
-                  is_input_log=True,
-                  **kwargs):
+                  p1: tuple[Any, Any] | None = None,
+                  p2: tuple[Any, Any] | None = None,
+                  k: float | None = None,
+                  b: float | None = None,
+                  ax: matplotlib.axes.Axes | None = None,
+                  range: tuple[float, float] | None = None,
+                  N: int = 1000,
+                  is_input_log: bool = True,
+                  **kwargs) -> None:
     """
     Plot a power-law reference line y = 10**b * x**k on the given axes.
 

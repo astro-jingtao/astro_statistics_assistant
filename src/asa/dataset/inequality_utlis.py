@@ -6,10 +6,12 @@ bracket combinators) so BasicDataset can evaluate them into boolean
 subsamples.
 '''
 
+from __future__ import annotations
+
 import re
 
 
-def parse_inequality(inequaliyt_string):
+def parse_inequality(inequaliyt_string: str) -> list[str]:
     '''Split an inequality string into operands and comparison operators.
 
     Whitespace is removed first; the string is split on <=, >=, <, > and ==
@@ -21,7 +23,7 @@ def parse_inequality(inequaliyt_string):
     return [s for s in splitted if s != '']
 
 
-def parse_op(string):
+def parse_op(string: str) -> list[str]:
     '''Split an arithmetic expression into operands and operators.
 
     Whitespace is removed first; the string is split on +, -, *, /, ** and
@@ -32,7 +34,7 @@ def parse_op(string):
     return [s for s in splitted if s != '']
 
 
-def parse_and_or(string):
+def parse_and_or(string: str) -> list[str]:
     '''Split a combined expression into tokens on the combinators.
 
     Whitespace is removed first; the string is split on ~, &, |, [ and ]
@@ -43,7 +45,7 @@ def parse_and_or(string):
     return [s for s in splitted if s != '']
 
 
-def is_inequality(string, allow_and_or=False):
+def is_inequality(string: str, allow_and_or: bool = False) -> bool:
     '''Return True if the string contains an inequality (comparison)
     operator (<=, >=, <, > or ==).
 

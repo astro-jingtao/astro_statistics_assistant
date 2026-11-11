@@ -7,6 +7,9 @@ dataset columns by name and handling subsampling and bad-value treatment
 through _prepare_ML_data.
 '''
 
+from __future__ import annotations
+
+from typing import Any, cast
 import warnings
 
 import numpy as np
@@ -36,19 +39,20 @@ class Dataset(PlotDataset):
     # TODO: inherit the doc string of wrapped methods
 
     def get_RF_importance_bootstrap(self,
-                                    x_names,
-                                    y_name,
-                                    problem_type=None,
-                                    max_sample=None,
-                                    subsample=None,
-                                    bad_treatment='drop',
-                                    auto_balance=False,
-                                    check_res=True,
-                                    return_more=False,
-                                    N_bootstrap=10,
-                                    f_bootstrap=0.8,
-                                    random_state=None,
-                                    **kwargs):
+                                    x_names: str | list[str],
+                                    y_name: str,
+                                    problem_type: str | None = None,
+                                    max_sample: int | None = None,
+                                    subsample: str | np.ndarray | None = None,
+                                    bad_treatment: str = 'drop',
+                                    auto_balance: bool = False,
+                                    check_res: bool = True,
+                                    return_more: bool = False,
+                                    N_bootstrap: int = 10,
+                                    f_bootstrap: float = 0.8,
+                                    random_state: int | np.random.Generator
+                                    | None = None,
+                                    **kwargs: Any) -> tuple[np.ndarray, np.ndarray]:
         '''
         Repeat get_RF_importance on bootstrap resamples.
 
@@ -77,8 +81,8 @@ class Dataset(PlotDataset):
 
         rng = np.random.default_rng(random_state)
 
-        importance_list = []
-        test_score_list = []
+        importance_list: Any = []
+        test_score_list: Any = []
         for _ in range(N_bootstrap):
             # print(f'Bootstrap {i+1}/{N_bs}')
 
@@ -107,17 +111,17 @@ class Dataset(PlotDataset):
         return importance_list, test_score_list
 
     def get_RF_importance(self,
-                          x_names,
-                          y_name,
-                          problem_type=None,
-                          max_sample=None,
-                          subsample=None,
-                          bad_treatment='drop',
-                          auto_balance=False,
-                          check_res=True,
-                          return_more=False,
-                          random_state=None,
-                          **kwargs):
+                          x_names: str | list[str],
+                          y_name: str,
+                          problem_type: str | None = None,
+                          max_sample: int | None = None,
+                          subsample: str | np.ndarray | None = None,
+                          bad_treatment: str = 'drop',
+                          auto_balance: bool = False,
+                          check_res: bool = True,
+                          return_more: bool = False,
+                          random_state: int | np.random.Generator | None = None,
+                          **kwargs: Any) -> tuple:
         # TODO: auto tune hyperparameters
         # TODO: auto get label name
         '''
@@ -188,9 +192,14 @@ class Dataset(PlotDataset):
                 xs = xs[subsample]
                 y = y[subsample]
 
-        feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res = get_RF_importance(
-            xs, y, problem_type, return_more=True, random_state=rng,
-            **kwargs)
+        feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res = cast(
+            tuple[Any, ...],
+            get_RF_importance(xs,
+                              y,
+                              problem_type,
+                              return_more=True,
+                              random_state=rng,
+                              **kwargs))
 
         if check_res:
             print('Check the result:')
@@ -202,14 +211,14 @@ class Dataset(PlotDataset):
         return feature_importance, score_test
 
     def get_LDA_projection(self,
-                           x_names,
-                           y_name,
-                           n_components=2,
-                           subsample=None,
-                           bad_treatment='drop',
-                           string_format='.2f',
-                           plot=False,
-                           return_more=False):
+                           x_names: str | list[str],
+                           y_name: str,
+                           n_components: int = 2,
+                           subsample: str | np.ndarray | None = None,
+                           bad_treatment: str = 'drop',
+                           string_format: str = '.2f',
+                           plot: bool = False,
+                           return_more: bool = False) -> tuple:
         '''
         Linear discriminant analysis (LDA) projection of x_names, supervised
         by y_name.
@@ -247,7 +256,7 @@ class Dataset(PlotDataset):
                                     n_components=n_components,
                                     return_more=True)
 
-        def lda_project(X):
+        def lda_project(X: np.ndarray) -> np.ndarray:
             '''Project samples onto the LDA axes (X @ scalings_).'''
             return X @ lda.scalings_
 
@@ -262,18 +271,18 @@ class Dataset(PlotDataset):
         return axis_label_list, lda_project
 
     def search_combination_OLS(self,
-                               x_names,
-                               y_name,
-                               n_components=2,
-                               allowe_small_n=False,
-                               subsample=None,
-                               bad_treatment='drop',
-                               string_format='.2f',
-                               plot=False,
-                               metric='mse_resid',
-                               is_sigma_clip=False,
-                               sigma=3,
-                               return_more=False):
+                               x_names: str | list[str],
+                               y_name: str,
+                               n_components: int = 2,
+                               allowe_small_n: bool = False,
+                               subsample: str | np.ndarray | None = None,
+                               bad_treatment: str = 'drop',
+                               string_format: str = '.2f',
+                               plot: bool = False,
+                               metric: str = 'mse_resid',
+                               is_sigma_clip: bool = False,
+                               sigma: float = 3,
+                               return_more: bool = False) -> tuple:
         '''
         Search the best OLS linear combination of x_names for y_name.
 
@@ -353,24 +362,25 @@ class Dataset(PlotDataset):
         return best_string, best_combination, best_results
 
     def search_combination_RF(self,
-                              x_names,
-                              y_name,
-                              n_components=2,
-                              problem_type=None,
-                              allowe_small_n=False,
-                              subsample=None,
-                              bad_treatment='drop',
-                              auto_balance=False,
-                              max_sample=None,
-                              plot=False,
-                              metric=None,
-                              return_more=False,
-                              CVS_method='grid',
-                              param_grid='basic',
-                              param_distributions=None,
-                              drop_estimator=False,
-                              CVS_kwargs=None,
-                              random_state=None):
+                              x_names: str | list[str],
+                              y_name: str,
+                              n_components: int = 2,
+                              problem_type: str | None = None,
+                              allowe_small_n: bool = False,
+                              subsample: str | np.ndarray | None = None,
+                              bad_treatment: str = 'drop',
+                              auto_balance: bool = False,
+                              max_sample: int | None = None,
+                              plot: bool = False,
+                              metric: str | None = None,
+                              return_more: bool = False,
+                              CVS_method: str = 'grid',
+                              param_grid: Any = 'basic',
+                              param_distributions: Any = None,
+                              drop_estimator: bool = False,
+                              CVS_kwargs: dict | None = None,
+                              random_state: int | np.random.Generator
+                              | None = None) -> tuple:
         '''
         Search the best random-forest combination of x_names for y_name.
 
@@ -495,15 +505,17 @@ class Dataset(PlotDataset):
                                                        with_unit=False)
         return best_string, best_combination, best_results
 
-    def _prepare_ML_data(self, x_names, y_name, subsample, bad_treatment):
+    def _prepare_ML_data(self, x_names: str | list[str], y_name: str,
+                         subsample: str | np.ndarray | None,
+                         bad_treatment: str) -> tuple:
         '''Extract the x/y columns by name, apply the subsample and drop rows
         with bad (NaN/Inf) values. Warns when y_name is in x_names and
         converts a bool y to int; only bad_treatment='drop' is implemented.'''
         x_names = string_to_list(x_names)
         if y_name in x_names:
             warnings.warn(f'y_name: {y_name} is in x_names: {x_names}')
-        xs = self.get_data_by_names(x_names)
-        y = self.get_data_by_name(y_name)
+        xs: Any = self.get_data_by_names(x_names)
+        y: Any = self.get_data_by_name(y_name)
         _subsample = self.get_subsample(subsample)
         xs = xs[_subsample]
         y = y[_subsample]
@@ -520,7 +532,7 @@ class Dataset(PlotDataset):
         return xs, y
 
 
-def guess_problem_type(y):
+def guess_problem_type(y: np.ndarray) -> str:
     '''Guess the ML problem type from the dtype of y.
 
     Returns 'regression' for float-like y and 'classification' for int-
