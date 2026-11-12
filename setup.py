@@ -6,7 +6,7 @@ setup(
     name="asa",
     version="1.0",
     author="Tao Jing, Qinglin Ma",
-    author_email="jingt20@mails.tsinghua.edu.cn",
+    author_email="tao.jing.astro@gmail.com",
     description="astro statistic assistant",
     package_dir={"": "src"},
     packages=find_packages(where="src"),
