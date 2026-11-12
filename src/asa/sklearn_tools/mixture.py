@@ -82,6 +82,7 @@ class GaussianMixture(SK_GaussianMixture):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            The input samples weighted by the responsibilities.
 
         log_resp : array-like of shape (n_samples, n_components)
             Logarithm of the posterior probabilities (or responsibilities) of

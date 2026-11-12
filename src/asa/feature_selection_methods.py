@@ -58,6 +58,7 @@ def search_combination_OLS(X: Any,
             return results.rsquared
         if metric == 'bic':
             return results.bic
+        return None
 
     if metric in ['mse_resid', 'bic']:
         rank_scaler = 1

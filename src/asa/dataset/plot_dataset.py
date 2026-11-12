@@ -124,12 +124,11 @@ class PlotDataset(BasicDataset):
                                 xlim, ylim)
 
         for arg_key in ['errorbar_kwargs', 'fbetween_kwargs', 'plot_kwargs']:
-            if arg_key in kwargs:
-                if 'label' in kwargs[arg_key]:
-                    if legend_kwargs is None:
-                        legend_kwargs = {}
-                    ax.legend(**legend_kwargs)
-                    break
+            if arg_key in kwargs and 'label' in kwargs[arg_key]:
+                if legend_kwargs is None:
+                    legend_kwargs = {}
+                ax.legend(**legend_kwargs)
+                break
 
     def _heatmap(self,
                  x_name: str,
@@ -646,7 +645,7 @@ class PlotDataset(BasicDataset):
         Plot trend panels for the given x/y column names.
 
         broadcast: bool
-            If True, plot all x × y combinations (plot_xygeneral).
+            If True, plot all x-by-y combinations (plot_xygeneral).
             If False, plot consecutive (x, y) pairs
             (plot_xygeneral_no_broadcast).
 
@@ -772,7 +771,7 @@ class PlotDataset(BasicDataset):
         Plot scatter panels for the given x/y column names.
 
         broadcast: bool
-            If True, plot all x × y combinations (plot_xygeneral).
+            If True, plot all x-by-y combinations (plot_xygeneral).
             If False, plot consecutive (x, y) pairs
             (plot_xygeneral_no_broadcast).
 
@@ -810,7 +809,7 @@ class PlotDataset(BasicDataset):
         Plot heatmap panels for the given x/y column names.
 
         broadcast: bool
-            If True, plot all x × y combinations (plot_xygeneral).
+            If True, plot all x-by-y combinations (plot_xygeneral).
             If False, plot consecutive (x, y) pairs
             (plot_xygeneral_no_broadcast).
 
@@ -848,7 +847,7 @@ class PlotDataset(BasicDataset):
         Plot sample-to-point panels for the given x/y column names.
 
         broadcast: bool
-            If True, plot all x × y combinations (plot_xygeneral).
+            If True, plot all x-by-y combinations (plot_xygeneral).
             If False, plot consecutive (x, y) pairs
             (plot_xygeneral_no_broadcast).
 

@@ -136,14 +136,20 @@ def broadcast_arrays(*args: np.ndarray) -> list[np.ndarray]:
     """
     Broadcasts any number of arrays against each other.
 
-    Parameters:
-    - *args: array-like - The arrays to broadcast.
+    Parameters
+    ----------
+    *args : array-like
+        The arrays to broadcast.
 
-    Returns:
-    - broadcasted_arrays: list - The broadcasted arrays.
+    Returns
+    -------
+    broadcasted_arrays : list
+        The broadcasted arrays.
 
-    Notes:
-    Different `np.broadcast_arrays`, which do not support broadcast (n, ) to (n, m)
+    Notes
+    -----
+    Different from `np.broadcast_arrays`, which does not support
+    broadcasting (n,) to (n, m).
     """
     if len(args) == 0:
         return []

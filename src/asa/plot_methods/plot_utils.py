@@ -21,17 +21,25 @@ def xy2ij_imshow(x: np.ndarray,
     """
     Convert x, y coordinates to the index of the image.
 
-    Parameters:
-    - x: array-like - The x-coordinate of the points.
-    - y: array-like - The y-coordinate of the points.
-    - img_shape: array-like - The shape of the image.
-    - extent: array-like - The extent of the image.
-    - origin: str - The origin of the image.
+    Parameters
+    ----------
+    x : array-like
+        The x-coordinate of the points.
+    y : array-like
+        The y-coordinate of the points.
+    img_shape : tuple of int
+        The shape of the image.
+    extent : tuple of float
+        The extent of the image, (xmin, xmax, ymin, ymax).
+    origin : str
+        The origin of the image, 'upper' or 'lower' as in `imshow`.
 
-    Returns:
-    - i: array-like - The first index of the image.
-    - j: array-like - The second index of the image.
-
+    Returns
+    -------
+    i : int
+        The first index of the image.
+    j : int
+        The second index of the image.
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -68,20 +76,33 @@ def get_subplots(nrows: int,
     given as one value per gap, implemented by interleaving spacer columns
     (rows) in the underlying GridSpec.
 
-    Parameters:
-    - nrows: int - Number of subplot rows.
-    - ncols: int - Number of subplot columns.
-    - squeeze: bool - If True (default), squeeze the returned axes array as `plt.subplots` does.
-    - left, right, bottom, top: float, optional - Figure margins passed to GridSpec.
-    - wspaces: float or list, optional - Width(s) of the gaps between adjacent columns, in the same units as `width_ratios`. Default is 0.2 for every gap.
-    - hspaces: float or list, optional - Height(s) of the gaps between adjacent rows, in the same units as `height_ratios`. Default is 0.2 for every gap.
-    - height_ratios: list, optional - Relative heights of the subplot rows. Default is equal heights.
-    - width_ratios: list, optional - Relative widths of the subplot columns. Default is equal widths.
-    - **fig_kwargs: dict - Additional keyword arguments passed to `plt.figure`.
+    Parameters
+    ----------
+    nrows : int
+        Number of subplot rows.
+    ncols : int
+        Number of subplot columns.
+    squeeze : bool
+        If True (default), squeeze the returned axes array as `plt.subplots` does.
+    left, right, bottom, top : float, optional
+        Figure margins passed to GridSpec.
+    wspaces : float or list, optional
+        Width(s) of the gaps between adjacent columns, in the same units as `width_ratios`. Default is 0.2 for every gap.
+    hspaces : float or list, optional
+        Height(s) of the gaps between adjacent rows, in the same units as `height_ratios`. Default is 0.2 for every gap.
+    height_ratios : list, optional
+        Relative heights of the subplot rows. Default is equal heights.
+    width_ratios : list, optional
+        Relative widths of the subplot columns. Default is equal widths.
+    **fig_kwargs : dict
+        Additional keyword arguments passed to `plt.figure`.
 
-    Returns:
-    - fig: matplotlib.figure.Figure - The created figure.
-    - axes: numpy.ndarray - The axes objects; squeezed if `squeeze` is True.
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The created figure.
+    axes : numpy.ndarray
+        The axes objects; squeezed if `squeeze` is True.
     """
     if wspaces is None:
         wspaces = [0.2] * (ncols - 1)
@@ -143,18 +164,29 @@ def split_ax(ax: matplotlib.axes.Axes,
     The new axes are added to the same figure at the position of `ax`; the
     original `ax` stays in place and is turned off if `ax_off` is True.
 
-    Parameters:
-    - ax: matplotlib.axes.Axes - The axes to split.
-    - nrows: int - Number of rows of the new grid.
-    - ncols: int - Number of columns of the new grid.
-    - ax_off: bool - If True (default), turn off the original axes after the split.
-    - wspace: float, optional - Spacing between the new columns, passed to GridSpecFromSubplotSpec.
-    - hspace: float, optional - Spacing between the new rows, passed to GridSpecFromSubplotSpec.
-    - height_ratios: list, optional - Relative heights of the new rows.
-    - width_ratios: list, optional - Relative widths of the new columns.
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes to split.
+    nrows : int
+        Number of rows of the new grid.
+    ncols : int
+        Number of columns of the new grid.
+    ax_off : bool
+        If True (default), turn off the original axes after the split.
+    wspace : float, optional
+        Spacing between the new columns, passed to GridSpecFromSubplotSpec.
+    hspace : float, optional
+        Spacing between the new rows, passed to GridSpecFromSubplotSpec.
+    height_ratios : list, optional
+        Relative heights of the new rows.
+    width_ratios : list, optional
+        Relative widths of the new columns.
 
-    Returns:
-    - axes: numpy.ndarray - The new axes, reshaped to (nrows, ncols) and squeezed.
+    Returns
+    -------
+    axes : numpy.ndarray
+        The new axes, reshaped to (nrows, ncols) and squeezed.
     """
     sub_sub_gridspec = gridspec.GridSpecFromSubplotSpec(
         nrows,
@@ -166,11 +198,11 @@ def split_ax(ax: matplotlib.axes.Axes,
         height_ratios=height_ratios,
         width_ratios=width_ratios)
 
-    axes = []
-
-    for i in range(nrows):
-        for j in range(ncols):
-            axes.append(ax.figure.add_subplot(sub_sub_gridspec[i, j]))
+    axes = [
+        ax.figure.add_subplot(sub_sub_gridspec[i, j])
+        for i in range(nrows)
+        for j in range(ncols)
+    ]
 
     if ax_off:
         ax.axis('off')
@@ -293,15 +325,24 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
     """
     Apply jittering to x according to the given strategy.
 
-    Parameters:
-    - x: array-like - The values to jitter.
-    - jitter: None, Jitter, or tuple - None returns x unchanged; a Jitter instance is used directly; a tuple ('gaussian'|'uniform'|'fixed', param) selects the matching strategy with scale/offset = param.
+    Parameters
+    ----------
+    x : array-like
+        The values to jitter.
+    jitter : None, Jitter, or tuple
+        None returns x unchanged; a Jitter instance is used directly; a tuple
+        ('gaussian'|'uniform'|'fixed', param) selects the matching strategy
+        with scale/offset = param.
 
-    Returns:
-    - array-like - The jittered values.
+    Returns
+    -------
+    array-like
+        The jittered values.
 
-    Raises:
-    - ValueError: If the tuple jitter type is none of 'gaussian', 'uniform', 'fixed'.
+    Raises
+    ------
+    ValueError
+        If the tuple jitter type is none of 'gaussian', 'uniform', 'fixed'.
     """
     if jitter is None:
         return x

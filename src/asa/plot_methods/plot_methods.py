@@ -70,6 +70,10 @@ def plot_trend(x: np.ndarray,
     bins : int, optional
         The number of bins to use for the histogram. Default is 20.
 
+    quantile : bool, optional
+        If True, bin x in quantiles (equal-population bins) instead of
+        equal-width bins. Default is False.
+
     x_method : str, optional
         Method to calculate statistics for x bins. Options are:
         'center' (default), 'mean', 'median'.
@@ -275,6 +279,7 @@ def plot_trend(x: np.ndarray,
             raise ValueError(f"{fbetween_bad_policy} is not supported")
 
         ax.fill_between(_x_bin, _fbt_low, _fbt_up, **fbetween_kwargs)
+    return None
 
 
 def _trend_get_y_statistic(method: str | None, args: Any) -> tuple[list[str], Any]:
@@ -380,9 +385,9 @@ def _trend_interval(ax: matplotlib.axes.Axes,
                                                  color=color,
                                                  linestyle="")
 
-            for i, (this_x, this_y, this_xerr_low, this_xerr_up, this_yerr_low,
-                    this_yerr_up) in enumerate(zip(x_bin, y_bin, *xerr,
-                                                   *yerr)):
+            for _i, (this_x, this_y, this_xerr_low, this_xerr_up, this_yerr_low,
+                     this_yerr_up) in enumerate(zip(x_bin, y_bin, *xerr,
+                                                    *yerr)):
                 if ~np.any(
                         flag_bad(cast(np.ndarray, [
                             this_x, this_y, this_xerr_low, this_xerr_up,
@@ -640,6 +645,12 @@ def plot_corner(xs: np.ndarray,
        `scipy.ndimage.gaussian_filter` to smooth the 2-D and 1-D histograms
        respectively. If `None` (default), no smoothing is applied.
 
+    kde_smooth : bool
+        If True, each 2-D panel density is estimated with `scipy.stats.gaussian_kde` evaluated on the bin grid instead of the binned histogram; cannot be combined with `smooth`.
+
+    kde_smooth1d : bool
+        If True, each 1-D histogram is drawn as a `gaussian_kde` curve evaluated at the bin centers instead of a stepped histogram; cannot be combined with `smooth1d`.
+
     labels : iterable (ndim,)
         A list of names for the dimensions. If a ``xs`` is a
         ``pandas.DataFrame``, labels will default to column names.
@@ -707,6 +718,15 @@ def plot_corner(xs: np.ndarray,
 
     hist_kwargs : dict
         Any extra keyword arguments to send to the 1-D histogram plots.
+
+    dpi : int or None
+        DPI passed to `matplotlib.pyplot.subplots` when creating a new figure; ignored if `fig` is provided.
+
+    plot_add : Callable or None
+        Optional callback `plot_add(y, x, ax=ax, i=i, j=j)` invoked before each off-diagonal panel is drawn, to overplot extra content on that `Axes`.
+
+    plot_add_1d : Callable or None
+        Optional callback `plot_add_1d(x, ax, i=i, bins=bins_1d, weights=weights, range=rng)` invoked before each 1-D histogram; a numeric return value is used as an additional y-max when scaling the diagonal axes.
 
     **hist2d_kwargs
         Any remaining keyword arguments are sent to `corner.hist2d` to generate
@@ -781,12 +801,19 @@ def plot_contour(x: np.ndarray,
     y : array_like[nsamples,]
        The samples.
 
+    bins : int or array_like, optional
+       The number of bins for the 2-D histogram, either a fixed value for
+       both axes or [nx, ny]. Default is 20.
+
     range: array_like[2, 2] or string
        ([x_min, x_max], [y_min, y_max]), if not 'auto'
        The range is automatically determined according to quantile specified by auto_p, if 'auto'
        default: 'auto'
 
-    kde_smooth: if use kde smooth
+    kde_smooth : bool, optional
+       If True, the panel density is estimated with `scipy.stats.gaussian_kde`
+       evaluated on the bin grid instead of the binned histogram. Default is
+       False.
 
     auto_p: array_like[2, 2] or string
        Used to generate range if range == 'auto'
@@ -944,32 +971,31 @@ def plot_sample_to_point(x: np.ndarray,
     """
     The function to summarize a sample to a point and then plot it
 
-    Parameters:
-    - x: array-like
+    Parameters
+    ----------
+    x : array-like
         The x-coordinates of the sample.
-    - y: array-like
+    y : array-like
         The y-coordinates of the sample.
-    - ax: matplotlib.axes.Axes, optional
+    ax : matplotlib.axes.Axes, optional
         The axes on which to plot the summarized point. If not provided, the current axes will be used.
-    - weights: array-like, optional
+    weights : array-like, optional
         An array of weights associated with each data point. If not provided, all data points are assumed to have equal weight.
-    - ddof: int, optional
+    ddof : int, optional
         The delta degrees of freedom used in the calculation of standard deviation. Default is 0.
-    - center_type: str, optional
+    center_type : str, optional
         The method used to calculate the center point. Can be either 'mean' or 'median'. Default is 'mean'.
-    - error_type: str, optional
+    error_type : str, optional
         The method used to calculate the error bars. Can be 'std', 'std_mean', or 'quantile'. Default is 'std'.
-    - quantiles: array-like, optional
-        The quantiles used to calculate the error bars when error_type is 'quantile'. Default is None.
-    - errorbar_kwargs: dict, optional
+    quantiles : array-like, optional
+        The quantiles used to calculate the error bars when error_type is 'quantile'. Default is None, which uses [0.16, 0.84].
+    errorbar_kwargs : dict, optional
         Additional keyword arguments to be passed to the errorbar function.
 
-    Raises:
-    - ValueError: If center_type or error_type is not one of the specified options.
-
-    Returns:
-    - None
-
+    Raises
+    ------
+    ValueError
+        If center_type or error_type is not one of the specified options.
     """
     if ax is None:
         ax = plt.gca()
@@ -1034,23 +1060,40 @@ def plot_errorbar(x: np.ndarray,
     """
     Plot error bars with color coding based on a third variable 'c'.
 
-    Parameters:
-        x : array-like
-            The x-coordinates.
-        y : array-like
-            The y-coordinates.
-        c : array-like, optional
-            The values used to color the error bars. If None, the error bars will not be color-coded.
-        cmap : str or Colormap, optional
-            The colormap used to map the 'c' values to colors. Default is 'viridis'.
-        with_colorbar : bool, optional
-            Whether to display a colorbar next to the plot. Default is False.
-        **kwargs : additional arguments
-            Additional arguments to pass to plt.errorbar.
+    Parameters
+    ----------
+    x : array-like
+        The x-coordinates.
+    y : array-like
+        The y-coordinates.
+    xerr, yerr : array-like or list, optional
+        The error bar sizes; with color coding each entry is applied to the
+        matching point. Default is None (no error bars).
+    c : array-like, optional
+        The values used to color the error bars. If None, the error bars are
+        drawn in a single `ax.errorbar` call without color coding.
+    ax : matplotlib.axes.Axes, optional
+        The axes to plot on. If None, uses the current axes.
+    vmin, vmax : float, optional
+        The data range the color mapping covers; default to `c.min()` and
+        `c.max()`.
+    cmap : str or Colormap, optional
+        The colormap used to map the 'c' values to colors; default is
+        `plt.rcParams['image.cmap']`.
+    norm : Normalize or str, optional
+        The normalization mapping `c` to [0, 1]; a string names a matplotlib
+        scale; default is a linear `plt.Normalize(vmin, vmax)`.
+    with_colorbar : bool, optional
+        Whether to display a colorbar next to the plot. Default is False.
+    **kwargs : dict
+        Additional arguments passed to `ax.errorbar`; a 'color' entry is
+        overridden by the 'c' color coding.
 
-    Returns:
-        matplotlib.cm.ScalarMappable
-            A ScalarMappable object that can be used to create a colorbar.
+    Returns
+    -------
+    matplotlib.container.ErrorbarContainer or tuple
+        The errorbar container when `c` is None; otherwise `(ax, sm)`, where
+        `sm` is the `ScalarMappable` carrying the color mapping.
     """
     if ax is None:
         ax = plt.gca()
@@ -1183,10 +1226,13 @@ def plot_confusion_matrix(y_A: np.ndarray,
         热力图 colormap
     figsize : tuple, optional
         画布大小
+    ax : matplotlib.axes.Axes, optional
+        画图的坐标轴；若为 None 则使用当前坐标轴
 
     Returns
     -------
-    fig, ax
+    ax : matplotlib.axes.Axes
+        画了混淆矩阵的坐标轴
     """
     if ax is None:
         ax = plt.gca()
@@ -1198,10 +1244,8 @@ def plot_confusion_matrix(y_A: np.ndarray,
     if labels is None:
         labels = [f'C{i}' for i in range(n)]
 
-    
-
     # 1. 热力图
-    im = ax.imshow(cm_joint, cmap=cmap, aspect='auto')
+    ax.imshow(cm_joint, cmap=cmap, aspect='auto')
 
     # 计算行列求和百分比
     col_sum = cm_joint.sum(axis=0)  # 每列求和

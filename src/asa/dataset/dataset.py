@@ -181,16 +181,15 @@ class Dataset(PlotDataset):
                 raise ValueError('auto_balance only works for classification')
             xs, y = balance_class(xs, y, random_state=rng)
 
-        if max_sample is not None:
-            if xs.shape[0] > max_sample:
-                print(
-                    f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
-                )
-                subsample = rng.choice(xs.shape[0],
-                                       max_sample,
-                                       replace=False)
-                xs = xs[subsample]
-                y = y[subsample]
+        if max_sample is not None and xs.shape[0] > max_sample:
+            print(
+                f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
+            )
+            subsample = rng.choice(xs.shape[0],
+                                   max_sample,
+                                   replace=False)
+            xs = xs[subsample]
+            y = y[subsample]
 
         feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res = cast(
             tuple[Any, ...],
@@ -447,16 +446,15 @@ class Dataset(PlotDataset):
                 raise ValueError('auto_balance only works for classification')
             xs, y = balance_class(xs, y, random_state=rng)
 
-        if max_sample is not None:
-            if xs.shape[0] > max_sample:
-                print(
-                    f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
-                )
-                subsample = rng.choice(xs.shape[0],
-                                       max_sample,
-                                       replace=False)
-                xs = xs[subsample]
-                y = y[subsample]
+        if max_sample is not None and xs.shape[0] > max_sample:
+            print(
+                f'Randomly select {max_sample} samples from {xs.shape[0]} samples'
+            )
+            subsample = rng.choice(xs.shape[0],
+                                   max_sample,
+                                   replace=False)
+            xs = xs[subsample]
+            y = y[subsample]
 
         if problem_type == 'classification':
             if metric is None:
@@ -513,7 +511,9 @@ class Dataset(PlotDataset):
         converts a bool y to int; only bad_treatment='drop' is implemented.'''
         x_names = string_to_list(x_names)
         if y_name in x_names:
-            warnings.warn(f'y_name: {y_name} is in x_names: {x_names}')
+            warnings.warn(
+                f'y_name: {y_name} is in x_names: {x_names}',
+                stacklevel=2)
         xs: Any = self.get_data_by_names(x_names)
         y: Any = self.get_data_by_name(y_name)
         _subsample = self.get_subsample(subsample)

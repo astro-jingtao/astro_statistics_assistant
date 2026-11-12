@@ -52,6 +52,8 @@ from scipy.stats import gaussian_kde
 
 __all__ = ["corner", "hist2d", "quantile"]
 
+logger = logging.getLogger(__name__)
+
 
 def corner(xs: Any,
            bins: Any = 20,
@@ -118,6 +120,12 @@ def corner(xs: Any,
        `scipy.ndimage.gaussian_filter` to smooth the 2-D and 1-D histograms
        respectively. If `None` (default), no smoothing is applied.
 
+    kde_smooth : bool
+        If True, each 2-D panel density is estimated with `scipy.stats.gaussian_kde` evaluated on the bin grid instead of the binned histogram; cannot be combined with `smooth`.
+
+    kde_smooth1d : bool
+        If True, each 1-D histogram is drawn as a `gaussian_kde` curve evaluated at the bin centers instead of a stepped histogram; cannot be combined with `smooth1d`.
+
     labels : iterable (ndim,)
         A list of names for the dimensions. If a ``xs`` is a
         ``pandas.DataFrame``, labels will default to column names.
@@ -183,8 +191,17 @@ def corner(xs: Any,
     fig : matplotlib.Figure
         Overplot onto the provided figure object.
 
+    dpi : int or None
+        DPI passed to `matplotlib.pyplot.subplots` when creating a new figure; ignored if `fig` is provided.
+
     hist_kwargs : dict
         Any extra keyword arguments to send to the 1-D histogram plots.
+
+    plot_add : Callable or None
+        Optional callback `plot_add(y, x, ax=ax, i=i, j=j)` invoked before each off-diagonal panel is drawn, to overplot extra content on that `Axes`.
+
+    plot_add_1d : Callable or None
+        Optional callback `plot_add_1d(x, ax, i=i, bins=bins_1d, weights=weights, range=rng)` invoked before each 1-D histogram; a numeric return value is used as an additional y-max when scaling the diagonal axes.
 
     **hist2d_kwargs
         Any remaining keyword arguments are sent to `corner.hist2d` to generate
@@ -226,8 +243,8 @@ def corner(xs: Any,
     # Parse the parameter ranges.
     if range is None:
         if "extents" in hist2d_kwargs:
-            logging.warning("Deprecated keyword argument 'extents'. "
-                            "Use 'range' instead.")
+            logger.warning("Deprecated keyword argument 'extents'. "
+                           "Use 'range' instead.")
             range = hist2d_kwargs.pop("extents")
         else:
             range = [[x[x_good].min(), x[x_good].max()]
@@ -237,9 +254,9 @@ def corner(xs: Any,
             if np.any(m):
                 raise ValueError(
                     ("It looks like the parameter(s) in "
-                     "column(s) {0} have no dynamic range. "
+                     "column(s) {} have no dynamic range. "
                      "Please provide a `range` argument.").format(", ".join(
-                         map("{0}".format,
+                         map("{}".format,
                              np.arange(len(m))[m]))))
     elif range == 'auto':
         range = [[np.percentile(x[x_good], 1),
@@ -250,18 +267,17 @@ def corner(xs: Any,
         if np.any(m):
             raise ValueError(
                 ("It looks like the parameter(s) in "
-                 "column(s) {0} have no dynamic range. "
+                 "column(s) {} have no dynamic range. "
                  "Please provide a `range` argument.").format(", ".join(
-                     map("{0}".format,
+                     map("{}".format,
                          np.arange(len(m))[m]))))
     else:
         # If any of the extents are percentiles, convert them to ranges.
         # Also make sure it's a normal list.
         range = list(range)
         for i, _ in enumerate(range):
-            try:
-                _, _ = range[i]
-            except TypeError:
+            # a scalar entry is a symmetric quantile width, not a (low, high) pair
+            if np.isscalar(range[i]):
                 q = [0.5 - 0.5 * range[i], 0.5 + 0.5 * range[i]]
                 range[i] = quantile(xs[i], q, weights=weights)
 
@@ -273,13 +289,14 @@ def corner(xs: Any,
         bins = [int(bins) for _ in range]
     except TypeError:
         if len(bins) != len(range):
-            raise ValueError("Dimension mismatch between bins and range")
+            raise ValueError(
+                "Dimension mismatch between bins and range") from None
     try:
         hist_bin_factor = [float(hist_bin_factor) for _ in range]
     except TypeError:
         if len(hist_bin_factor) != len(range):
             raise ValueError("Dimension mismatch between hist_bin_factor and "
-                             "range")
+                             "range") from None
 
     # Some magic numbers for pretty axis layout.
     K = len(xs)
@@ -303,9 +320,9 @@ def corner(xs: Any,
     else:
         try:
             axes = np.array(fig.axes).reshape((K, K))
-        except:
+        except Exception as err:
             raise ValueError(f"Provided figure has {len(fig.axes)} axes, but data has "
-                             f"dimensions K={K}")
+                             f"dimensions K={K}") from err
 
     # Format the figure.
     lb = lbdim / dim
@@ -331,12 +348,14 @@ def corner(xs: Any,
     if NO_1D_SMOOTH:
         hist_kwargs["histtype"] = hist_kwargs.get("histtype", "step")
 
-    for i, x in enumerate(xs):
+    for i, x_col in enumerate(xs):
         x_good = xs_good[i]
 
         # Deal with masked arrays.
-        if hasattr(x, "compressed"):
-            x = x[x_good].compressed()
+        if hasattr(x_col, "compressed"):
+            x = x_col[x_good].compressed()
+        else:
+            x = x_col
 
         if reverse:
             ax = axes[K - i - 1, K - i - 1]
@@ -450,13 +469,13 @@ def corner(xs: Any,
         if i < K - 1:
             if top_ticks:
                 ax.xaxis.set_ticks_position("top")
-                [l.set_rotation(45) for l in ax.get_xticklabels()]
+                [ticklabel.set_rotation(45) for ticklabel in ax.get_xticklabels()]
             else:
                 ax.set_xticklabels([])
         else:
             if reverse:
                 ax.xaxis.tick_top()
-            [l.set_rotation(45) for l in ax.get_xticklabels()]
+            [ticklabel.set_rotation(45) for ticklabel in ax.get_xticklabels()]
             if labels is not None:
                 if reverse:
                     ax.set_title(labels[i], y=1.25, **label_kwargs)
@@ -467,7 +486,7 @@ def corner(xs: Any,
             ax.xaxis.set_major_formatter(
                 ScalarFormatter(useMathText=use_math_text))
 
-        for j, y in enumerate(xs):
+        for j, y_col in enumerate(xs):
             if reverse:
                 ax = axes[K - i - 1, K - j - 1]
             else:
@@ -481,8 +500,10 @@ def corner(xs: Any,
                 continue
 
             # Deal with masked arrays.
-            if hasattr(y, "compressed"):
-                y = y.compressed()
+            if hasattr(y_col, "compressed"):
+                y = y_col.compressed()
+            else:
+                y = y_col
 
             if plot_add is not None:
                 plot_add(y, x, ax=ax, i=i, j=j)
@@ -520,7 +541,7 @@ def corner(xs: Any,
             else:
                 if reverse:
                     ax.xaxis.tick_top()
-                [l.set_rotation(45) for l in ax.get_xticklabels()]
+                [ticklabel.set_rotation(45) for ticklabel in ax.get_xticklabels()]
                 if labels is not None:
                     ax.set_xlabel(labels[j], **label_kwargs)
                     if reverse:
@@ -537,7 +558,7 @@ def corner(xs: Any,
             else:
                 if reverse:
                     ax.yaxis.tick_right()
-                [l.set_rotation(45) for l in ax.get_yticklabels()]
+                [ticklabel.set_rotation(45) for ticklabel in ax.get_yticklabels()]
                 if labels is not None:
                     if reverse:
                         ax.set_ylabel(labels[i], rotation=-90, **label_kwargs)
@@ -658,12 +679,16 @@ def hist2d(x: np.ndarray,
     y : array_like[nsamples,]
        The samples.
 
+    bins : int or array_like
+        Bin specification passed to `numpy.histogram2d`: an int for equal-sized bins in both dimensions, or a `[nx, ny]` sequence of per-axis bin counts/edges; with `kde_smooth` it only defines the evaluation grid.
+
     range: array_like[2, 2] or string
        ([x_min, x_max], [y_min, y_max]), if not 'auto'
        The range is automatically determined according to quantile specified by auto_p, if 'auto'
        default: 'auto'
 
-    kde_smooth: if use kde smooth
+    kde_smooth : bool
+        If True, the 2-D density is estimated with `scipy.stats.gaussian_kde` evaluated on the bin-center grid instead of the binned histogram; cannot be combined with `smooth`.
 
     auto_p: array_like[2, 2] or string
        Used to generate range if range == 'auto'
@@ -723,6 +748,9 @@ def hist2d(x: np.ndarray,
         Any additional keyword arguments to pass to the `pcolor` method when
         adding the density colormap.
 
+    **kwargs
+        Additional keyword arguments, accepted for compatibility (e.g. extra keywords forwarded from `corner`) but currently unused.
+
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -770,7 +798,7 @@ def hist2d(x: np.ndarray,
     # This "color map" is the list of colors for the contour levels if the
     # contours are filled.
     rgba_color: Any = colorConverter.to_rgba(color)
-    contour_cmap = [list(rgba_color) for l in levels] + [rgba_color]
+    contour_cmap = [list(rgba_color) for level in levels] + [rgba_color]
     for i, _l in enumerate(levels):
         contour_cmap[i][-1] *= float(i) / (len(levels) + 1)
 
@@ -828,7 +856,7 @@ def hist2d(x: np.ndarray,
         V.sort()
         m = np.diff(V) == 0
         if np.any(m) and not quiet:
-            logging.warning("Too few points to create valid contours")
+            logger.warning("Too few points to create valid contours")
         
         V = deduplicate(V, max_dx=np.max(H) - np.min(H))
 

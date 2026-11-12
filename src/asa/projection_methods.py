@@ -9,7 +9,6 @@ from scipy import linalg
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 
-
 def get_LDA_projection(x: np.ndarray,
                        y: np.ndarray,
                        n_components: int = 1,

@@ -3,7 +3,7 @@ import pytest
 from sklearn.datasets import make_classification, make_regression
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
-import asa.sklearn_tools.auto_tune as auto_tune
+from asa.sklearn_tools import auto_tune
 from asa.sklearn_tools.auto_tune import get_RF_CVS
 
 

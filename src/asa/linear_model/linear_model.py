@@ -86,6 +86,7 @@ def get_OLS_bs(x: np.ndarray,
     Parameters
     ----------
     x, y: ndarray with shape (N, )
+        data pairs; each resample draws a common index subset of both
     bs_N: float or int
         if < 1, the fraction of points per resample; if >= 1, the per-resample point count
     bs_times: int
@@ -189,7 +190,9 @@ def get_OLS_nd(X: np.ndarray,
     Parameters
     ----------
     X: ndarray with shape (N, p)
+        design matrix; a constant column is added internally
     y: ndarray with shape (N, )
+        response vector paired with the rows of X
 
     Returns
     -------
@@ -288,6 +291,7 @@ def get_ODR(x: np.ndarray,
     Parameters
     ----------
     x, y: ndarray with shape (N, )
+        data pairs fitted by the orthogonal regression
     x_err, y_err: ndarray with shape (N, ), optional
         measurement errors setting the per-axis weights 1 / err^2
     return_res: bool
@@ -543,6 +547,8 @@ def xy2logxy(x: np.ndarray,
     Parameters
     ----------
     x, y, x_err, y_err : array_like
+        values and their measurement errors; each error propagates as
+        err / (value * ln(10))
 
     no_invalid_value_warning : bool, optional
         If True, suppress RuntimeWarning: invalid value encountered in log10.
@@ -604,6 +610,8 @@ def get_string(k: float,
     if order == 'yx':
         return f'{x_name} = {get_with_err_str(k, k_err, format=format)}{y_name} {sign} {get_with_err_str(np.abs(b), b_err, format=format)}'
 
+    return None
+
 
 def get_with_err_str(value: float,
                      err: float | None,
@@ -615,6 +623,7 @@ def get_with_err_str(value: float,
     Parameters
     ----------
     value: float
+        value rendered with the given float format specifier
     err: float or None
         None renders the bare value
     format: str
@@ -636,6 +645,7 @@ def get_err_str(err: float | None,
     Parameters
     ----------
     err: float or None
+        error to format; None produces an empty string
     style: str
         one of 'pm_latex', 'pm_unicode', 'bracket'
     format: str
@@ -671,6 +681,7 @@ def get_ans_posterior(X: np.ndarray,
     X: ndarray with shape (N, p)
         design matrix (add a constant column for an intercept)
     y: ndarray with shape (N, )
+        response vector fitted by the linear model
     y_err: ndarray with shape (N, ), optional
         if given, both X and y are divided by it (equivalent to 1/sigma^2 weights)
 
@@ -706,6 +717,8 @@ def maximum_likelihood(x: np.ndarray,
     Parameters
     ----------
     x, y, x_err, y_err: ndarray with shape (N, )
+        values and their measurement errors; the likelihood scatter is
+        (k x_err)^2 + y_err^2 + sig_int^2
     k0, b0, sig_int0: float
         starting point of the optimizer
 
@@ -729,7 +742,11 @@ def maximum_likelihood(x: np.ndarray,
     x, y, x_err, y_err = preprocess([x, y, x_err, y_err])
 
     initial = np.array([k0, b0, sig_int0])
-    nll = lambda *args: -log_likelihood(*args)
+
+    def nll(*args: Any) -> float:
+        '''Negative log likelihood passed to the optimizer.'''
+        return -log_likelihood(*args)
+
     soln = minimize(nll, initial, args=(x, y, x_err, y_err))
     return soln
 
@@ -751,6 +768,8 @@ def mcmc_posterior(x: np.ndarray,
     Parameters
     ----------
     x, y, x_err, y_err: ndarray with shape (N, )
+        values and their measurement errors; the likelihood scatter is
+        (k x_err)^2 + y_err^2 + sig_int^2
     k_range, b_range, sig_int_range: tuple (low, high)
         uniform prior bounds; walker start points are drawn from them
     emcee_kwargs: dict, optional

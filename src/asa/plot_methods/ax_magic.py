@@ -20,12 +20,16 @@ def ax_fill_between(y1: float,
     The x-limits are read before and restored afterwards so that the fill
     does not move them.
 
-    Parameters:
-    - y1: float - The lower y bound of the band.
-    - y2: float - The upper y bound of the band.
-    - ax: matplotlib.axes.Axes, optional - The axes to fill on; uses the current axes if None.
-    - **kwargs: dict - Additional keyword arguments passed to `ax.fill_between`.
-
+    Parameters
+    ----------
+    y1 : float
+        The lower y bound of the band.
+    y2 : float
+        The upper y bound of the band.
+    ax : matplotlib.axes.Axes, optional
+        The axes to fill on; uses the current axes if None.
+    **kwargs : dict
+        Additional keyword arguments passed to `ax.fill_between`.
     """
     if ax is None:
         ax = plt.gca()
@@ -46,12 +50,16 @@ def ax_fill_betweenx(x1: float,
     The y-limits are read before and restored afterwards so that the fill
     does not move them.
 
-    Parameters:
-    - x1: float - The left x bound of the band.
-    - x2: float - The right x bound of the band.
-    - ax: matplotlib.axes.Axes, optional - The axes to fill on; uses the current axes if None.
-    - **kwargs: dict - Additional keyword arguments passed to `ax.fill_betweenx`.
-
+    Parameters
+    ----------
+    x1 : float
+        The left x bound of the band.
+    x2 : float
+        The right x bound of the band.
+    ax : matplotlib.axes.Axes, optional
+        The axes to fill on; uses the current axes if None.
+    **kwargs : dict
+        Additional keyword arguments passed to `ax.fill_betweenx`.
     """
     if ax is None:
         ax = plt.gca()
@@ -73,21 +81,30 @@ def plot_line(*,
     """
     Plot a line on the given axes.
 
-    Parameters:
-    - x: float, optional - The x-coordinate where the vertical line should be plotted.
-    - y: float, optional - The y-coordinate where the horizontal line should be plotted.
-    - p1: tuple, optional - The coordinates of the first point on the line.
-    - p2: tuple, optional - The coordinates of the second point on the line.
-    - k: float, optional - The slope of the line.
-    - b: float, optional - The y-intercept of the line.
-    - ax: matplotlib.axes.Axes, optional - The axes on which to plot the line.
-    - **kwargs: Additional keyword arguments to be passed to `ax.axline`.
+    Parameters
+    ----------
+    x : float, optional
+        The x-coordinate where the vertical line should be plotted.
+    y : float, optional
+        The y-coordinate where the horizontal line should be plotted.
+    p1 : tuple, optional
+        The coordinates of the first point on the line.
+    p2 : tuple, optional
+        The coordinates of the second point on the line.
+    k : float, optional
+        The slope of the line.
+    b : float, optional
+        The y-intercept of the line.
+    ax : matplotlib.axes.Axes, optional
+        The axes on which to plot the line; uses the current axes if None.
+    **kwargs : dict
+        Additional keyword arguments passed to the underlying matplotlib call
+        (`ax.axvline`, `ax.axhline`, or `ax.axline`).
 
-    Raises:
-    - ValueError: If the input is invalid.
-
-    Returns:
-    - None
+    Raises
+    ------
+    ValueError
+        If the input is invalid.
     """
     if ax is None:
         ax = plt.gca()
@@ -111,11 +128,9 @@ def plot_line(*,
             ax.axline(p1, slope=(p1[1] - b) / p1[0], **kwargs)
             return
 
-    # sourcery skip: merge-nested-ifs
-    if k is not None:
-        if b is not None:
-            ax.axline((0, b), slope=k, **kwargs)
-            return
+    if (k is not None) and (b is not None):
+        ax.axline((0, b), slope=k, **kwargs)
+        return
 
     raise ValueError("Invalid input")
 
@@ -138,20 +153,35 @@ def plot_log_line(*,
     or by `k` and `b` directly. The line is sampled over `range` and drawn
     with `ax.plot`.
 
-    Parameters:
-    - p1: tuple, optional - The first point on the line, as (x, y).
-    - p2: tuple, optional - The second point on the line, as (x, y).
-    - k: float, optional - The slope in log10-log10 space.
-    - b: float, optional - The intercept in log10-log10 space.
-    - ax: matplotlib.axes.Axes, optional - The axes to plot on; uses the current axes if None.
-    - range: tuple, optional - The x range (data coordinates) over which to draw the line; defaults to the axes' current x-limits.
-    - N: int - Number of x samples used to draw the line. Default is 1000.
-    - is_input_log: bool - Whether the coordinates of p1 and p2 are already log10 values; if False (not default), they are taken as raw data values and converted with np.log10. Default is True.
-    - **kwargs: dict - Additional keyword arguments passed to `ax.plot`.
+    Parameters
+    ----------
+    p1 : tuple, optional
+        The first point on the line, as (x, y).
+    p2 : tuple, optional
+        The second point on the line, as (x, y).
+    k : float, optional
+        The slope in log10-log10 space.
+    b : float, optional
+        The intercept in log10-log10 space.
+    ax : matplotlib.axes.Axes, optional
+        The axes to plot on; uses the current axes if None.
+    range : tuple, optional
+        The x range (data coordinates) over which to draw the line; defaults
+        to the axes' current x-limits.
+    N : int
+        Number of x samples used to draw the line. Default is 1000.
+    is_input_log : bool
+        Whether the coordinates of p1 and p2 are already log10 values; if
+        False (not default), they are taken as raw data values and converted
+        with np.log10. Default is True.
+    **kwargs : dict
+        Additional keyword arguments passed to `ax.plot`.
 
-    Raises:
-    - ValueError: If the inputs do not determine a line, i.e. anything other than (p1, p2), (p1, k), (p1, b) or (k, b).
-
+    Raises
+    ------
+    ValueError
+        If the inputs do not determine a line, i.e. anything other than
+        (p1, p2), (p1, k), (p1, b) or (k, b).
     """
     if ax is None:
         ax = plt.gca()
