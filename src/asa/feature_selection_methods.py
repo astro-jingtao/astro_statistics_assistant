@@ -19,6 +19,7 @@ from asa.utils import get_rank, remove_bad
 def search_combination_OLS(
     X: Any,
     y: Any,
+    *,
     n_components: int = 2,
     allowe_small_n: bool = False,
     return_more: bool = False,
@@ -110,6 +111,7 @@ def search_combination_OLS(
 def search_combination_RF_cls(
     X: Any,
     y: Any,
+    *,
     n_components: int = 2,
     allowe_small_n: bool = False,
     return_more: bool = False,
@@ -213,6 +215,7 @@ def search_combination_RF_cls(
 def search_combination_RF_reg(
     X: Any,
     y: Any,
+    *,
     n_components: int = 2,
     allowe_small_n: bool = False,
     return_more: bool = False,

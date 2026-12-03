@@ -34,6 +34,7 @@ class LOESS2D:
         y: np.ndarray,
         val: np.ndarray,
         n_nbr: float,
+        *,
         w: np.ndarray | None = None,
         boxsize: float | np.ndarray | None = None,
         xy_ratio: float = 1,
@@ -170,6 +171,7 @@ def loess_2d_map(
     z: np.ndarray,
     xnew: np.ndarray,
     ynew: np.ndarray,
+    *,
     w: np.ndarray | None = None,
     n_nbr: float = 0.5,
 ) -> np.ndarray:

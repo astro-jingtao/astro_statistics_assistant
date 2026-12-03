@@ -72,6 +72,7 @@ def get_linear_model_interval_bs(
 def get_OLS_bs(
     x: np.ndarray,
     y: np.ndarray,
+    *,
     bs_N: float = 0.8,
     bs_times: int = 1000,
     return_res: bool = False,
@@ -345,6 +346,7 @@ def get_ODR(
 def get_ODR_nd(
     X: np.ndarray,
     y: np.ndarray,
+    *,
     X_err: np.ndarray | None = None,
     y_err: np.ndarray | None = None,
     input_mode: str = "samples_features",  # "samples_features" or "features_samples"
@@ -570,6 +572,7 @@ def xy2logxy(
 def get_string(
     k: float,
     b: float,
+    *,
     order: str = "xy",
     x_name: str = "x",
     y_name: str = "y",
@@ -697,6 +700,7 @@ def maximum_likelihood(
     y: np.ndarray,
     x_err: np.ndarray,
     y_err: np.ndarray,
+    *,
     k0: float = 1,
     b0: float = 0,
     sig_int0: float = 0,
@@ -747,6 +751,7 @@ def mcmc_posterior(
     y: np.ndarray,
     x_err: np.ndarray,
     y_err: np.ndarray,
+    *,
     k_range: tuple[float, float] = (-1e10, 1e10),
     b_range: tuple[float, float] = (-1e10, 1e10),
     sig_int_range: tuple[float, float] = (0, 1e10),

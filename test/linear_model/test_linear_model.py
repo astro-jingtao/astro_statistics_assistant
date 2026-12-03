@@ -160,7 +160,7 @@ class TestGetODRnd:
         X_err = np.full_like(X, 0.05)
         y_err = np.full(n, 0.05)
 
-        res = get_ODR_nd(X, y, X_err, y_err)
+        res = get_ODR_nd(X, y, X_err=X_err, y_err=y_err)
         k0, _ = res["coeffs"][0]
         k1, _ = res["coeffs"][1]
         b, b_err = res["intercept"]

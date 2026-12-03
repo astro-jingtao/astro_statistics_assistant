@@ -219,14 +219,14 @@ def plot_trend(
             x_bin,
             y_bin,
             statistic,
-            color,
-            plot_kwargs,
-            yerr_method,
-            yerr_args,
-            errorbar_kwargs,
-            fbetween_method,
-            fbetween_args,
-            fbetween_kwargs,
+            color=color,
+            plot_kwargs=plot_kwargs,
+            yerr_method=yerr_method,
+            yerr_args=yerr_args,
+            errorbar_kwargs=errorbar_kwargs,
+            fbetween_method=fbetween_method,
+            fbetween_args=fbetween_args,
+            fbetween_kwargs=fbetween_kwargs,
         )
 
     if y_bin is not None:
@@ -344,6 +344,7 @@ def _trend_interval(
     x_bin: np.ndarray | None,
     y_bin: np.ndarray | None,
     statistic: dict[str, np.ndarray],
+    *,
     color: Any,
     plot_kwargs: dict[str, Any] | None,
     yerr_method: str | None,
@@ -547,7 +548,7 @@ def plot_scatter(
 
     if has_z:
         if if_smooth_z:
-            _z = loess_2d_map(_x, _y, _z, _x, _y, _weights, n_smooth)
+            _z = loess_2d_map(_x, _y, _z, _x, _y, w=_weights, n_nbr=n_smooth)
         _color = None
     else:
         _z = None
@@ -942,7 +943,7 @@ def plot_heatmap(
     # TODO: z range
     range = auto_set_range(x, y, _range=range, auto_p=auto_p)
 
-    X, Y, Z, x_edges, y_edges = bin_2d(x, y, z, bins, min_data=min_data, range=range)
+    X, Y, Z, x_edges, y_edges = bin_2d(x, y, z, bins=bins, min_data=min_data, range=range)
 
     if map_kind == "pcolor":
         pcolor_kwargs = set_default_kwargs(pcolor_kwargs)

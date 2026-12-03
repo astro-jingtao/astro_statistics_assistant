@@ -9,6 +9,7 @@ from asa import weighted_statistic as ws
 
 def sigma_clip(
     x: np.ndarray,
+    *,
     n_sigma: float = 3,
     n: int = 10,
     x_err: np.ndarray | None = None,

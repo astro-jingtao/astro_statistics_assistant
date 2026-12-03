@@ -20,6 +20,7 @@ _range = range
 def binned_statistic_robust(
     x: np.ndarray,
     values: np.ndarray,
+    *,
     statistic: str | Callable[[np.ndarray], float] = "mean",
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float] | None = None,
@@ -53,6 +54,7 @@ def binned_statistic_2d_robust(
     x: np.ndarray,
     y: np.ndarray,
     values: np.ndarray,
+    *,
     statistic: str | Callable[[np.ndarray], float] = "mean",
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float, float, float] | None = None,
@@ -87,6 +89,7 @@ def bin_2d(
     x: np.ndarray,
     y: np.ndarray,
     z: np.ndarray,
+    *,
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float, float, float] | None = None,
     min_data: int = 0,
@@ -126,6 +129,7 @@ def bin_2d(
 def bin_1d(
     x: np.ndarray,
     y: np.ndarray,
+    *,
     weights: np.ndarray | None = None,
     x_statistic: str | list[str] | None = None,
     y_statistic: str | list[str] | None = None,
@@ -236,6 +240,7 @@ def get_stat_method(stat_name: str) -> Callable[..., np.ndarray | np.floating]:
 
 def get_epdf(
     x: np.ndarray,
+    *,
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float] | None = None,
     weights: np.ndarray | None = None,
@@ -326,6 +331,7 @@ def get_epdf(
 
 def get_epdf_func(
     x: np.ndarray,
+    *,
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float] | None = None,
     weights: np.ndarray | None = None,

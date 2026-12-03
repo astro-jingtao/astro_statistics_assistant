@@ -51,6 +51,7 @@ def get_RF_importance(
     x: np.ndarray,
     y: np.ndarray,
     problem_type: str,
+    *,
     importance_type: str = "gini",
     test_size: float = 0.2,
     return_more: bool = False,
@@ -194,6 +195,7 @@ def get_correlation_coefficients(x: Any, y: Any) -> dict[str, Any]:
 def get_MI(
     x: Any,
     y: Any,
+    *,
     k: int = 5,
     is_qt: bool = False,
     x_qt_kwargs: dict[str, Any] | None = None,

@@ -37,8 +37,17 @@ index by key.
 ### R4 — Check the pitfalls file when something misbehaves
 
 [references/pitfalls.md](references/pitfalls.md) lists verified sharp
-edges (return-type asymmetries, vendored-code limits, periodic-coordinate
-requirements). Consult it before debugging library internals.
+edges (return shapes under `return_more`, vendored-code limits,
+keyword-only options, periodic-coordinate requirements). Consult it
+before debugging library internals.
+
+### R5 — Pass optional arguments by keyword
+
+Data arguments (samples, names, axes) are positional; everything from
+the first optional parameter on is keyword-only across the package
+(`get_ODR_nd(X, y, X_err=...)`, `sigma_clip(x, n_sigma=...)`). A
+positional optional argument is a `TypeError`, not a silent
+misbinding.
 
 ## Module Map
 

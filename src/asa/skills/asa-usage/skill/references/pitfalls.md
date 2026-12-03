@@ -5,16 +5,16 @@ where noted). Check here before debugging library internals; if a
 surprise is not listed, verify against the module docstring and tests
 before assuming a bug.
 
-## Return-type asymmetry: `get_RF_importance(importance_type='permutation')`
+## `get_RF_importance` return shapes
 
-The docstring-level contract is "importance per feature", but:
-`'gini'` returns an ndarray `(n_features,)`; `'permutation'` returns
-the sklearn **Bunch** (`importances_mean`, `importances_std`,
-`importances` of shape `(n_features, n_repeats)`). Consume via
-`.importances_mean`, or stick to `'gini'` when a plain array is
-needed. `get_RF_importance_bootstrap` stacks whatever the underlying
-call returns — with permutation importance the stack is an object
-array, so compute per-run means first.
+Both `importance_type` values return `feature_importance` as a plain
+ndarray `(n_features,)` (`feature_importances_` for `'gini'`,
+`importances_mean` for `'permutation'`). The full permutation
+**Bunch** (`importances_mean`, `importances_std`, `importances` of
+shape `(n_features, n_repeats)`) is only the trailing element of the
+`return_more=True` tuple, and is `None` for `'gini'`.
+`get_RF_importance_bootstrap` therefore stacks plain arrays either
+way.
 
 ## `Bcorner.corner` with 1-D samples and a provided figure
 
@@ -63,6 +63,18 @@ value when a result is all-outside.
 
 Unpacking positionally (`a, b = get_OLS(...)`) works only while the
 key order is untouched. Use descriptive keys — they are the API.
+
+## Optional parameters are keyword-only
+
+Functions with more than five parameters (and every plot function)
+take only their data arguments positionally; everything from the
+first optional parameter on must be passed by keyword:
+`get_ODR_nd(X, y, X_err=..., y_err=...)`, `sigma_clip(x, n_sigma=...)`,
+`get_MI(x, y, k=...)`, `get_LDA_projection(x, y, n_components=...)`,
+`LOESS2D(x, y, val, n_nbr, w=...)`, `get_subplots(nrows, ncols,
+squeeze=...)`. A positional optional argument raises `TypeError`;
+the message names the parameter. `Dataset(data, names, labels)` keeps
+its first three arguments positional.
 
 ## pandas flat-list semantics (fixed, but worth knowing)
 

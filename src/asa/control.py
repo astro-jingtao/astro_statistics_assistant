@@ -9,6 +9,7 @@ from scipy.stats import binned_statistic
 def control_1d(
     x_A: np.ndarray,
     x_B: np.ndarray,
+    *,
     mode: str = "match_P",
     dist_target: np.ndarray | None = None,
     edges: np.ndarray | None = None,
@@ -137,6 +138,7 @@ def match_P_1d(
     x_parent: np.ndarray,
     P_target: np.ndarray,
     edges: np.ndarray,
+    *,
     P_atol: float = 0,
     P_rtol: float = 0,
     random_state: int | np.random.Generator | None = None,

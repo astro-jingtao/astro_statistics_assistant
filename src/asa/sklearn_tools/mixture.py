@@ -195,6 +195,7 @@ def _estimate_gaussian_parameters(
     reg_covar: float,
     covariance_type: str,
     means: np.ndarray,
+    *,
     fix_means: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Estimate the Gaussian distribution parameters.

@@ -7,6 +7,13 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
 
 ### Changed
 
+- Optional parameters are keyword-only across the package: functions
+  with more than five parameters keep only their data arguments
+  positional (new hard rule R5 and a pitfalls entry). Calls that passed
+  optional arguments positionally now raise TypeError.
+- The `get_RF_importance` return-shape entry was stale: both importance
+  types return a plain ndarray; the permutation Bunch is only the
+  trailing `return_more` element.
 - A list of Quantity scalars added under a new, undeclared name is no
   longer merged into a common unit by astropy: all elements must carry
   the same unit (that unit is registered), otherwise ValueError. Under

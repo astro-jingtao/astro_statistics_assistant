@@ -62,6 +62,7 @@ def xy2ij_imshow(
 def get_subplots(
     nrows: int,
     ncols: int,
+    *,
     squeeze: bool = True,
     left: float | None = None,
     right: float | None = None,
@@ -160,6 +161,7 @@ def split_ax(
     ax: matplotlib.axes.Axes,
     nrows: int,
     ncols: int,
+    *,
     ax_off: bool = True,
     wspace: float | None = None,
     hspace: float | None = None,

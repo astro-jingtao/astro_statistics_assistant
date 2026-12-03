@@ -25,8 +25,9 @@ def get_RF_CVS(
     X: np.ndarray,
     y: np.ndarray,
     problem_type: str,
+    *,
     CVS_method: str = "grid",
-    param_grid: dict[str, Any] | str = "basic",
+    param_grid: dict[str, Any] | list[dict[str, Any]] | str | None = "basic",
     param_distributions: dict[str, Any] | None = None,
     CVS_kwargs: dict[str, Any] | None = None,
 ) -> GridSearchCV | RandomizedSearchCV:

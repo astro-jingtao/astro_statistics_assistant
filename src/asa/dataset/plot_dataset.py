@@ -51,6 +51,7 @@ class PlotDataset(BasicDataset):
         data: Any,
         names: list[str] | None = None,
         labels: dict | list | None = None,
+        *,
         ranges: dict | list | None = None,
         unit_labels: dict | list | None = None,
         units: dict | list | None = None,
@@ -85,6 +86,7 @@ class PlotDataset(BasicDataset):
         x_name: str,
         y_name: str,
         ax: Axes,
+        *,
         subsample: str | np.ndarray | None = None,
         xlabel: str | bool | None = None,
         ylabel: str | bool | None = None,
@@ -121,7 +123,9 @@ class PlotDataset(BasicDataset):
         weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
         plot_trend(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        self._set_ax_properties(
+            ax, x_name, y_name, xlabel=xlabel, ylabel=ylabel, title=title, xlim=xlim, ylim=ylim
+        )
 
         for arg_key in ["errorbar_kwargs", "fbetween_kwargs", "plot_kwargs"]:
             if arg_key in kwargs and "label" in kwargs[arg_key]:
@@ -135,6 +139,7 @@ class PlotDataset(BasicDataset):
         x_name: str,
         y_name: str,
         ax: Axes,
+        *,
         z_name: str | None = None,
         subsample: str | np.ndarray | None = None,
         xlabel: str | bool | None = None,
@@ -185,13 +190,16 @@ class PlotDataset(BasicDataset):
             # z_name can be None (z = ones); no label to derive then
             title = None if z_name is None else self.get_label_by_name(z_name)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        self._set_ax_properties(
+            ax, x_name, y_name, xlabel=xlabel, ylabel=ylabel, title=title, xlim=xlim, ylim=ylim
+        )
 
     def _contour(
         self,
         x_name: str,
         y_name: str,
         ax: Axes,
+        *,
         subsample: str | np.ndarray | None = None,
         xlabel: str | bool | None = None,
         ylabel: str | bool | None = None,
@@ -249,7 +257,9 @@ class PlotDataset(BasicDataset):
 
         plot_contour(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        self._set_ax_properties(
+            ax, x_name, y_name, xlabel=xlabel, ylabel=ylabel, title=title, xlim=xlim, ylim=ylim
+        )
 
     def _get_default_range(self, x_name: str, y_name: str) -> list:
         """Return the default plot range [[x_min, x_max], [y_min, y_max]] for
@@ -273,6 +283,7 @@ class PlotDataset(BasicDataset):
         ax: Axes,
         x_name: str,
         y_name: str,
+        *,
         xlabel: Any,
         ylabel: Any,
         title: Any,
@@ -323,6 +334,7 @@ class PlotDataset(BasicDataset):
         x_name: str,
         y_name: str,
         ax: Axes,
+        *,
         z_name: str | None = None,
         xerr_name: str | list[str] | None = None,
         yerr_name: str | list[str] | None = None,
@@ -399,7 +411,9 @@ class PlotDataset(BasicDataset):
         _yerr = get_err_subsample(_yerr, _subsample)
 
         plot_scatter(_x, _y, z=_z, xerr=_xerr, yerr=_yerr, ax=ax, weights=_weights, **kwargs)
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        self._set_ax_properties(
+            ax, x_name, y_name, xlabel=xlabel, ylabel=ylabel, title=title, xlim=xlim, ylim=ylim
+        )
         if kwargs.get("label") is not None:
             if legend_kwargs is None:
                 legend_kwargs = {}
@@ -410,6 +424,7 @@ class PlotDataset(BasicDataset):
         x_name: str,
         y_name: str,
         ax: Axes,
+        *,
         subsample: str | np.ndarray | None = None,
         xlabel: str | bool | None = None,
         ylabel: str | bool | None = None,
@@ -442,7 +457,9 @@ class PlotDataset(BasicDataset):
         _weights = weights[_subsample] if weights is not None else None
         plot_sample_to_point(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        self._set_ax_properties(
+            ax, x_name, y_name, xlabel=xlabel, ylabel=ylabel, title=title, xlim=xlim, ylim=ylim
+        )
 
     def plot_xygeneral_no_broadcast(
         self,

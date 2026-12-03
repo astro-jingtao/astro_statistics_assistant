@@ -18,6 +18,7 @@ import numpy as np
 def sample_based_propagation(
     func: Callable[..., Any],
     args: list[Any],
+    *,
     kwargs: dict[str, Any] | None = None,
     args_pos: list[int] | None = None,
     kwargs_key: dict[str, Any] | None = None,

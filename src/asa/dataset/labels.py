@@ -87,6 +87,7 @@ def _get_label_by_name(
     name: str,
     labels: dict[str, str],
     unit_label: str,
+    *,
     space_before_unit: bool = True,
     op_bracket: str = "{label}",
     op_map_label: dict[str, str] | None = None,

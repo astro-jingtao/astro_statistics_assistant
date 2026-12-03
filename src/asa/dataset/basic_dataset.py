@@ -73,6 +73,7 @@ class BasicDataset:
         data: Any,
         names: list[str] | None = None,
         labels: dict | list | None = None,
+        *,
         ranges: dict | list | None = None,
         unit_labels: dict | list | None = None,
         units: dict | list | None = None,
@@ -949,6 +950,7 @@ class BasicDataset:
     def get_subsample_each_bin_by_name(
         self,
         names: str | list[str],
+        *,
         bins: int = 10,
         title_ndigits: int = 2,
         return_edges: bool = False,

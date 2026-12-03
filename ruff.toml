@@ -276,6 +276,11 @@ convention = "numpy"
 # Legacy build scripts sometimes import after modifying sys.path.
 "setup.py" = ["E402"]
 
+# Vendored third-party code (corner.py, BSD-licensed, minimally adapted):
+# kept as is until the corner/density plotting is replaced by the project's
+# own implementation, so it is exempt from the complexity/arity family.
+"src/asa/Bcorner.py" = ["C901", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
+
 # pytest infrastructure often contains fixtures that do not benefit from the same
 # public API documentation and annotation requirements as library code.
 "conftest.py" = ["D100", "D103", "D417", "ANN001", "ANN201"]

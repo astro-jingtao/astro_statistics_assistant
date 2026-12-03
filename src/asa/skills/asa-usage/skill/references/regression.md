@@ -11,7 +11,7 @@ scatter — index by key, never by position.
 | --------- | ---- |
 | Plain least squares, robust (HC1) errors | `get_OLS(x, y)` / `get_OLS_nd(X, y)` |
 | Weights / per-point y errors | `get_WLS(x, y, y_err)` / `get_WLS_nd(X, y, y_err)` |
-| Errors in **both** axes (orthogonal distance) | `get_ODR(x, y, x_err, y_err)` / `get_ODR_nd(X, y, X_err, y_err)` |
+| Errors in **both** axes (orthogonal distance) | `get_ODR(x, y, x_err, y_err)` / `get_ODR_nd(X, y, X_err=..., y_err=...)` |
 | Bootstrap confidence intervals for the fit | `get_OLS_bs(...)` — resamples, reports median/percentile intervals |
 | Intrinsic scatter, errors in both axes (MLE) | `maximum_likelihood(x, y, x_err, y_err, ...)` — fits `sig_int` alongside slope/intercept |
 | Full posterior for the same model | `mcmc_posterior(x, y, x_err, y_err, ...)` — emcee sampler; priors via `log_prior` defaults |
