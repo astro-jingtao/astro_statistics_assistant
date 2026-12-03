@@ -16,7 +16,7 @@ The project lints with ruff and type-checks with mypy:
 ```bash
 ruff format .       # format (also the Python code in docstrings and example notebooks)
 ruff check .        # lint (configuration in ruff.toml)
-mypy src/asa/       # type check (third-party import-stub errors are known noise)
+mypy src/asa/       # type check (configuration in mypy.ini)
 pytest test/        # test suite
 ```
 
