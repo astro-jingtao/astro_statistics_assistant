@@ -10,6 +10,7 @@ try:
         RandomForestClassifier as RandomForestClassifier_ex,
         RandomForestRegressor as RandomForestRegressor_ex,
     )
+
     EX_AVAILABLE = True
 except ImportError:
     EX_AVAILABLE = False
@@ -39,26 +40,28 @@ def _sklearn_random_state(random_state: int | np.random.Generator | None) -> int
     deterministic function of the generator's state.
     """
     if isinstance(random_state, np.random.Generator):
-        return int.from_bytes(random_state.bytes(4), 'little')
+        return int.from_bytes(random_state.bytes(4), "little")
     return random_state
 
 
 # TODO: plot method use RF importance and correlation coefficient
 
-def get_RF_importance(x: np.ndarray,
-                      y: np.ndarray,
-                      problem_type: str,
-                      importance_type: str = 'gini',
-                      test_size: float = 0.2,
-                      return_more: bool = False,
-                      add_random: bool = False,
-                      n_random: int = 1,
-                      RF_kwargs: dict[str, Any] | None = None,
-                      random_state: int | np.random.Generator | None = None
-                      ) -> (tuple[np.ndarray, float]
-                            | tuple[np.ndarray, float, float, Any,
-                                    np.ndarray, np.ndarray, np.ndarray,
-                                    np.ndarray, Any]):
+
+def get_RF_importance(
+    x: np.ndarray,
+    y: np.ndarray,
+    problem_type: str,
+    importance_type: str = "gini",
+    test_size: float = 0.2,
+    return_more: bool = False,
+    add_random: bool = False,
+    n_random: int = 1,
+    RF_kwargs: dict[str, Any] | None = None,
+    random_state: int | np.random.Generator | None = None,
+) -> (
+    tuple[np.ndarray, float]
+    | tuple[np.ndarray, float, float, Any, np.ndarray, np.ndarray, np.ndarray, np.ndarray, Any]
+):
     """Get the importance of each feature in a dataset using a random forest.
 
     The data is split into train/test sets; the sklearnex random forests are
@@ -116,49 +119,54 @@ def get_RF_importance(x: np.ndarray,
         x = np.hstack([x, x_rand])
 
     sklearn_random_state = _sklearn_random_state(random_state)
-    if sklearn_random_state is not None and 'random_state' not in RF_kwargs:
-        RF_kwargs = {**RF_kwargs, 'random_state': sklearn_random_state}
+    if sklearn_random_state is not None and "random_state" not in RF_kwargs:
+        RF_kwargs = {**RF_kwargs, "random_state": sklearn_random_state}
 
     X_train, X_test, y_train, y_test = train_test_split(
-        x,
-        y,
-        test_size=test_size,
-        random_state=sklearn_random_state)
+        x, y, test_size=test_size, random_state=sklearn_random_state
+    )
 
-    if problem_type == 'classification':
+    if problem_type == "classification":
         if EX_AVAILABLE and USE_EX:
             rf = RandomForestClassifier_ex(**RF_kwargs)
         else:
             rf = RandomForestClassifier(**RF_kwargs)
-    elif problem_type == 'regression':
+    elif problem_type == "regression":
         if EX_AVAILABLE and USE_EX:
             rf = RandomForestRegressor_ex(**RF_kwargs)
         else:
             rf = RandomForestRegressor(**RF_kwargs)
     else:
-        raise ValueError('problem_type must be either classification or '
-                         'regression.')
+        raise ValueError("problem_type must be either classification or regression.")
 
     rf.fit(X_train, y_train)
 
-    if importance_type == 'gini':
+    if importance_type == "gini":
         feature_importance = rf.feature_importances_
         perm_res = None
-    elif importance_type == 'permutation':
-        perm_res = permutation_importance(rf,
-                                          X_test,
-                                          y_test,
-                                          n_repeats=10,
-                                          random_state=sklearn_random_state)
+    elif importance_type == "permutation":
+        perm_res = permutation_importance(
+            rf, X_test, y_test, n_repeats=10, random_state=sklearn_random_state
+        )
         feature_importance = perm_res.importances_mean
     else:
-        raise ValueError('importance_type must be either gini or permutation.')
+        raise ValueError("importance_type must be either gini or permutation.")
 
     score_train = rf.score(X_train, y_train)
     score_test = rf.score(X_test, y_test)
 
     if return_more:
-        return feature_importance, score_test, score_train, rf, X_train, X_test, y_train, y_test, perm_res
+        return (
+            feature_importance,
+            score_test,
+            score_train,
+            rf,
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            perm_res,
+        )
     return feature_importance, score_test
 
 
@@ -173,27 +181,28 @@ def get_correlation_coefficients(x: Any, y: Any) -> dict[str, Any]:
     result objects.
     """
     x, y = all_asarray([x, y])
-    x, y = remove_bad([x, y]) # pylint: disable=unbalanced-tuple-unpacking
+    x, y = remove_bad([x, y])  # pylint: disable=unbalanced-tuple-unpacking
     return {
-        'spearmanr': spearmanr(x, y),
-        'pearsonr': pearsonr(x, y),
-        'kendalltau': kendalltau(x, y)
+        "spearmanr": spearmanr(x, y),
+        "pearsonr": pearsonr(x, y),
+        "kendalltau": kendalltau(x, y),
     }
 
 
 # x and y are Any, not ndarray: remove_bad rebinds them from
 # list[np.ndarray | None], whose item type is not assignable to ndarray.
-def get_MI(x: Any,
-           y: Any,
-           k: int = 5,
-           is_qt: bool = False,
-           x_qt_kwargs: dict[str, Any] | None = None,
-           y_qt_kwargs: dict[str, Any] | None = None,
-           robust: bool = False,
-           x_scaler_bounds: list[tuple[float, float]] | None = None,
-           y_scaler_bounds: list[tuple[float, float]] | None = None,
-           da_kwargs: dict[str, Any] | None = None
-           ) -> float | tuple[np.ndarray, np.ndarray, float]:
+def get_MI(
+    x: Any,
+    y: Any,
+    k: int = 5,
+    is_qt: bool = False,
+    x_qt_kwargs: dict[str, Any] | None = None,
+    y_qt_kwargs: dict[str, Any] | None = None,
+    robust: bool = False,
+    x_scaler_bounds: list[tuple[float, float]] | None = None,
+    y_scaler_bounds: list[tuple[float, float]] | None = None,
+    da_kwargs: dict[str, Any] | None = None,
+) -> float | tuple[np.ndarray, np.ndarray, float]:
     """Estimate the mutual information between x and y with the KSG estimator.
 
     Non-finite samples are removed first and 1D inputs are reshaped to
@@ -207,7 +216,7 @@ def get_MI(x: Any,
     the plain MI value is returned.
     """
     # remove bad
-    x, y = remove_bad([x, y]) # pylint: disable=unbalanced-tuple-unpacking
+    x, y = remove_bad([x, y])  # pylint: disable=unbalanced-tuple-unpacking
 
     # at least 2D
     if len(x.shape) == 1:
@@ -256,24 +265,22 @@ def get_MI(x: Any,
         x_scaler = res.x[:n_x]
         y_scaler = res.x[n_x:]
 
-        return x_scaler, y_scaler, kraskov_mi(x_scaler * _x,
-                                              y_scaler * _y,
-                                              k=k)
+        return x_scaler, y_scaler, kraskov_mi(x_scaler * _x, y_scaler * _y, k=k)
 
     return kraskov_mi(_x, _y, k=k)
 
 
 def kraskov_mi(x: np.ndarray, y: np.ndarray, k: int = 5) -> float:
-    '''
-        Estimate the mutual information I(X;Y) of X and Y from samples {x_i, y_i}_{i=1}^N
-        Using KSG mutual information estimator
+    """
+    Estimate the mutual information I(X;Y) of X and Y from samples {x_i, y_i}_{i=1}^N
+    Using KSG mutual information estimator
 
-        Input: x: 2D list of size N*d_x
-        y: 2D list of size N*d_y
-        k: k-nearest neighbor parameter
+    Input: x: 2D list of size N*d_x
+    y: 2D list of size N*d_y
+    k: k-nearest neighbor parameter
 
-        Output: one number of I(X;Y)
-    '''
+    Output: one number of I(X;Y)
+    """
 
     assert len(x) == len(y), "Lists should have same length"
     assert k <= len(x) - 1, "Set k smaller than num. samples - 1"
@@ -286,24 +293,21 @@ def kraskov_mi(x: np.ndarray, y: np.ndarray, k: int = 5) -> float:
     tree_x = ss.cKDTree(x)
     tree_y = ss.cKDTree(y)
 
-    knn_dis = [
-        tree_xy.query(point, k + 1, p=float('inf'))[0][k] for point in data
-    ]
-    ans_xy = -digamma(k) + digamma(N) + (dx + dy) * log(
-        2)  #2*log(N-1) - digamma(N) #+ vd(dx) + vd(dy) - vd(dx+dy)
+    knn_dis = [tree_xy.query(point, k + 1, p=float("inf"))[0][k] for point in data]
+    ans_xy = (
+        -digamma(k) + digamma(N) + (dx + dy) * log(2)
+    )  # 2*log(N-1) - digamma(N) #+ vd(dx) + vd(dy) - vd(dx+dy)
     ans_x = digamma(N) + dx * log(2)
     ans_y = digamma(N) + dy * log(2)
     for i in range(N):
         ans_xy += (dx + dy) * log(knn_dis[i]) / N
-        ans_x += -digamma(
-            len(
-                tree_x.query_ball_point(
-                    x[i], knn_dis[i] - 1e-15, p=float('inf')))) / N + dx * log(
-                        knn_dis[i]) / N
-        ans_y += -digamma(
-            len(
-                tree_y.query_ball_point(
-                    y[i], knn_dis[i] - 1e-15, p=float('inf')))) / N + dy * log(
-                        knn_dis[i]) / N
+        ans_x += (
+            -digamma(len(tree_x.query_ball_point(x[i], knn_dis[i] - 1e-15, p=float("inf")))) / N
+            + dx * log(knn_dis[i]) / N
+        )
+        ans_y += (
+            -digamma(len(tree_y.query_ball_point(y[i], knn_dis[i] - 1e-15, p=float("inf")))) / N
+            + dy * log(knn_dis[i]) / N
+        )
 
     return ans_x + ans_y - ans_xy

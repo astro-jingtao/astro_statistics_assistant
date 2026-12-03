@@ -23,7 +23,6 @@ from asa.utils import (
 
 
 class TestUtils:
-
     def test_list_reshape(self):
         lst = [1, 2, 3, 4, 5, 6, 7, 8, 9]
         shape = (3, 3)
@@ -51,9 +50,9 @@ class TestUtils:
         assert not is_bool(np.array([1, 2, 3], dtype=np.int64))
         assert not is_bool([1, 2, 3])
 
-        assert not is_bool('a')
-        assert not is_bool(np.array(['a', 'b', 'c']))
-        assert not is_bool([0.1, 0.2, 'a'])
+        assert not is_bool("a")
+        assert not is_bool(np.array(["a", "b", "c"]))
+        assert not is_bool([0.1, 0.2, "a"])
 
         assert is_bool(True)
         assert is_bool(np.ones(10, dtype=bool))
@@ -68,10 +67,10 @@ class TestUtils:
         x_balanced, y_balanced = balance_class(x, y, random_state=0)
 
         assert x_balanced.shape == (3, 3)
-        assert y_balanced.shape == (3, )
+        assert y_balanced.shape == (3,)
 
         x = np.random.normal(size=(100, 10))
-        y = np.random.randint(0, 4, size=(100, ))
+        y = np.random.randint(0, 4, size=(100,))
         y[y == 3] = 2
 
         x_balanced, y_balanced = balance_class(x, y, random_state=0)
@@ -79,7 +78,7 @@ class TestUtils:
         _, counts = np.unique(y, return_counts=True)
 
         assert x_balanced.shape == (3 * counts.min(), 10)
-        assert y_balanced.shape == (3 * counts.min(), )
+        assert y_balanced.shape == (3 * counts.min(),)
 
         for i in range(3):
             assert (y_balanced == i).sum() == (y_balanced == 0).sum()
@@ -98,17 +97,14 @@ class TestUtils:
 
 
 class TestIsFloat:
-
     def test_both(self):
 
-        assert is_float(0.1, _type='both')
-        assert is_float(np.float32(0.1), _type='both')
-        assert is_float(np.float64(0.1), _type='both')
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32),
-                        _type='both')
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64),
-                        _type='both')
-        assert is_float([0.1, 0.2, 0.3], _type='both')
+        assert is_float(0.1, _type="both")
+        assert is_float(np.float32(0.1), _type="both")
+        assert is_float(np.float64(0.1), _type="both")
+        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="both")
+        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="both")
+        assert is_float([0.1, 0.2, 0.3], _type="both")
 
         # default should be 'both'
         assert is_float(0.1)
@@ -124,40 +120,35 @@ class TestIsFloat:
         assert not is_float(np.array([1, 2, 3], dtype=np.int32))
         assert not is_float(np.array([1, 2, 3], dtype=np.int64))
 
-        assert not is_float('a')
-        assert not is_float(np.array(['a', 'b', 'c']))
+        assert not is_float("a")
+        assert not is_float(np.array(["a", "b", "c"]))
 
         assert not is_float([1, 2, 3])
-        assert not is_float([0.1, 0.2, 'a'])
+        assert not is_float([0.1, 0.2, "a"])
 
         assert not is_float(np.ones(10, dtype=bool))
         assert not is_float(np.zeros(10, dtype=str))
 
     def test_number(self):
 
-        assert is_float(0.1, _type='number')
-        assert is_float(np.float32(0.1), _type='number')
-        assert is_float(np.float64(0.1), _type='number')
-        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32),
-                            _type='number')
-        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64),
-                            _type='number')
-        assert not is_float([0.1, 0.2, 0.3], _type='number')
+        assert is_float(0.1, _type="number")
+        assert is_float(np.float32(0.1), _type="number")
+        assert is_float(np.float64(0.1), _type="number")
+        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="number")
+        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="number")
+        assert not is_float([0.1, 0.2, 0.3], _type="number")
 
     def test_array(self):
 
-        assert not is_float(0.1, _type='array')
-        assert not is_float(np.float32(0.1), _type='array')
-        assert not is_float(np.float64(0.1), _type='array')
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32),
-                        _type='array')
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64),
-                        _type='array')
-        assert is_float([0.1, 0.2, 0.3], _type='array')
+        assert not is_float(0.1, _type="array")
+        assert not is_float(np.float32(0.1), _type="array")
+        assert not is_float(np.float64(0.1), _type="array")
+        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="array")
+        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="array")
+        assert is_float([0.1, 0.2, 0.3], _type="array")
 
 
 class TestIsInt:
-
     def test_both(self):
 
         assert not is_int(0.1)
@@ -167,12 +158,12 @@ class TestIsInt:
         assert not is_int(np.array([0.1, 0.2, 0.3], dtype=np.float64))
         assert not is_int([0.1, 0.2, 0.3])
 
-        assert is_int(1, _type='both')
-        assert is_int(np.int32(1), _type='both')
-        assert is_int(np.int64(1), _type='both')
-        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type='both')
-        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type='both')
-        assert is_int([1, 2, 3], _type='both')
+        assert is_int(1, _type="both")
+        assert is_int(np.int32(1), _type="both")
+        assert is_int(np.int64(1), _type="both")
+        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type="both")
+        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type="both")
+        assert is_int([1, 2, 3], _type="both")
 
         # default should be 'both'
         assert is_int(1)
@@ -182,123 +173,115 @@ class TestIsInt:
         assert is_int(np.array([1, 2, 3], dtype=np.int64))
         assert is_int([1, 2, 3])
 
-        assert not is_int('a')
-        assert not is_int(np.array(['a', 'b', 'c']))
-        assert not is_int([0.1, 0.2, 'a'])
+        assert not is_int("a")
+        assert not is_int(np.array(["a", "b", "c"]))
+        assert not is_int([0.1, 0.2, "a"])
         assert not is_int(np.ones(10, dtype=bool))
         assert not is_int(np.zeros(10, dtype=str))
 
     def test_number(self):
 
-        assert is_int(1, _type='number')
-        assert is_int(np.int32(1), _type='number')
-        assert is_int(np.int64(1), _type='number')
-        assert not is_int(np.array([1, 2, 3], dtype=np.int32), _type='number')
-        assert not is_int(np.array([1, 2, 3], dtype=np.int64), _type='number')
-        assert not is_int([1, 2, 3], _type='number')
+        assert is_int(1, _type="number")
+        assert is_int(np.int32(1), _type="number")
+        assert is_int(np.int64(1), _type="number")
+        assert not is_int(np.array([1, 2, 3], dtype=np.int32), _type="number")
+        assert not is_int(np.array([1, 2, 3], dtype=np.int64), _type="number")
+        assert not is_int([1, 2, 3], _type="number")
 
     def test_array(self):
 
-        assert not is_int(1, _type='array')
-        assert not is_int(np.int32(1), _type='array')
-        assert not is_int(np.int64(1), _type='array')
-        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type='array')
-        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type='array')
-        assert is_int([1, 2, 3], _type='array')
+        assert not is_int(1, _type="array")
+        assert not is_int(np.int32(1), _type="array")
+        assert not is_int(np.int64(1), _type="array")
+        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type="array")
+        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type="array")
+        assert is_int([1, 2, 3], _type="array")
 
 
 class TestAutoSetRange:
-
     def test_2d_minmax(self):
         assert np.array_equal(
-            auto_set_range([1, 2, 3], [4, 5, 6], _range=None, auto_p=None),
-            [[1, 3], [4, 6]])
+            auto_set_range([1, 2, 3], [4, 5, 6], _range=None, auto_p=None), [[1, 3], [4, 6]]
+        )
 
     def test_2d_preset_1drange(self):
         assert np.array_equal(
-            auto_set_range([1, 2, 3], [4, 5, 6], _range=[1, 3], auto_p=None),
-            [[1, 3], [1, 3]])
+            auto_set_range([1, 2, 3], [4, 5, 6], _range=[1, 3], auto_p=None), [[1, 3], [1, 3]]
+        )
 
     def test_2d_partial_preset(self):
         assert np.array_equal(
-            auto_set_range([1, 2, 3], [4, 5, 6],
-                           _range=[[2, 8], None],
-                           auto_p=None), [[2, 8], [4, 6]])
+            auto_set_range([1, 2, 3], [4, 5, 6], _range=[[2, 8], None], auto_p=None),
+            [[2, 8], [4, 6]],
+        )
 
     def test_2d_auto_p(self):
         x = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         y = np.array([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
-        _range = auto_set_range(x, y, _range='auto', auto_p=(1, 99))
-        assert np.array_equal(
-            _range, [np.percentile(x, [1, 99]),
-                     np.percentile(y, [1, 99])])
+        _range = auto_set_range(x, y, _range="auto", auto_p=(1, 99))
+        assert np.array_equal(_range, [np.percentile(x, [1, 99]), np.percentile(y, [1, 99])])
 
     def test_2d_partial_auto_p(self):
         x = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         y = np.array([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
-        _range = auto_set_range(x, y, _range=[[1, 4], 'auto'], auto_p=(1, 99))
+        _range = auto_set_range(x, y, _range=[[1, 4], "auto"], auto_p=(1, 99))
         assert np.array_equal(_range, [[1, 4], np.percentile(y, [1, 99])])
 
     def test_2d_single(self):
 
         assert np.array_equal(
-            auto_set_range([1], [4], _range=None, auto_p=None),
-            [[0.5, 1.5], [3.5, 4.5]])
+            auto_set_range([1], [4], _range=None, auto_p=None), [[0.5, 1.5], [3.5, 4.5]]
+        )
 
     def test_2d_empty(self):
-        assert np.array_equal(auto_set_range([], [], _range=None, auto_p=None),
-                              [[0, 1], [0, 1]])
+        assert np.array_equal(auto_set_range([], [], _range=None, auto_p=None), [[0, 1], [0, 1]])
 
     def test_1d_minmax(self):
-        assert np.array_equal(
-            auto_set_range([1, 2, 3], _range=None, auto_p=None), [1, 3])
+        assert np.array_equal(auto_set_range([1, 2, 3], _range=None, auto_p=None), [1, 3])
 
     def test_1d_preset(self):
-        assert np.array_equal(
-            auto_set_range([1, 2, 3], _range=[10, 20], auto_p=None), [10, 20])
+        assert np.array_equal(auto_set_range([1, 2, 3], _range=[10, 20], auto_p=None), [10, 20])
 
     def test_3d_minmax(self):
         assert np.array_equal(
-            auto_set_range([1, 2, 3], [4, 5, 6], [7, 8, 9],
-                           _range=None,
-                           auto_p=None), [[1, 3], [4, 6], [7, 9]])
+            auto_set_range([1, 2, 3], [4, 5, 6], [7, 8, 9], _range=None, auto_p=None),
+            [[1, 3], [4, 6], [7, 9]],
+        )
 
 
 class TestToLittle:
-
-    expected_byteorder = '=' if sys.byteorder == 'little' else '<'
+    expected_byteorder = "=" if sys.byteorder == "little" else "<"
 
     def test_big_endian_input(self):  # sourcery skip: class-extract-method
         # Test input with big-endian byte order
-        arr = np.array([1, 2, 3], dtype='>f')
+        arr = np.array([1, 2, 3], dtype=">f")
         result = to_little_endian(arr)
         # Verify that the byte order is converted to little-endian
-        assert result.dtype.byteorder == '<'
+        assert result.dtype.byteorder == "<"
 
     def test_little_endian_input(self):
         # Test input that is already in little-endian format
-        arr = np.array([1, 2, 3], dtype='<f')
+        arr = np.array([1, 2, 3], dtype="<f")
         result = to_little_endian(arr)
         # Check if the byte order remains unchanged
         assert result.dtype.byteorder == self.expected_byteorder
 
     def test_native_endian_input(self):
         # Test input using the system's default byte order when the system is little-endian
-        arr = np.array([1, 2, 3], dtype='=f')
+        arr = np.array([1, 2, 3], dtype="=f")
         result = to_little_endian(arr)
         # Check if the byte order is set correctly based on system's endianess
         assert result.dtype.byteorder == self.expected_byteorder
 
     def test_single_byte_dtype(self):
         # Test with a single-byte data type where byte order is irrelevant
-        arr = np.array([1, 2, 3], dtype='uint8')
+        arr = np.array([1, 2, 3], dtype="uint8")
         result = to_little_endian(arr)
         # Ensure that the byte order remains unchanged ('|' indicates not applicable)
-        assert result.dtype.byteorder == '|'
+        assert result.dtype.byteorder == "|"
 
 
 class TestAllSubsample:
-
     def test_empty_list(self):
         # Test with an empty list
         xs = []
@@ -329,7 +312,6 @@ class TestAllSubsample:
 
 
 class TestRemoveBad:
-
     def test_nan(self):
         x = np.random.normal(size=100)
         x[10:14] = np.nan
@@ -376,82 +358,79 @@ class TestRemoveBad:
 
 
 class TestDeduplicate:
-
     def test_small_difference(self):
-        x_dedup = deduplicate([1., 1., 1., 1.05], max_dx=0.1)
+        x_dedup = deduplicate([1.0, 1.0, 1.0, 1.05], max_dx=0.1)
         assert np.all(np.diff(x_dedup) > 0)
 
     def test_all_same(self):
-        x_dedup = deduplicate([1., 1., 1., 1.], max_dx=0.1)
+        x_dedup = deduplicate([1.0, 1.0, 1.0, 1.0], max_dx=0.1)
         assert np.all(np.diff(x_dedup) > 0)
 
     def test_not_sorted(self):
-        with pytest.raises(ValueError, match='Input array must be sorted'):
-            deduplicate([1., 2., 1., 3.])
+        with pytest.raises(ValueError, match="Input array must be sorted"):
+            deduplicate([1.0, 2.0, 1.0, 3.0])
 
 
 class TestUtilsMore:
-
     def test_is_float_bad_type(self):
         with pytest.raises(ValueError, match="type should be"):
-            is_float(1.0, _type='bad')
+            is_float(1.0, _type="bad")
 
     def test_auto_set_range_auto_p_per_arg(self):
         x = np.arange(100, dtype=float)
         y = np.arange(100, dtype=float) * 2
-        out = auto_set_range(x, y, _range='auto', auto_p=[None, (5, 95)])
+        out = auto_set_range(x, y, _range="auto", auto_p=[None, (5, 95)])
         assert len(out) == 2
         assert np.isclose(out[1][0], np.percentile(y, 5))
 
     def test_auto_set_range_bad_auto_p(self):
         x = np.arange(10, dtype=float)
         y = np.arange(10, dtype=float)
-        with pytest.raises(ValueError, match='auto_p'):
-            auto_set_range(x, y, _range='auto', auto_p=[1, 2, 3])
+        with pytest.raises(ValueError, match="auto_p"):
+            auto_set_range(x, y, _range="auto", auto_p=[1, 2, 3])
 
     def test_auto_set_range_bad_range_element(self):
         x = np.arange(10, dtype=float)
         y = np.arange(10, dtype=float)
-        with pytest.raises(ValueError, match='_range element'):
-            auto_set_range(x, y, _range=[[0, 1], 'xx'])
+        with pytest.raises(ValueError, match="_range element"):
+            auto_set_range(x, y, _range=[[0, 1], "xx"])
 
     def test_auto_set_range_bad_range(self):
         x = np.arange(10, dtype=float)
         y = np.arange(10, dtype=float)
-        with pytest.raises(ValueError, match='_range'):
+        with pytest.raises(ValueError, match="_range"):
             auto_set_range(x, y, _range=[0, 1, 2])
 
     def test_get_kwargs_each(self):
-        fixed = {'a': 1}
-        changed = {'b': [[1, 2], [3, 4]]}
+        fixed = {"a": 1}
+        changed = {"b": [[1, 2], [3, 4]]}
         out = get_kwargs_each(fixed, changed, (2, 2))
-        assert out == [[{'a': 1, 'b': 1}, {'a': 1, 'b': 2}],
-                       [{'a': 1, 'b': 3}, {'a': 1, 'b': 4}]]
+        assert out == [[{"a": 1, "b": 1}, {"a": 1, "b": 2}], [{"a": 1, "b": 3}, {"a": 1, "b": 4}]]
 
     def test_remove_bad_report(self, capsys):
         x = np.array([1.0, np.nan, 3.0])
         remove_bad([x], report=True)
-        assert 'Bad sample detected' in capsys.readouterr().out
+        assert "Bad sample detected" in capsys.readouterr().out
 
     def test_get_ndim_and_shape(self):
         assert get_ndim([[1, 2], [3, 4]]) == 2
         assert get_shape([[1, 2], [3, 4]]) == (2, 2)
 
     def test_set_default_kwargs(self):
-        out = set_default_kwargs(None, color='red')
-        assert out == {'color': 'red'}
-        out = set_default_kwargs({'color': 'blue', 'ls': '-'}, color='red')
-        assert out == {'color': 'blue', 'ls': '-'}
-        with pytest.raises(TypeError, match='dict-like'):
-            set_default_kwargs(['not', 'a', 'mapping'])
+        out = set_default_kwargs(None, color="red")
+        assert out == {"color": "red"}
+        out = set_default_kwargs({"color": "blue", "ls": "-"}, color="red")
+        assert out == {"color": "blue", "ls": "-"}
+        with pytest.raises(TypeError, match="dict-like"):
+            set_default_kwargs(["not", "a", "mapping"])
 
     def test_ensure_parameter_spec(self):
         def f(a, b=5):
             return a, b
 
-        ensure_parameter_spec(f, 'b')
-        ensure_parameter_spec(f, 'b', expected_default=5)
-        with pytest.raises(ValueError, match='missing the required parameter'):
-            ensure_parameter_spec(f, 'c')
-        with pytest.raises(ValueError, match='default value'):
-            ensure_parameter_spec(f, 'b', expected_default=7)
+        ensure_parameter_spec(f, "b")
+        ensure_parameter_spec(f, "b", expected_default=5)
+        with pytest.raises(ValueError, match="missing the required parameter"):
+            ensure_parameter_spec(f, "c")
+        with pytest.raises(ValueError, match="default value"):
+            ensure_parameter_spec(f, "b", expected_default=7)

@@ -3,4 +3,4 @@
 from asa.dataset.dataset import Dataset
 from asa.dataset.labels import Labels
 
-__all__ = ['Dataset', 'Labels']
+__all__ = ["Dataset", "Labels"]

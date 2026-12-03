@@ -5,7 +5,7 @@ from asa.emcee_tools.sample import sample_until_convergence
 
 
 def log_prob(x):
-    return -0.5 * np.sum(x ** 2)
+    return -0.5 * np.sum(x**2)
 
 
 def make_sampler(ndim=2, nwalkers=32, seed=42):
@@ -20,7 +20,6 @@ def make_sampler(ndim=2, nwalkers=32, seed=42):
 
 
 class TestSampleUntilConvergence:
-
     def test_returns_zero_when_converged(self):
         p0, sampler = make_sampler()
         result = sample_until_convergence(p0, sampler, n_each=1000, max_iter=3)
@@ -46,7 +45,6 @@ class TestSampleUntilConvergence:
 
     def test_verbose_reports_not_converged(self, capsys):
         p0, sampler = make_sampler()
-        result = sample_until_convergence(p0, sampler, n_each=5, max_iter=1,
-                                          verbose=True)
+        result = sample_until_convergence(p0, sampler, n_each=5, max_iter=1, verbose=True)
         assert result == 1
-        assert 'Not converged yet' in capsys.readouterr().out
+        assert "Not converged yet" in capsys.readouterr().out

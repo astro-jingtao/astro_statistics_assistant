@@ -28,10 +28,11 @@ mypy src/asa/
 
 No build step is required — this is a pure-Python library installed via `pip install -e .`.
 
-The project's linters are ruff (configured in `ruff.toml`; includes TID252 — imports are absolute, never relative) and mypy. Leave `ruff check .` and `mypy src/asa/` free of code findings (import-stub noise excepted) when committing.
+The project's linters are ruff (configured in `ruff.toml`; includes TID252 — imports are absolute, never relative) and mypy. Leave `ruff format --check .`, `ruff check .` and `mypy src/asa/` free of code findings (import-stub noise excepted) when committing; `ruff format` also covers the Python code in docstrings and in the `example/` notebooks.
 
 ```bash
 # Lint
+ruff format .
 ruff check .
 ```
 

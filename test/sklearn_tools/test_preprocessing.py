@@ -15,7 +15,6 @@ def make_data(n=500, d=3, seed=0):
 
 
 class TestPCAQTLayer:
-
     def test_fit_transform_shape_and_scale(self):
         X = make_data()
         layer = PCA_QT_Layer(n_quantiles=50)
@@ -52,7 +51,6 @@ class TestPCAQTLayer:
 
 
 class TestPCAQTTransformer:
-
     def test_fit_transform_shape(self):
         X = make_data(n=1000, seed=4)
         t = PCA_QT_Transformer(n_quantiles=50, n_layers=2)
@@ -88,7 +86,6 @@ class TestPCAQTTransformer:
 
 
 class TestSphericalCoordinatesTransformer:
-
     def test_roundtrip_3d(self):
         rng = np.random.default_rng(8)
         X = rng.normal(size=(50, 3)) * 2
@@ -107,10 +104,7 @@ class TestSphericalCoordinatesTransformer:
         assert np.allclose(back, X, atol=1e-10)
 
     def test_roundtrip_axis_aligned_and_origin(self):
-        X = np.array([[1.0, 2.0, 0.0],
-                      [3.0, 0.0, 4.0],
-                      [0.0, 0.0, 5.0],
-                      [0.0, 0.0, 0.0]])
+        X = np.array([[1.0, 2.0, 0.0], [3.0, 0.0, 4.0], [0.0, 0.0, 5.0], [0.0, 0.0, 0.0]])
         t = SphericalCoordinatesTransformer()
         back = t.inverse_transform(t.fit_transform(X))
         assert np.allclose(back, X, atol=1e-10)
@@ -123,9 +117,9 @@ class TestSphericalCoordinatesTransformer:
 
     def test_unfitted_raises(self):
         t = SphericalCoordinatesTransformer()
-        with pytest.raises(ValueError, match='not been fitted yet'):
+        with pytest.raises(ValueError, match="not been fitted yet"):
             t.transform(np.ones((2, 3)))
-        with pytest.raises(ValueError, match='not been fitted yet'):
+        with pytest.raises(ValueError, match="not been fitted yet"):
             t.inverse_transform(np.ones((2, 3)))
 
     def test_jacobian_placeholder_returns_identity(self):
@@ -135,7 +129,6 @@ class TestSphericalCoordinatesTransformer:
 
 
 class TestSphericalCoordinatesTrans:
-
     def test_known_values(self):
         # x = k: theta = 0, r_new = 0
         theta, r_new = spherical_coordinates_trans(np.array([2.0]), np.array([2.0]))

@@ -1,4 +1,4 @@
-'''Basic column-oriented dataset on top of a pandas DataFrame.
+"""Basic column-oriented dataset on top of a pandas DataFrame.
 
 This module provides BasicDataset, a column-style wrapper around a pandas
 DataFrame with per-column metadata (labels, units, unit labels and ranges)
@@ -7,7 +7,7 @@ transformed-column syntax (ops mapped by OP_MAP / OP_MAP_LABEL) and the
 '{name}_snr' / '{name}_err' postfix conventions; subsamples can be given as
 None, a bool array, or a string naming a bool column or an inequality
 expression (parsed by inequality_utlis).
-'''
+"""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ _range = range
 
 
 class BasicDataset:
-    '''Column-oriented wrapper around a pandas DataFrame with per-column metadata.
+    """Column-oriented wrapper around a pandas DataFrame with per-column metadata.
 
     The data live in self.data (a pandas DataFrame, one column per variable),
     while per-column configuration is stored in dict attributes keyed by
@@ -41,7 +41,7 @@ class BasicDataset:
             label prefix).
         '{name}_{snr_postfix}' / '{name}_{err_postfix}': signal-to-noise and
             uncertainty names derived from '{name}'.
-    '''
+    """
 
     # TODO: auto complete for self['x']
     # TODO: DF to AASTeX tabel. Maybe ref to: https://github.com/liuguanfu1120/Excel-to-AASTeX/blob/main/xlsx-to-AAS-table.ipynb
@@ -49,27 +49,23 @@ class BasicDataset:
     # TODO: dict as input
     # TODO: check if - in name, we require the key should be a legal var name
 
-    OP_MAP: dict[str, Callable] = {'log10': np.log10, 'square': np.square}
+    OP_MAP: dict[str, Callable] = {"log10": np.log10, "square": np.square}
     OP_MAP_LABEL: dict[str, str] = OP_MAP_LABEL
-    OP_SNR_MAP: dict[str, Callable] = {
-        'log10': unc.log10_snr,
-        'square': unc.square_snr
-    }
-    OP_ERR_MAP: dict[str, Callable] = {
-        'log10': unc.log10,
-        'square': unc.square
-    }
+    OP_SNR_MAP: dict[str, Callable] = {"log10": unc.log10_snr, "square": unc.square_snr}
+    OP_ERR_MAP: dict[str, Callable] = {"log10": unc.log10, "square": unc.square}
 
-    def __init__(self,
-                 data: Any,
-                 names: list[str] | None = None,
-                 labels: dict | list | None = None,
-                 ranges: dict | list | None = None,
-                 unit_labels: dict | list | None = None,
-                 units: dict | list | None = None,
-                 snr_postfix: str = 'snr',
-                 err_postfix: str = 'err') -> None:
-        '''
+    def __init__(
+        self,
+        data: Any,
+        names: list[str] | None = None,
+        labels: dict | list | None = None,
+        ranges: dict | list | None = None,
+        unit_labels: dict | list | None = None,
+        units: dict | list | None = None,
+        snr_postfix: str = "snr",
+        err_postfix: str = "err",
+    ) -> None:
+        """
         Initialize the dataset.
 
         data: pd.DataFrame or array-like
@@ -89,7 +85,7 @@ class BasicDataset:
 
         snr_postfix, err_postfix: str
             Postfixes of the '{name}_snr' / '{name}_err' naming conventions.
-        '''
+        """
 
         # self.names: np.ndarray
 
@@ -111,19 +107,18 @@ class BasicDataset:
         else:
             self.data = pd.DataFrame(data, columns=names)
             if names is None:
-                names = [f'x{i}' for i in range(data.shape[1])]
+                names = [f"x{i}" for i in range(data.shape[1])]
                 self.data.columns = names
 
-        self.labels = self._init_parameter(labels, 'labels', names)
-        self.ranges = self._init_parameter(ranges, 'ranges', names)
-        self.unit_labels = self._init_parameter(unit_labels, 'unit_labels',
-                                                names)
-        self.units = self._init_parameter(units, 'units', names)
+        self.labels = self._init_parameter(labels, "labels", names)
+        self.ranges = self._init_parameter(ranges, "ranges", names)
+        self.unit_labels = self._init_parameter(unit_labels, "unit_labels", names)
+        self.units = self._init_parameter(units, "units", names)
 
         self._normalize_quantity_columns()
 
     def _normalize_quantity_columns(self) -> None:
-        '''Ingest object-dtype columns of Quantity scalars (helper of
+        """Ingest object-dtype columns of Quantity scalars (helper of
         __init__).
 
         A DataFrame built as pd.DataFrame({'m': [1 * u.kg, 2 * u.kg]})
@@ -133,7 +128,7 @@ class BasicDataset:
         unit is registered in self.units) and stored as plain values. Columns
         whose elements have different, non-convertible units raise ValueError;
         object columns that do not start with a Quantity are left as is.
-        '''
+        """
         if self.data.shape[0] == 0:
             return
         for i, name in enumerate(self.names):
@@ -145,19 +140,19 @@ class BasicDataset:
             if not isinstance(values[0], u.Quantity):
                 continue
             quantity = self._quantity_sequence_to_quantity(name, values)
-            values_out, unit = self._quantity_to_values_and_unit(name,
-                                                                 quantity)
+            values_out, unit = self._quantity_to_values_and_unit(name, quantity)
             if unit is not None:
                 self.units[name] = unit
             self.data[name] = values_out
 
-    def _init_parameter(self, parameter: dict | list | None, parameter_name: str,
-                        names: list[str]) -> dict:
-        '''Normalize a per-column config parameter to a dict.
+    def _init_parameter(
+        self, parameter: dict | list | None, parameter_name: str, names: list[str]
+    ) -> dict:
+        """Normalize a per-column config parameter to a dict.
 
         A dict is returned as is, a list is zipped with names, None becomes
         an empty dict, and anything else raises ValueError.
-        '''
+        """
 
         if isinstance(parameter, dict):
             return parameter
@@ -165,38 +160,38 @@ class BasicDataset:
             return {name: parameter[i] for i, name in enumerate(names)}
         if parameter is None:
             return {}
-        raise ValueError(f'{parameter_name} should be dict or list')
+        raise ValueError(f"{parameter_name} should be dict or list")
 
     @property
     def names(self) -> np.ndarray:
-        '''Column names as a numpy unicode array.'''
-        return np.asarray(self.data.columns, dtype='<U64')
+        """Column names as a numpy unicode array."""
+        return np.asarray(self.data.columns, dtype="<U64")
 
     @property
     def shape(self) -> tuple[int, int]:
-        '''Shape of the underlying DataFrame.'''
+        """Shape of the underlying DataFrame."""
         return self.data.shape
 
     def _name_to_col_idx(self, key: str | list[str]) -> int | list[int]:
-        '''Resolve a column name (str) or a list of names to the positional
+        """Resolve a column name (str) or a list of names to the positional
         column index / indices (shared helper of __getitem__, __setitem__,
         del_col and string_to_subsample; raises ValueError from list.index
-        for unknown names).'''
+        for unknown names)."""
         names_list = list(self.names)
         if isinstance(key, str):
             return names_list.index(key)
         return [names_list.index(this_k) for this_k in key]
 
     def __iter__(self) -> Iterator[str]:
-        '''Iterate over the column names.'''
+        """Iterate over the column names."""
         return iter(self.data.columns)
 
     def __contains__(self, key: str) -> bool:
-        '''Return True if key is a column name.'''
+        """Return True if key is a column name."""
         return key in self.data.columns
 
     def __getitem__(self, key: Any) -> pd.DataFrame | pd.Series:
-        '''
+        """
         Select data by column name or by positional index.
 
         key: str or list of str
@@ -210,13 +205,13 @@ class BasicDataset:
 
         other
             Passed to self.data.iloc as row selection.
-        '''
+        """
 
         if isinstance(key, tuple):
             if len(key) != 2:
-                raise ValueError('key should be a tuple of length 2')
+                raise ValueError("key should be a tuple of length 2")
             if is_string_or_list_of_string(key[0]):
-                raise ValueError('key[0] can not be string or list of string')
+                raise ValueError("key[0] can not be string or list of string")
             if is_string_or_list_of_string(key[1]):
                 k1_idx, k2 = key
                 k2_idx: int | list[int] = self._name_to_col_idx(k2)
@@ -228,24 +223,23 @@ class BasicDataset:
         return self.data.iloc[key]
 
     def _quantity_to_declared_unit(self, name: str, value: Any) -> Any:
-        '''Convert a Quantity to the unit declared for name (helper of
+        """Convert a Quantity to the unit declared for name (helper of
         _update_col, the modify-existing-column rule).
 
         A Quantity is converted to the declared unit and stripped to its
         values, a Quantity for an undeclared name raises, and anything that
         is not a Quantity passes through unchanged.
-        '''
+        """
         if not isinstance(value, u.Quantity):
             return value
         if name in self.units:
             return value.to(self.units[name]).value
         raise ValueError(
-            f'You are trying to set a column with unit, but the unit of {name} is not specified in the dataset. Please specify the unit of {name} first.'
+            f"You are trying to set a column with unit, but the unit of {name} is not specified in the dataset. Please specify the unit of {name} first."
         )
 
-    def _quantity_to_values_and_unit(self, name: str,
-                                     value: Any) -> tuple[Any, u.UnitBase | None]:
-        '''Reduce a value for a NEW column to plain values (helper of
+    def _quantity_to_values_and_unit(self, name: str, value: Any) -> tuple[Any, u.UnitBase | None]:
+        """Reduce a value for a NEW column to plain values (helper of
         add_col and _normalize_quantity_columns, the add-new-column rule).
 
         Returns (values, unit_to_register): a Quantity is converted to the
@@ -253,7 +247,7 @@ class BasicDataset:
         otherwise stripped to its values with its own unit returned for
         registration in self.units. Anything that is not a Quantity passes
         through unchanged with unit_to_register None.
-        '''
+        """
         if not isinstance(value, u.Quantity):
             return value, None
         if name in self.units:
@@ -261,32 +255,32 @@ class BasicDataset:
         return value.value, value.unit
 
     def _quantity_sequence_to_quantity(self, name: str, values: Any) -> u.Quantity:
-        '''Collapse a sequence of Quantity scalars into one Quantity (helper
+        """Collapse a sequence of Quantity scalars into one Quantity (helper
         of add_col and _normalize_quantity_columns).
 
         Convertible units (kg, g) mix into their common unit; different,
         non-convertible units raise ValueError.
-        '''
+        """
         try:
             return u.Quantity(list(values))
         except u.UnitConversionError as err:
             raise ValueError(
-                f'The elements of column {name} have different, non-convertible units.'
+                f"The elements of column {name} have different, non-convertible units."
             ) from err
 
     def _update_col(self, name: str, value: Any) -> None:
-        '''Update an existing column in place (the canonical
+        """Update an existing column in place (the canonical
         modify-existing-column entry; __setitem__ routes here).
 
         A Quantity value is converted to the unit declared for name and
         stripped to its values; a Quantity for an undeclared name raises
         ValueError. Anything else is stored as is.
-        '''
+        """
         value = self._quantity_to_declared_unit(name, value)
         self.data.iloc[:, self._name_to_col_idx(name)] = value
 
     def __setitem__(self, key: Any, value: Any) -> None:
-        '''
+        """
         Assign by column name or by positional index.
 
         A str key updates an existing column (via _update_col) or adds a new
@@ -297,15 +291,15 @@ class BasicDataset:
         adds the missing ones through the same two entries. Tuple keys
         follow __getitem__ (rows, columns; the column part may be names),
         and any other key is a row selection passed to self.data.iloc.
-        '''
+        """
 
         k2_idx: int | list[int]
 
         if isinstance(key, tuple):
             if len(key) != 2:
-                raise ValueError('key should be a tuple of length 2')
+                raise ValueError("key should be a tuple of length 2")
             if is_string_or_list_of_string(key[0]):
-                raise ValueError('key[0] can not be string or list of string')
+                raise ValueError("key[0] can not be string or list of string")
             if is_string_or_list_of_string(key[1]):
                 k1_idx, k2 = key
                 k2_idx = self._name_to_col_idx(k2)
@@ -320,10 +314,10 @@ class BasicDataset:
                 else:
                     self.add_col(value, key)
             else:
-                old_pairs = [(this_k, i) for i, this_k in enumerate(key)
-                             if this_k in self.names]
-                new_pairs = [(this_k, i) for i, this_k in enumerate(key)
-                             if this_k not in self.names]
+                old_pairs = [(this_k, i) for i, this_k in enumerate(key) if this_k in self.names]
+                new_pairs = [
+                    (this_k, i) for i, this_k in enumerate(key) if this_k not in self.names
+                ]
 
                 # route every column through the two canonical entries:
                 # add the new ones, then update the existing ones
@@ -336,47 +330,47 @@ class BasicDataset:
             self.data.iloc[key] = value
 
     def __repr__(self) -> str:
-        '''Return str(self).'''
+        """Return str(self)."""
         return self.__str__()
 
     def __str__(self) -> str:
-        '''Return a short multi-line summary (shape, names, labels).'''
-        summary_string = "" + 'Dataset summary:\n'
-        summary_string += f'  Data shape: {self.shape}\n'
-        summary_string += f'  Names: {self.names}\n'
+        """Return a short multi-line summary (shape, names, labels)."""
+        summary_string = "" + "Dataset summary:\n"
+        summary_string += f"  Data shape: {self.shape}\n"
+        summary_string += f"  Names: {self.names}\n"
         label_lst = [self.labels.get(name, name) for name in self.names]
-        summary_string += f'  Labels: {label_lst}\n'
+        summary_string += f"  Labels: {label_lst}\n"
         return summary_string
 
     def update_labels(self, labels_dict: dict[str, str]) -> None:
-        '''Update self.labels from a {name: label} dict.'''
+        """Update self.labels from a {name: label} dict."""
         self.labels.update(labels_dict)
 
     def update_unit_labels(self, unit_labels_dict: dict[str, str]) -> None:
-        '''Update self.unit_labels from a {name: unit label} dict.'''
+        """Update self.unit_labels from a {name: unit label} dict."""
         self.unit_labels.update(unit_labels_dict)
 
     def update_names(self, names_dict: dict[str, str]) -> None:
-        '''Rename columns in place from an {old name: new name} dict.'''
+        """Rename columns in place from an {old name: new name} dict."""
         self.data.rename(columns=names_dict, inplace=True)
 
     def update_ranges(self, ranges_dict: dict[str, list | None]) -> None:
-        '''Update self.ranges from a {name: range} dict.'''
+        """Update self.ranges from a {name: range} dict."""
         self.ranges.update(ranges_dict)
 
     def update_units(self, units_dict: dict[str, u.Unit]) -> None:
-        '''Update self.units from a {name: astropy unit} dict.'''
+        """Update self.units from a {name: astropy unit} dict."""
         self.units.update(units_dict)
 
     def summary(self, stats_info: bool = False) -> None:
-        '''Print the dataset summary; with stats_info=True also print
-        self.data.describe().'''
+        """Print the dataset summary; with stats_info=True also print
+        self.data.describe()."""
         print(str(self))
         if stats_info:
             print(self.data.describe())
 
     def add_col(self, new_cols: Any, new_names: str | list[str]) -> None:
-        '''
+        """
         Add new column(s) to the dataset (the canonical add-new-column
         entry; __setitem__ and the constructor route here).
 
@@ -395,13 +389,13 @@ class BasicDataset:
         converted to it; otherwise the Quantity's own unit is registered in
         self.units for that name. Either way plain values are stored.
         Elements with different, non-convertible units raise ValueError.
-        '''
+        """
 
         new_names = string_to_list(new_names)
 
         for name in new_names:
             if name in self.names:
-                raise ValueError(f'{name} already exists in the dataset')
+                raise ValueError(f"{name} already exists in the dataset")
 
         n_names = len(new_names)
 
@@ -413,10 +407,8 @@ class BasicDataset:
             # a sequence of Quantity scalars for one column must be
             # collapsed BEFORE asanyarray: numpy would call float() on the
             # elements (TypeError) instead of building a Quantity
-            if (n_names == 1 and len(new_cols) > 0
-                    and isinstance(new_cols[0], u.Quantity)):
-                new_cols = self._quantity_sequence_to_quantity(
-                    new_names[0], new_cols)
+            if n_names == 1 and len(new_cols) > 0 and isinstance(new_cols[0], u.Quantity):
+                new_cols = self._quantity_sequence_to_quantity(new_names[0], new_cols)
 
         # should use asanyarray to handle Quantity
         try:
@@ -424,7 +416,7 @@ class BasicDataset:
         except u.UnitConversionError as err:
             # a sequence of Quantity scalars with non-convertible units
             raise ValueError(
-                f'The elements of the new column {new_names[0]} have different, non-convertible units.'
+                f"The elements of the new column {new_names[0]} have different, non-convertible units."
             ) from err
 
         if new_cols.ndim == 0:
@@ -441,8 +433,7 @@ class BasicDataset:
                 )
         elif new_cols.ndim == 2:
             if new_cols.shape[1] != n_names:
-                raise ValueError(
-                    f"{new_cols.shape[1]} columns, but {n_names} names")
+                raise ValueError(f"{new_cols.shape[1]} columns, but {n_names} names")
             if new_cols.shape[0] != self.shape[0]:
                 raise ValueError(
                     f"new_cols has {new_cols.shape[0]} rows, but the dataset has {self.shape[0]} rows"
@@ -451,100 +442,98 @@ class BasicDataset:
             raise ValueError(f"Unexpected ndim of new_cols: {new_cols.ndim}")
 
         if isinstance(new_cols, u.Quantity):
-
             if len(new_names) > 1:
                 raise ValueError(
-                    'Multiple columns with unit can only be added by using new_cols as a list (or tuple) of array-like or scaler with length (n_features, )'
+                    "Multiple columns with unit can only be added by using new_cols as a list (or tuple) of array-like or scaler with length (n_features, )"
                 )
 
-            new_cols, unit_to_register = self._quantity_to_values_and_unit(
-                new_names[0], new_cols)
+            new_cols, unit_to_register = self._quantity_to_values_and_unit(new_names[0], new_cols)
             if unit_to_register is not None:
                 self.units[new_names[0]] = unit_to_register
 
-        elif (new_cols.ndim == 1 and n_names == 1 and new_cols.dtype == object
-              and isinstance(new_cols[0], u.Quantity)):
+        elif (
+            new_cols.ndim == 1
+            and n_names == 1
+            and new_cols.dtype == object
+            and isinstance(new_cols[0], u.Quantity)
+        ):
             # an object array of Quantity scalars: collapse to one unit
-            quantity = self._quantity_sequence_to_quantity(
-                new_names[0], new_cols)
-            new_cols, unit_to_register = self._quantity_to_values_and_unit(
-                new_names[0], quantity)
+            quantity = self._quantity_sequence_to_quantity(new_names[0], new_cols)
+            new_cols, unit_to_register = self._quantity_to_values_and_unit(new_names[0], quantity)
             if unit_to_register is not None:
                 self.units[new_names[0]] = unit_to_register
 
         self.data.loc[:, new_names] = new_cols
 
     def add_row(self, new_rows: Any) -> None:
-        '''
+        """
         Append row(s) to the dataset and reset the row index.
 
         The input is normalized with np.atleast_2d, so a flat list
         [v1, v2, ...] means one row to append, not one column.
-        '''
+        """
         # atleast_2d so a flat single row ([v1, v2, ...]) is not mistaken
         # for one column of several rows by pd.DataFrame
         new_rows = np.atleast_2d(np.asarray(new_rows))
         self.data = pd.concat(
-            [self.data, pd.DataFrame(new_rows, columns=self.names)],
-            axis=0,
-            ignore_index=True)
+            [self.data, pd.DataFrame(new_rows, columns=self.names)], axis=0, ignore_index=True
+        )
 
     def del_col(self, key: Any) -> None:
-        '''
+        """
         Delete column(s) by column name or positional index.
-        '''
+        """
         if is_string_or_list_of_string(key):
             self._del_col(self._name_to_col_idx(key))
         else:
             self._del_col(key)
 
     def _del_col(self, key: Any) -> None:
-        '''Drop column(s) by positional index (helper of del_col).'''
+        """Drop column(s) by positional index (helper of del_col)."""
         # self.data in a Pandas DataFrame
         self.data.drop(self.names[key], axis=1, inplace=True)
 
     def del_row(self, nrow: int | list[int] | np.ndarray) -> None:
-        '''Delete row(s) by positional index and reset the row index.'''
+        """Delete row(s) by positional index and reset the row index."""
         self.data.drop(nrow, axis=0, inplace=True)
         # reindex
         self.data.reset_index(drop=True, inplace=True)
 
     def remove_snr_postfix(self, name: str) -> str:
-        '''Strip the '_{snr_postfix}' suffix from a name; raise ValueError
-        when the name does not end with it.'''
-        if name.endswith(f'_{self.snr_postfix}'):
-            return name[:-len(self.snr_postfix) - 1]
-        raise ValueError(f'{name} does not end with _{self.snr_postfix}')
+        """Strip the '_{snr_postfix}' suffix from a name; raise ValueError
+        when the name does not end with it."""
+        if name.endswith(f"_{self.snr_postfix}"):
+            return name[: -len(self.snr_postfix) - 1]
+        raise ValueError(f"{name} does not end with _{self.snr_postfix}")
 
     def remove_err_postfix(self, name: str) -> str:
-        '''Strip the '_{err_postfix}' suffix from a name; raise ValueError
-        when the name does not end with it.'''
-        if name.endswith(f'_{self.err_postfix}'):
-            return name[:-len(self.err_postfix) - 1]
-        raise ValueError(f'{name} does not end with _{self.err_postfix}')
+        """Strip the '_{err_postfix}' suffix from a name; raise ValueError
+        when the name does not end with it."""
+        if name.endswith(f"_{self.err_postfix}"):
+            return name[: -len(self.err_postfix) - 1]
+        raise ValueError(f"{name} does not end with _{self.err_postfix}")
 
     def is_legal_name(self, name: str) -> bool:
-        '''
+        """
         Check whether a name resolves to data in this dataset.
 
         Recognizes the '{op}@{name}' transform syntax (op must be in OP_MAP)
         and the '_{snr_postfix}' / '_{err_postfix}' suffixes, applied
         recursively, falling back to membership in the column names.
-        '''
-        if name.endswith(f'_{self.snr_postfix}'):
+        """
+        if name.endswith(f"_{self.snr_postfix}"):
             return self.is_legal_name(self.remove_snr_postfix(name))
-        if name.endswith(f'_{self.err_postfix}'):
+        if name.endswith(f"_{self.err_postfix}"):
             return self.is_legal_name(self.remove_err_postfix(name))
-        if '@' in name:
-            op, name = name.split('@')
+        if "@" in name:
+            op, name = name.split("@")
             return self.is_legal_name(name) & (op in self.OP_MAP)
         return name in self.names
 
-    def get_data_by_name(self,
-                         name: str,
-                         subsample: str | np.ndarray | None = None,
-                         with_unit: bool = False) -> np.ndarray:
-        '''
+    def get_data_by_name(
+        self, name: str, subsample: str | np.ndarray | None = None, with_unit: bool = False
+    ) -> np.ndarray:
+        """
         Return the data of one column as a numpy array, after subsampling.
 
         name: str
@@ -560,14 +549,14 @@ class BasicDataset:
             If True, return the data with unit
             If False, return the data without unit
             Ignored when get snr, err, or with operation
-        '''
+        """
         # sourcery skip: remove-unnecessary-else, swap-if-else-branches
-        if name.endswith(f'_{self.snr_postfix}'):
+        if name.endswith(f"_{self.snr_postfix}"):
             data = self.get_snr_by_name(name)
-        elif name.endswith(f'_{self.err_postfix}'):
+        elif name.endswith(f"_{self.err_postfix}"):
             data = self.get_err_by_name(name)
-        elif '@' in name:
-            op, name = name.split('@')
+        elif "@" in name:
+            op, name = name.split("@")
             data = self.OP_MAP[op](self[name].to_numpy())
         else:
             if with_unit:
@@ -581,7 +570,7 @@ class BasicDataset:
     gdn = get_data_by_name
 
     def get_snr_by_name(self, snr_name: str) -> np.ndarray:
-        '''
+        """
         Return the signal-to-noise ratio (snr) of a column as a numpy array.
 
         snr_name: str
@@ -592,28 +581,26 @@ class BasicDataset:
         is derived as |{data_name}| / '{data_name}_{err_postfix}' when that
         err column exists, or propagated through the op by OP_SNR_MAP for
         '{op}@' names; a ValueError is raised if neither can be found.
-        '''
-        if '@' in snr_name:
-            op, snr_name = snr_name.split('@')
+        """
+        if "@" in snr_name:
+            op, snr_name = snr_name.split("@")
             data_name = self.remove_snr_postfix(snr_name)
-            return self.OP_SNR_MAP[op](self.get_data_by_name(data_name),
-                                       self.get_data_by_name(snr_name))
+            return self.OP_SNR_MAP[op](
+                self.get_data_by_name(data_name), self.get_data_by_name(snr_name)
+            )
         # sourcery skip: remove-unnecessary-else
         # if in names, just return it
         if snr_name in self.names:
             return self[snr_name].to_numpy()
         # if not in names, try to find the snr
         data_name = self.remove_snr_postfix(snr_name)
-        err_name = f'{data_name}_{self.err_postfix}'
+        err_name = f"{data_name}_{self.err_postfix}"
         if err_name in self.names:
-            return np.abs(self[data_name].to_numpy()
-                          ) / self[err_name].to_numpy()
-        raise ValueError(
-            f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
-        )
+            return np.abs(self[data_name].to_numpy()) / self[err_name].to_numpy()
+        raise ValueError(f"can not find err_name: {err_name}, nor snr_name: {snr_name}")
 
     def get_err_by_name(self, err_name: str) -> np.ndarray:
-        '''
+        """
         Return the uncertainty (err) of a column as a numpy array.
 
         err_name: str
@@ -624,43 +611,38 @@ class BasicDataset:
         is derived as |{data_name}| / '{data_name}_{snr_postfix}' when that
         snr column exists, or propagated through the op by OP_ERR_MAP for
         '{op}@' names; a ValueError is raised if neither can be found.
-        '''
+        """
 
-        if '@' in err_name:
-            op, err_name = err_name.split('@')
+        if "@" in err_name:
+            op, err_name = err_name.split("@")
             data_name = self.remove_err_postfix(err_name)
-            return self.OP_ERR_MAP[op](self.get_data_by_name(data_name),
-                                       self.get_data_by_name(err_name))
+            return self.OP_ERR_MAP[op](
+                self.get_data_by_name(data_name), self.get_data_by_name(err_name)
+            )
         # sourcery skip: remove-unnecessary-else
         # if in names, just return it
         data_name = self.remove_err_postfix(err_name)
         if err_name in self.names:
             return self[err_name].to_numpy()
         # if not in names, try to find the snr
-        snr_name = f'{data_name}_{self.snr_postfix}'
+        snr_name = f"{data_name}_{self.snr_postfix}"
         if snr_name in self.names:
-            return np.abs(self[data_name].to_numpy()
-                          ) / self[snr_name].to_numpy()
-        raise ValueError(
-            f'can not find err_name: {err_name}, nor snr_name: {snr_name}'
-        )
+            return np.abs(self[data_name].to_numpy()) / self[snr_name].to_numpy()
+        raise ValueError(f"can not find err_name: {err_name}, nor snr_name: {snr_name}")
 
-    def get_data_by_names(self,
-                          names: str | list[str],
-                          subsample: str | np.ndarray | None = None) -> np.ndarray:
-        '''Return a 2D array (n_samples, n_names) of the given columns,
-        optionally subsampled.'''
-        return np.asarray([
-            self.get_data_by_name(name, subsample=subsample) for name in names
-        ]).T
+    def get_data_by_names(
+        self, names: str | list[str], subsample: str | np.ndarray | None = None
+    ) -> np.ndarray:
+        """Return a 2D array (n_samples, n_names) of the given columns,
+        optionally subsampled."""
+        return np.asarray([self.get_data_by_name(name, subsample=subsample) for name in names]).T
 
     gdns = get_data_by_names
 
-    def get_label_by_name(self,
-                          name: str,
-                          with_unit: bool = True,
-                          op_bracket: str = '{label}') -> str:
-        '''
+    def get_label_by_name(
+        self, name: str, with_unit: bool = True, op_bracket: str = "{label}"
+    ) -> str:
+        """
         Return the display label of one column name.
 
         The label comes from self.labels (falling back to the name itself),
@@ -668,69 +650,69 @@ class BasicDataset:
         unit_labels entry wins, else the declared astropy unit rendered as
         inline LaTeX. For '{op}@{name}' names the op label (OP_MAP_LABEL)
         is prefixed and the base label is wrapped with op_bracket.
-        '''
+        """
         # sourcery skip: remove-unnecessary-else, swap-if-else-branches
 
-        unit_label = self.get_unit_label_by_name(name) if with_unit else ''
+        unit_label = self.get_unit_label_by_name(name) if with_unit else ""
 
-        return _get_label_by_name(name,
-                                  self.labels,
-                                  unit_label=unit_label,
-                                  op_bracket=op_bracket,
-                                  op_map_label=self.OP_MAP_LABEL)
+        return _get_label_by_name(
+            name,
+            self.labels,
+            unit_label=unit_label,
+            op_bracket=op_bracket,
+            op_map_label=self.OP_MAP_LABEL,
+        )
 
     gln = get_label_by_name
 
-    def get_labels_by_names(self,
-                            names: str | list[str],
-                            with_unit: bool = True,
-                            op_bracket: str = '{label}') -> list[str]:
-        '''Return the display labels of the given column names.'''
+    def get_labels_by_names(
+        self, names: str | list[str], with_unit: bool = True, op_bracket: str = "{label}"
+    ) -> list[str]:
+        """Return the display labels of the given column names."""
         return [
-            self.get_label_by_name(name,
-                                   with_unit=with_unit,
-                                   op_bracket=op_bracket) for name in names
+            self.get_label_by_name(name, with_unit=with_unit, op_bracket=op_bracket)
+            for name in names
         ]
 
     glns = get_labels_by_names
 
     def get_unit_by_name(self, name: str) -> u.Unit:
-        '''Return the declared astropy unit of a name, or 1 (dimensionless)
-        when no unit is declared.'''
+        """Return the declared astropy unit of a name, or 1 (dimensionless)
+        when no unit is declared."""
         return self.units.get(name, 1)
 
     def get_unit_label_by_name(self, name: str) -> str:
-        '''Return the unit display string of a name ('{op}@' prefix
+        """Return the unit display string of a name ('{op}@' prefix
         stripped), or '' when none is available.
 
         Resolution order: an explicit self.unit_labels entry wins; without
         one, a declared astropy unit (self.units) is rendered as inline
-        LaTeX; without either the result is ''.'''
-        if '@' in name:
-            _, name = name.split('@')
+        LaTeX; without either the result is ''."""
+        if "@" in name:
+            _, name = name.split("@")
         if name in self.unit_labels:
             return self.unit_labels[name]
         unit = self.units.get(name)
         if isinstance(unit, u.UnitBase):
-            latex = unit.to_string('latex_inline')
+            latex = unit.to_string("latex_inline")
             # a dimensionless unit renders as an empty math environment
             # ('$\\mathrm{}$'); append nothing in that case
-            return '' if latex == '$\\mathrm{}$' else latex
-        return ''
+            return "" if latex == "$\\mathrm{}$" else latex
+        return ""
 
     def get_range_by_name(self, name: str) -> list | None:
-        '''
+        """
         Return the range [min, max] declared for a name, or None.
 
         For '{op}@{name}' names, an explicit entry under the full name wins;
         otherwise the base name's range is mapped through the op (None when
         the base range is missing or the transformed limits are bad values).
-        '''
+        """
         # sourcery skip: last-if-guard, remove-unnecessary-else
-        if '@' in name:
+        if "@" in name:
             if name in self.ranges:
                 return self.ranges[name]
-            op, name = name.split('@')
+            op, name = name.split("@")
             range_original = self.ranges.get(name, None)
             if range_original is None:
                 return None
@@ -738,17 +720,13 @@ class BasicDataset:
             range_max = self.OP_MAP[op](range_original[1])
             if flag_bad(range_min) or flag_bad(range_max):
                 return None
-            return [
-                self.OP_MAP[op](range_original[0]),
-                self.OP_MAP[op](range_original[1])
-            ]
+            return [self.OP_MAP[op](range_original[0]), self.OP_MAP[op](range_original[1])]
         return self.ranges.get(name, None)
 
     def get_subsample(
-            self,
-            subsample: str | np.ndarray | None,
-            debug: bool = False) -> np.ndarray:  # sourcery skip: lift-return-into-if
-        '''
+        self, subsample: str | np.ndarray | None, debug: bool = False
+    ) -> np.ndarray:  # sourcery skip: lift-return-into-if
+        """
         Normalize a subsample specification to a boolean ndarray.
 
         subsample: None, str or ndarray
@@ -756,7 +734,7 @@ class BasicDataset:
             inequality expression (see string_to_subsample); an integer
             ndarray is interpreted as row indices; a bool ndarray is used
             as is.
-        '''
+        """
         _subsample: np.ndarray
         # TODO: 0, 1 to bool
 
@@ -776,39 +754,39 @@ class BasicDataset:
         return _subsample
 
     def index_to_bool_subsample(self, index: np.ndarray) -> np.ndarray:
-        '''Return an all-False bool mask with True at the given row indices.'''
+        """Return an all-False bool mask with True at the given row indices."""
         _subsample = np.zeros(self.data.shape[0]).astype(bool)
         _subsample[index] = True
         return _subsample
 
     def string_to_subsample(self, string: str, debug: bool = False) -> np.ndarray:
-        '''
+        """
         Convert a string to a boolean subsample.
 
         A legal column name gives that column cast to bool; any other string
         must be an inequality expression (optionally combined with & / |),
         evaluated by inequality_to_subsample. Anything else raises
         ValueError.
-        '''
+        """
         # sourcery skip: lift-return-into-if, remove-unnecessary-else
 
         if not self.is_legal_name(string):
             if is_inequality(string, allow_and_or=True):
                 _subsample = self.inequality_to_subsample(string, debug=debug)
             else:
-                raise ValueError(f'{string} is not a legal name or inequality')
+                raise ValueError(f"{string} is not a legal name or inequality")
         else:
-            _subsample = self[:, self._name_to_col_idx(string)].astype(
-                bool).to_numpy()
+            _subsample = self[:, self._name_to_col_idx(string)].astype(bool).to_numpy()
         return _subsample
 
-    def random_subsample(self,
-                         N: Any,
-                         as_bool: bool = False,
-                         input_subsample: str | np.ndarray | None = None,
-                         random_state: int | np.random.Generator | None = None
-                         ) -> np.ndarray:
-        '''
+    def random_subsample(
+        self,
+        N: Any,
+        as_bool: bool = False,
+        input_subsample: str | np.ndarray | None = None,
+        random_state: int | np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """
         Draw a random subsample without replacement.
 
         N: int or float
@@ -828,7 +806,7 @@ class BasicDataset:
             consumed nor seeded.
 
         Raises ValueError when N exceeds the number of available samples.
-        '''
+        """
 
         input_subsample = self.get_subsample(input_subsample)
         N_input_subsample = input_subsample.sum()
@@ -837,9 +815,7 @@ class BasicDataset:
             N = int(N * N_input_subsample)
 
         if N_input_subsample < N:
-            raise ValueError(
-                'N should not be larger than the number of samples in the subsample'
-            )
+            raise ValueError("N should not be larger than the number of samples in the subsample")
 
         rng = np.random.default_rng(random_state)
         subsample = rng.choice(N_input_subsample, N, replace=False)
@@ -850,10 +826,8 @@ class BasicDataset:
         return subsample
 
     # TODO: how about the key that do not exist in the dataset?
-    def inequality_to_subsample(self,
-                                inequality_string: str,
-                                debug: bool = False) -> np.ndarray:
-        '''
+    def inequality_to_subsample(self, inequality_string: str, debug: bool = False) -> np.ndarray:
+        """
         Evaluate a (possibly combined) inequality string to a bool subsample.
 
         The string is split on ~, &, | and brackets by parse_and_or; legal
@@ -861,7 +835,7 @@ class BasicDataset:
         evaluated as a single inequality (inequality_to_subsample_single),
         and the combined expression is then evaluated. With debug=True the
         intermediate parse results are printed.
-        '''
+        """
         meta_inequality_list = parse_and_or(inequality_string)
         if debug:
             print("meta_inequality_list:", meta_inequality_list)
@@ -870,21 +844,19 @@ class BasicDataset:
 
         # pylint: disable-next=consider-using-enumerate
         for i in range(len(meta_inequality_list)):
-            if meta_inequality_list[i] in ['[', ']']:
-                meta_inequality_list[i] = {
-                    '[': '(',
-                    ']': ')'
-                }[meta_inequality_list[i]]
+            if meta_inequality_list[i] in ["[", "]"]:
+                meta_inequality_list[i] = {"[": "(", "]": ")"}[meta_inequality_list[i]]
                 continue
-            if meta_inequality_list[i] not in ['~', '&', '|']:
+            if meta_inequality_list[i] not in ["~", "&", "|"]:
                 if self.is_legal_name(meta_inequality_list[i]):
-                    meta_inequality_list[
-                        i] = f'self.string_to_subsample("{meta_inequality_list[i]}")'
+                    meta_inequality_list[i] = (
+                        f'self.string_to_subsample("{meta_inequality_list[i]}")'
+                    )
                 else:
                     all_subsample.append(
-                        self.inequality_to_subsample_single(
-                            meta_inequality_list[i], debug=debug))
-                    meta_inequality_list[i] = f'all_subsample[{j}]'
+                        self.inequality_to_subsample_single(meta_inequality_list[i], debug=debug)
+                    )
+                    meta_inequality_list[i] = f"all_subsample[{j}]"
                     j += 1
 
         command = "".join(meta_inequality_list)
@@ -893,30 +865,29 @@ class BasicDataset:
             print("command:", command)
         return eval(command)  # pylint: disable=eval-used
 
-    def inequality_to_subsample_single(self,
-                                       inequality_string: str,
-                                       debug: bool = False) -> np.ndarray:
-        '''
+    def inequality_to_subsample_single(
+        self, inequality_string: str, debug: bool = False
+    ) -> np.ndarray:
+        """
         Return the bool subsample of a single inequality string.
 
         Chained inequalities ('a > b > c') are applied pairwise, and operands
         may be column names or arithmetic expressions of them (parsed by
         parse_op). With debug=True the intermediate parses are printed.
-        '''
+        """
         if debug:
             print("inequality_to_subsample_single begin")
 
         if not is_inequality(inequality_string):
-            raise ValueError(f'{inequality_string} is not an inequality')
+            raise ValueError(f"{inequality_string} is not an inequality")
 
         inequality_list = parse_inequality(inequality_string)
         subsample = np.ones(self.data.shape[0]).astype(bool)
 
         if debug:
-
             print("inequality_list:", inequality_list)
 
-        op_list = ['<=', '>=', '<', '>', '==']
+        op_list = ["<=", ">=", "<", ">", "=="]
         # a > b > c <=> (a > b) & (b > c)
         # string begin with 2:, but i begin with 0
         for i, string in enumerate(inequality_list[2:]):
@@ -924,7 +895,7 @@ class BasicDataset:
                 print("string:", string)
                 print("op_list:", op_list)
             if string not in op_list:
-                this_inequality = inequality_list[i:i + 3]
+                this_inequality = inequality_list[i : i + 3]
                 # enumerate [a, >, b]
                 # pylint: disable-next=consider-using-enumerate
                 for j in range(len(this_inequality)):
@@ -934,8 +905,7 @@ class BasicDataset:
                     # enumerate [a1, +, a2]
                     for k, ele in enumerate(all_element_in_this):
                         if self.is_legal_name(ele):
-                            all_element_in_this[
-                                k] = f"self.get_data_by_name('{ele}')"
+                            all_element_in_this[k] = f"self.get_data_by_name('{ele}')"
                     this_inequality[j] = "".join(all_element_in_this)
 
                 command = "".join(this_inequality)
@@ -958,7 +928,7 @@ class BasicDataset:
         return_edges: bool = False,
         list_shape: list[int] | None = None,
         range: tuple | None = None,  # pylint: disable=redefined-builtin
-        subsample: str | np.ndarray | None = None
+        subsample: str | np.ndarray | None = None,
     ) -> tuple[list, list] | tuple[list, list, list | np.ndarray]:
         """
         Return one bool subsample and one title per bin of the given name(s).
@@ -1001,18 +971,15 @@ class BasicDataset:
         if len(names) == 1:
             x = self.get_data_by_name(names[0])
 
-            _, edges, bin_index = binned_statistic_robust(x,
-                                                          x,
-                                                          statistic='count',
-                                                          bins=bins,
-                                                          range=range)
+            _, edges, bin_index = binned_statistic_robust(
+                x, x, statistic="count", bins=bins, range=range
+            )
 
             for i in _range(1, len(edges)):
-
                 # TODO: different format
                 # TODO: drop min/max for first/latest bin
                 title_each.append(
-                    f'{self.get_label_by_name(names[0])}: [{edges[i-1]:.{title_ndigits}f}, {edges[i]:.{title_ndigits}f})'
+                    f"{self.get_label_by_name(names[0])}: [{edges[i - 1]:.{title_ndigits}f}, {edges[i]:.{title_ndigits}f})"
                 )
 
                 subsample_each.append(subsample & (bin_index == i))
@@ -1026,15 +993,15 @@ class BasicDataset:
             y = self.get_data_by_name(names[1])
 
             _, x_edges, y_edges, bin_index = binned_statistic_2d_robust(
-                x, y, x, statistic='count', bins=bins, range=range)
+                x, y, x, statistic="count", bins=bins, range=range
+            )
 
             for i in _range(1, len(x_edges)):
                 for j in _range(1, len(y_edges)):
                     title_each.append(
-                        f'{self.get_label_by_name(names[0])}: [{x_edges[i-1]:.{title_ndigits}f}, {x_edges[i]:.{title_ndigits}f}), {self.get_label_by_name(names[1])}: [{y_edges[j-1]:.{title_ndigits}f}, {y_edges[j]:.{title_ndigits}f})'
+                        f"{self.get_label_by_name(names[0])}: [{x_edges[i - 1]:.{title_ndigits}f}, {x_edges[i]:.{title_ndigits}f}), {self.get_label_by_name(names[1])}: [{y_edges[j - 1]:.{title_ndigits}f}, {y_edges[j]:.{title_ndigits}f})"
                     )
-                    subsample_each.append(subsample & (bin_index[0] == i)
-                                          & (bin_index[1] == j))
+                    subsample_each.append(subsample & (bin_index[0] == i) & (bin_index[1] == j))
 
             # TODO: auto reshape according to bins
             if list_shape is not None:
@@ -1043,39 +1010,40 @@ class BasicDataset:
 
             edges = [x_edges, y_edges]
         else:
-            raise ValueError('can not handle more than two names')
+            raise ValueError("can not handle more than two names")
 
         if return_edges:
             return subsample_each, title_each, edges
         return subsample_each, title_each
 
-    def get_linear_combination_string(self,
-                                      coefficients: np.ndarray,
-                                      names: str | list[str],
-                                      string_format: str = '.2f',
-                                      with_unit: bool = True) -> str:
-        '''
+    def get_linear_combination_string(
+        self,
+        coefficients: np.ndarray,
+        names: str | list[str],
+        string_format: str = ".2f",
+        with_unit: bool = True,
+    ) -> str:
+        """
         Format a linear combination of columns as a display string.
 
         Builds strings like '0.50 label_a - 1.20 label_b' from coefficients
         and names, using each column's display label (with unit unless
         with_unit is False) and string_format for the numbers.
-        '''
+        """
         # TODO: constant term
-        lc_str = f'{coefficients[0]:{string_format}} {self.get_label_by_name(names[0], with_unit=with_unit)}'
+        lc_str = f"{coefficients[0]:{string_format}} {self.get_label_by_name(names[0], with_unit=with_unit)}"
         for this_c, this_n in zip(coefficients[1:], names[1:]):
-            sign = '+' if this_c > 0 else '-' if this_c < 0 else ''
-            lc_str += f' {sign} {np.abs(this_c):{string_format}} {self.get_label_by_name(this_n)}'
+            sign = "+" if this_c > 0 else "-" if this_c < 0 else ""
+            lc_str += f" {sign} {np.abs(this_c):{string_format}} {self.get_label_by_name(this_n)}"
         return lc_str
 
-    def get_func_combination_string(self,
-                                    names: str | list[str],
-                                    func_name: str,
-                                    with_unit: bool = True) -> str:
-        '''
+    def get_func_combination_string(
+        self, names: str | list[str], func_name: str, with_unit: bool = True
+    ) -> str:
+        """
         Format a function of columns as a display string.
 
         Returns '{func_name}({label_1}, {label_2}, ...)' using the display
         labels of names (with unit unless with_unit is False).
-        '''
-        return f'{func_name}({", ".join([self.get_label_by_name(name, with_unit=with_unit) for name in names])})'
+        """
+        return f"{func_name}({', '.join([self.get_label_by_name(name, with_unit=with_unit) for name in names])})"

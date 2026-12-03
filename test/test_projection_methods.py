@@ -23,7 +23,6 @@ def make_three_class_data(n=60, seed=1):
 
 
 class TestGetLDAProjection:
-
     def test_projection_separates_classes(self):
         x, y = make_two_class_data()
         proj = get_LDA_projection(x, y, n_components=1)
@@ -51,13 +50,11 @@ class TestGetLDAProjection:
 
     def test_lda_kwargs_passed_through(self):
         x, y = make_two_class_data()
-        proj, _lda = get_LDA_projection(x, y, return_more=True,
-                                       LDA_kwargs={'solver': 'eigen'})
+        proj, _lda = get_LDA_projection(x, y, return_more=True, LDA_kwargs={"solver": "eigen"})
         assert proj.shape == (2 * 100, 1)
 
 
 class TestLdaLoop:
-
     def test_shapes_and_orthonormal_directions(self):
         rng = np.random.default_rng(2)
         X = rng.normal(size=(200, 4))
@@ -80,7 +77,7 @@ class TestLdaLoop:
         y = (X[:, 0] > 0).astype(int)
         proj, _ = lda_loop(X, y, n_loop=1)
 
-        lda = LinearDiscriminantAnalysis(n_components=1, solver='eigen')
+        lda = LinearDiscriminantAnalysis(n_components=1, solver="eigen")
         lda.fit(X, y)
         direct = lda.scalings_[:, 0]
         direct = direct / np.linalg.norm(direct)

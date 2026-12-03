@@ -9,13 +9,14 @@ from scipy import linalg
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 
-def get_LDA_projection(x: np.ndarray,
-                       y: np.ndarray,
-                       n_components: int = 1,
-                       use_transform: bool = True,
-                       return_more: bool = False,
-                       LDA_kwargs: dict[str, Any] | None = None
-                       ) -> np.ndarray | tuple[np.ndarray, LinearDiscriminantAnalysis]:
+def get_LDA_projection(
+    x: np.ndarray,
+    y: np.ndarray,
+    n_components: int = 1,
+    use_transform: bool = True,
+    return_more: bool = False,
+    LDA_kwargs: dict[str, Any] | None = None,
+) -> np.ndarray | tuple[np.ndarray, LinearDiscriminantAnalysis]:
     """Project data onto the leading LDA components.
 
     Args:
@@ -47,6 +48,7 @@ def get_LDA_projection(x: np.ndarray,
         return x_projected, lda
     return x_projected
 
+
 def lda_loop(X: np.ndarray, y: np.ndarray, n_loop: int = 2) -> tuple[np.ndarray, np.ndarray]:
     """Extract n_loop orthonormal LDA discriminant directions from X.
 
@@ -62,7 +64,7 @@ def lda_loop(X: np.ndarray, y: np.ndarray, n_loop: int = 2) -> tuple[np.ndarray,
     X_proj = X.copy()
     basics_null = np.eye(X.shape[1])
     for i in range(n_loop):
-        lda = LinearDiscriminantAnalysis(n_components=1, solver='eigen')
+        lda = LinearDiscriminantAnalysis(n_components=1, solver="eigen")
         lda.fit(X_proj, y)
         lda_vec = lda.scalings_[:, 0:1]  # type: ignore
         lda_vec = lda_vec / np.linalg.norm(lda_vec)  # type: ignore

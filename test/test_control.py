@@ -7,66 +7,59 @@ np.random.seed(0)
 
 
 class TestControlMore:
-
     def test_auto_method_x_A_and_x_B(self):
         # both sides must have enough points in each bin for match_N
         x_A = np.array([1, 1, 2, 2, 2, 3])
         x_B = np.array([1, 1, 2, 2, 3, 3])
 
-        _A_index, _B_index, dist_target, _edges = control_1d(x_A,
-                                                          x_B,
-                                                          mode='match_N',
-                                                          auto_method='x_A',
-                                                          bins=2)
-        assert np.array_equal(np.histogram(x_A, bins=2, range=(1, 3))[0],
-                              dist_target)
+        _A_index, _B_index, dist_target, _edges = control_1d(
+            x_A, x_B, mode="match_N", auto_method="x_A", bins=2
+        )
+        assert np.array_equal(np.histogram(x_A, bins=2, range=(1, 3))[0], dist_target)
 
-        _A_index, _B_index, dist_target, _edges = control_1d(x_A,
-                                                          x_B,
-                                                          mode='match_N',
-                                                          auto_method='x_B',
-                                                          bins=2)
-        assert np.array_equal(np.histogram(x_B, bins=2, range=(1, 3))[0],
-                              dist_target)
+        _A_index, _B_index, dist_target, _edges = control_1d(
+            x_A, x_B, mode="match_N", auto_method="x_B", bins=2
+        )
+        assert np.array_equal(np.histogram(x_B, bins=2, range=(1, 3))[0], dist_target)
 
     def test_bad_auto_method(self):
-        with pytest.raises(ValueError, match='auto_method must be'):
-            control_1d(np.arange(6), np.arange(6), auto_method='union')
+        with pytest.raises(ValueError, match="auto_method must be"):
+            control_1d(np.arange(6), np.arange(6), auto_method="union")
 
     def test_dist_and_edges_must_come_together(self):
-        with pytest.raises(ValueError, match='both None or not None'):
+        with pytest.raises(ValueError, match="both None or not None"):
             control_1d(np.arange(6), np.arange(6), dist_target=[1, 1])
 
     def test_bad_mode(self):
-        with pytest.raises(ValueError, match='mode must be'):
-            control_1d(np.arange(6), np.arange(6), mode='match_Q',
-                       dist_target=[1, 1], edges=[0, 1, 2])
+        with pytest.raises(ValueError, match="mode must be"):
+            control_1d(
+                np.arange(6), np.arange(6), mode="match_Q", dist_target=[1, 1], edges=[0, 1, 2]
+            )
 
     def test_match_P_empty_bin_in_parent(self):
         # P_target is nonzero in a bin where x_parent has no data
-        with pytest.raises(ValueError, match='no data in non-zero bins'):
-            match_P_1d(np.array([1.0, 1.0, 1.0, 1.0]), [0.5, 0.5],
-                       [0.5, 1.0, 2.0])
+        with pytest.raises(ValueError, match="no data in non-zero bins"):
+            match_P_1d(np.array([1.0, 1.0, 1.0, 1.0]), [0.5, 0.5], [0.5, 1.0, 2.0])
 
     def test_match_P_no_match_found(self):
         np.random.seed(0)
         x = np.concatenate([np.full(10, 0.75), np.full(2, 1.5)])
-        with pytest.raises(ValueError, match='No match found'):
+        with pytest.raises(ValueError, match="No match found"):
             match_P_1d(x, [0.3, 0.7], [0.5, 1.0, 2.0])
 
     def test_match_N_non_integer_target(self):
-        with pytest.raises(ValueError, match='only integers'):
+        with pytest.raises(ValueError, match="only integers"):
             match_N_1d(np.arange(10.0), [1.5, 2], [0.0, 5.0, 10.0])
 
     def test_match_N_insufficient_data(self):
         x = np.array([1.0, 1.0, 7.0])
-        with pytest.raises(ValueError, match='less data'):
+        with pytest.raises(ValueError, match="less data"):
             match_N_1d(x, [3, 0], [0.0, 5.0, 10.0])
 
     def test_match_N_nd_stub(self):
         # not implemented yet: validates input, returns None
         assert match_N_nd(np.arange(4.0), np.array([1, 1]), [0, 2]) is None
-        with pytest.raises(ValueError, match='only integers'):
+        with pytest.raises(ValueError, match="only integers"):
             match_N_nd(np.arange(4.0), [1.5, 1], [0, 2])
 
 
@@ -79,38 +72,31 @@ class Test1D:
 
         # test mode='match_P'
         A_index, B_index, _dist_target, _edges = control_1d(
-            x_A, x_B, mode='match_P', dist_target=dist_target, edges=edges)
+            x_A, x_B, mode="match_P", dist_target=dist_target, edges=edges
+        )
         assert np.array_equal(dist_target, _dist_target)
         assert np.array_equal(edges, _edges)
-        assert np.array_equal(
-            np.histogram(x_A[A_index], bins=edges)[0], [2, 2])
-        assert np.array_equal(
-            np.histogram(x_B[B_index], bins=edges)[0], [1, 1])
+        assert np.array_equal(np.histogram(x_A[A_index], bins=edges)[0], [2, 2])
+        assert np.array_equal(np.histogram(x_B[B_index], bins=edges)[0], [1, 1])
 
         # test mode='match_N'
         A_index, B_index, _dist_target, _edges = control_1d(
-            x_A, x_B, mode='match_N', dist_target=dist_target, edges=edges)
+            x_A, x_B, mode="match_N", dist_target=dist_target, edges=edges
+        )
         assert np.array_equal(dist_target, _dist_target)
         assert np.array_equal(edges, _edges)
-        assert np.array_equal(
-            np.histogram(x_A[A_index], bins=edges)[0], [1, 1])
-        assert np.array_equal(
-            np.histogram(x_B[B_index], bins=edges)[0], [1, 1])
+        assert np.array_equal(np.histogram(x_A[A_index], bins=edges)[0], [1, 1])
+        assert np.array_equal(np.histogram(x_B[B_index], bins=edges)[0], [1, 1])
 
     def test_control_1d_auto(self):
 
         x_A = np.array([1, 1, 2, 2, 2, 3])
         x_B = np.array([1, 2, 2, 2, 3, 3])
 
-        A_index, B_index, _dist_target, edges = control_1d(x_A,
-                                                          x_B,
-                                                          mode='match_N',
-                                                          bins=2)
+        A_index, B_index, _dist_target, edges = control_1d(x_A, x_B, mode="match_N", bins=2)
 
-        assert np.array_equal(
-            np.histogram(x_A[A_index], bins=edges)[0], [1, 4])
-        assert np.array_equal(
-            np.histogram(x_B[B_index], bins=edges)[0], [1, 4])
+        assert np.array_equal(np.histogram(x_A[A_index], bins=edges)[0], [1, 4])
+        assert np.array_equal(np.histogram(x_B[B_index], bins=edges)[0], [1, 4])
 
     def test_match_P_1d(self):
         x = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
@@ -126,8 +112,7 @@ class Test1D:
 
         index = match_P_1d(x, P_target, edges)
         P_control = np.histogram(x[index], bins=edges)[0]
-        assert np.allclose(P_control / P_control.sum(),
-                           P_target / P_target.sum())
+        assert np.allclose(P_control / P_control.sum(), P_target / P_target.sum())
 
         x = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         P_target = [1, 1, 1]
@@ -157,9 +142,10 @@ class Test1D:
         edges = [0, 3, 6, 10]
 
         with pytest.raises(
-                ValueError,
-                match=r'^x_parent have less data \(3\) in the bin \[0, 3\) '
-                r'than N_target requires \(10\)$'):
+            ValueError,
+            match=r"^x_parent have less data \(3\) in the bin \[0, 3\) "
+            r"than N_target requires \(10\)$",
+        ):
             match_N_1d(x, N_target, edges)
 
         x = np.random.randn(100)
@@ -171,7 +157,6 @@ class Test1D:
 
 
 class TestControlSeeding:
-
     def test_match_N_1d_random_state_reproducible(self):
         rng = np.random.default_rng(3)
         x = rng.normal(size=100)
@@ -185,8 +170,7 @@ class TestControlSeeding:
         rng = np.random.default_rng(4)
         x_A = rng.normal(size=120)
         x_B = rng.normal(0.5, 1.2, size=150)
-        kwargs = {'mode': 'match_N', 'auto_method': 'intersection',
-                      'bins': 5, 'random_state': 2}
+        kwargs = {"mode": "match_N", "auto_method": "intersection", "bins": 5, "random_state": 2}
         r1 = control_1d(x_A, x_B, **kwargs)
         r2 = control_1d(x_A, x_B, **kwargs)
         np.testing.assert_array_equal(r1[0], r2[0])

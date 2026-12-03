@@ -1,8 +1,8 @@
-'''
+"""
 2D LOESS (locally weighted regression) smoothing of scattered samples and maps.
 
 Modified from the original implementation of Kai Wang (王凯, https://www.kosmoswalker.com/).
-'''
+"""
 
 from __future__ import annotations
 
@@ -28,16 +28,18 @@ class LOESS2D:
     way. See __init__ for the parameters.
     """
 
-    def __init__(self,
-                 x: np.ndarray,
-                 y: np.ndarray,
-                 val: np.ndarray,
-                 n_nbr: float,
-                 w: np.ndarray | None = None,
-                 boxsize: float | np.ndarray | None = None,
-                 xy_ratio: float = 1,
-                 verbose: bool = False,
-                 quiet: bool = False) -> None:
+    def __init__(
+        self,
+        x: np.ndarray,
+        y: np.ndarray,
+        val: np.ndarray,
+        n_nbr: float,
+        w: np.ndarray | None = None,
+        boxsize: float | np.ndarray | None = None,
+        xy_ratio: float = 1,
+        verbose: bool = False,
+        quiet: bool = False,
+    ) -> None:
         """
         x, y, val: ndarray with shape (N, )
             input coordinate and values
@@ -64,8 +66,8 @@ class LOESS2D:
         """
         # Record the transformation for x and y coordinates
         if boxsize is None:
-            self._xnorm, _ = self._gen_norm(x, xy_ratio, 'x', quiet)
-            self._ynorm, _ = self._gen_norm(y, axis='y', quiet=quiet)
+            self._xnorm, _ = self._gen_norm(x, xy_ratio, "x", quiet)
+            self._ynorm, _ = self._gen_norm(y, axis="y", quiet=quiet)
             tree_boxsize: np.ndarray | None = None
         else:
             # Quantile normalization centers ~half the data at negative
@@ -75,28 +77,19 @@ class LOESS2D:
             # positive rescale keeps the coordinates inside [0, boxsize)
             # and the wrap-around distances scale the same way, so the
             # boxsize of each axis is scaled identically.
-            self._xnorm, sx = self._gen_norm(x,
-                                             xy_ratio,
-                                             'x',
-                                             quiet,
-                                             shift=False)
-            self._ynorm, sy = self._gen_norm(y,
-                                             axis='y',
-                                             quiet=quiet,
-                                             shift=False)
+            self._xnorm, sx = self._gen_norm(x, xy_ratio, "x", quiet, shift=False)
+            self._ynorm, sy = self._gen_norm(y, axis="y", quiet=quiet, shift=False)
             tree_boxsize = np.asarray(boxsize) * np.array([sx, sy])
         self._xn = self._xnorm(x)
         self._yn = self._ynorm(y)
         self._val = val.copy()
         self._w = np.ones_like(x) if w is None else w.copy()
-        self._tree = KDTree(np.column_stack((self._xn, self._yn)),
-                            copy_data=True,
-                            boxsize=tree_boxsize)
+        self._tree = KDTree(
+            np.column_stack((self._xn, self._yn)), copy_data=True, boxsize=tree_boxsize
+        )
         self._n_nbr = int(n_nbr) if n_nbr >= 1 else int(n_nbr * len(x))
         if self._n_nbr > len(x):
-            raise ValueError(
-                "Number of smoothing neighbors exceeds the total number of points"
-            )
+            raise ValueError("Number of smoothing neighbors exceeds the total number of points")
         if verbose:
             print(f"# of neighbors for smoothing: {self._n_nbr}")
 
@@ -111,19 +104,19 @@ class LOESS2D:
         """
         x_norm = self._xnorm(x)
         y_norm = self._ynorm(y)
-        d_nbr, i_nbr = self._tree.query(np.column_stack((x_norm, y_norm)),
-                                        self._n_nbr)
+        d_nbr, i_nbr = self._tree.query(np.column_stack((x_norm, y_norm)), self._n_nbr)
         d_norm = (d_nbr.T / d_nbr[:, -1]).T
         weight = np.power(1 - np.power(d_norm, 3), 3) * self._w[i_nbr]
-        return np.sum(weight * self._val[i_nbr], axis=1) / np.sum(weight,
-                                                                  axis=1)
+        return np.sum(weight * self._val[i_nbr], axis=1) / np.sum(weight, axis=1)
 
-    def _gen_norm(self,
-                  arr: np.ndarray,
-                  ratio: float = 1,
-                  axis: str = '',
-                  quiet: bool = False,
-                  shift: bool = True) -> tuple[Callable[[np.ndarray], np.ndarray], float]:
+    def _gen_norm(
+        self,
+        arr: np.ndarray,
+        ratio: float = 1,
+        axis: str = "",
+        quiet: bool = False,
+        shift: bool = True,
+    ) -> tuple[Callable[[np.ndarray], np.ndarray], float]:
         """
         Normalize the coordinate using quantiles rather than the standard deviation
         to avoid the impact of outliners.
@@ -139,26 +132,27 @@ class LOESS2D:
             # Degenerate coordinate: no spread, the axis contributes no
             # distance (avoids 0/0 -> NaN coordinates for KDTree).
             if not quiet:
-                print(f'Warning: the {axis} coordinate is degenerate '
-                      '(q84 == q17); it contributes zero distance to the '
-                      'neighbor search')
+                print(
+                    f"Warning: the {axis} coordinate is degenerate "
+                    "(q84 == q17); it contributes zero distance to the "
+                    "neighbor search"
+                )
             return lambda x: np.zeros_like(np.asarray(x, dtype=float)), 1
         if shift:
             return lambda x: (x - x_med) / (xu - xl) * ratio, ratio / (xu - xl)
         return lambda x: x / (xu - xl) * ratio, ratio / (xu - xl)
 
 
-def loess_smooth(Z: np.ndarray,
-                 W: np.ndarray | None = None,
-                 n_nbr: float = 0.5,
-                 mask: np.ndarray | None = None) -> np.ndarray:
-    '''Smooth a 2D map by LOESS over the pixels selected by mask.
+def loess_smooth(
+    Z: np.ndarray, W: np.ndarray | None = None, n_nbr: float = 0.5, mask: np.ndarray | None = None
+) -> np.ndarray:
+    """Smooth a 2D map by LOESS over the pixels selected by mask.
 
     The pixels where mask is True (default: all) provide the sample
     coordinates (their row and column indices), values Z and weights W of
     the LOESS2D fit, which is then evaluated at every pixel of the map,
     returning an array with the shape of Z.
-    '''
+    """
 
     if W is None:
         W = np.ones_like(Z)
@@ -167,25 +161,21 @@ def loess_smooth(Z: np.ndarray,
 
     xx, yy = np.meshgrid(np.arange(Z.shape[1]), np.arange(Z.shape[0]))
 
-    return loess_2d_map(xx[mask],
-                        yy[mask],
-                        Z[mask],
-                        xx,
-                        yy,
-                        w=W[mask],
-                        n_nbr=n_nbr)
+    return loess_2d_map(xx[mask], yy[mask], Z[mask], xx, yy, w=W[mask], n_nbr=n_nbr)
 
 
-def loess_2d_map(x: np.ndarray,
-                 y: np.ndarray,
-                 z: np.ndarray,
-                 xnew: np.ndarray,
-                 ynew: np.ndarray,
-                 w: np.ndarray | None = None,
-                 n_nbr: float = 0.5) -> np.ndarray:
-    '''It takes the x, y, and z values of the original data, the xnew and ynew values of the new position, and the
+def loess_2d_map(
+    x: np.ndarray,
+    y: np.ndarray,
+    z: np.ndarray,
+    xnew: np.ndarray,
+    ynew: np.ndarray,
+    w: np.ndarray | None = None,
+    n_nbr: float = 0.5,
+) -> np.ndarray:
+    """It takes the x, y, and z values of the original data, the xnew and ynew values of the new position, and the
     number of neighbors to use in the LOESS fit, and returns the z values of the new grid
-    
+
     Parameters
     ----------
     x
@@ -203,12 +193,12 @@ def loess_2d_map(x: np.ndarray,
     n_nbr
         The number of neighbors to use for the LOESS fit.
         number of neighbors = (n_nbr >= 1) ? int(n_nbr) : int(n_nbr * N)
-    
+
     Returns
     -------
         the value at (xnew, ynew)
-    
-    '''
+
+    """
     shape = xnew.shape
     x_flat_new = xnew.flatten()
     y_flat_new = ynew.flatten()

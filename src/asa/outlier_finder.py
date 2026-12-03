@@ -16,11 +16,7 @@ class ContourChecker:
     the contour.
     """
 
-    def __init__(self,
-                 X: np.ndarray,
-                 Y: np.ndarray,
-                 Z: np.ndarray,
-                 contour_level: float) -> None:
+    def __init__(self, X: np.ndarray, Y: np.ndarray, Z: np.ndarray, contour_level: float) -> None:
         """
         Initializes the ContourChecker with the given data and contour level.
 
@@ -40,10 +36,7 @@ class ContourChecker:
         """
         Creates a matplotlib Path object representing the contour line.
         """
-        contour = plt.contour(self.X,
-                              self.Y,
-                              self.Z,
-                              levels=[self.contour_level])
+        contour = plt.contour(self.X, self.Y, self.Z, levels=[self.contour_level])
 
         # get_paths() returns a list of Path objects directly
         paths: list[mpath.Path] = list(contour.get_paths())
@@ -53,10 +46,8 @@ class ContourChecker:
         paths = [p for p in paths if len(np.asarray(p.vertices))]
 
         if not paths:
-            print(
-                "Warning: No contour found at this level. All points will be considered outside."
-            )
-            plt.close() # Ensure we close the plot even on early return
+            print("Warning: No contour found at this level. All points will be considered outside.")
+            plt.close()  # Ensure we close the plot even on early return
             return None
 
         for p in paths:
@@ -89,11 +80,9 @@ class ContourChecker:
         return np.any([p.contains_points(points) for p in self.paths], axis=0)
 
 
-def find_contour_outliers(x: np.ndarray,
-                          y: np.ndarray,
-                          level: float,
-                          return_checker: bool = True,
-                          **kwargs) -> np.ndarray | tuple[np.ndarray, ContourChecker]:
+def find_contour_outliers(
+    x: np.ndarray, y: np.ndarray, level: float, return_checker: bool = True, **kwargs
+) -> np.ndarray | tuple[np.ndarray, ContourChecker]:
     """Flag samples outside the density contour enclosing a given mass fraction.
 
     A 2D histogram of the (x, y) samples (kwargs are forwarded to

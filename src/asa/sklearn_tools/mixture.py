@@ -50,13 +50,11 @@ class GaussianMixture(SK_GaussianMixture):
     ) -> None:
         """Validate the fix_weights/fix_means pairing and defer to sklearn (see class docstring)."""
         if fix_weights and weights_init is None:
-            raise ValueError(
-                "weights_init must be provided when fix_weights is True")
+            raise ValueError("weights_init must be provided when fix_weights is True")
         self.fix_weights = fix_weights
 
         if fix_means and means_init is None:
-            raise ValueError(
-                "means_init must be provided when fix_means is True")
+            raise ValueError("means_init must be provided when fix_means is True")
         self.fix_means = fix_means
 
         super().__init__(
@@ -94,18 +92,19 @@ class GaussianMixture(SK_GaussianMixture):
             self.reg_covar,
             self.covariance_type,
             self.means_,
-            fix_means=self.fix_means)
+            fix_means=self.fix_means,
+        )
         if not self.fix_weights:
             self.weights_ = weights_ / weights_.sum()
         self.precisions_cholesky_ = _compute_precision_cholesky(
-            self.covariances_, self.covariance_type)
+            self.covariances_, self.covariance_type
+        )
 
     def _n_parameters(self) -> int:
         """Return the number of free parameters in the model."""
         _, n_features = self.means_.shape
         if self.covariance_type == "full":
-            cov_params = self.n_components * n_features * (n_features +
-                                                           1) / 2.0
+            cov_params = self.n_components * n_features * (n_features + 1) / 2.0
         elif self.covariance_type == "diag":
             cov_params = self.n_components * n_features
         elif self.covariance_type == "tied":
@@ -131,7 +130,7 @@ class GaussianMixture(SK_GaussianMixture):
 
         P(X_obs|Z) ~ N(A @ Z, Sigma_obs)
         P(Z) = GMM(Z)
-        
+
         P(Z|X_obs) = P(X_obs|Z) * P(Z) / P(X_obs)
 
         For each observation, every component's Gaussian prior is combined
@@ -150,8 +149,7 @@ class GaussianMixture(SK_GaussianMixture):
         n_samples, _ = X_obs.shape
         n_components, n_features = self.means_.shape
 
-        post_covariances_ = np.zeros(
-            (n_samples, n_components, n_features, n_features))
+        post_covariances_ = np.zeros((n_samples, n_components, n_features, n_features))
         post_means_ = np.zeros((n_samples, n_components, n_features))
 
         GMM_lst = []
@@ -162,11 +160,11 @@ class GaussianMixture(SK_GaussianMixture):
             AT_Sigmainv = A.T @ np.linalg.pinv(this_Sigma_obs)
             AT_Sigmainv_A = AT_Sigmainv @ A
             for j in range(self.n_components):
-                post_covariances_[i, j] = np.linalg.pinv(self.precisions_[j] +
-                                                         AT_Sigmainv_A)
+                post_covariances_[i, j] = np.linalg.pinv(self.precisions_[j] + AT_Sigmainv_A)
                 post_means_[i, j] = post_covariances_[i, j] @ (
-                    self.precisions_[j] @ self.means_[j] +  # type: ignore
-                    AT_Sigmainv @ this_X_obs)
+                    self.precisions_[j] @ self.means_[j]  # type: ignore
+                    + AT_Sigmainv @ this_X_obs
+                )
 
             GMM_post = self.new_GMM(post_covariances_[i], post_means_[i])
             GMM_lst.append(FrozenEstimator(GMM_post))
@@ -185,7 +183,8 @@ class GaussianMixture(SK_GaussianMixture):
         GMM_post.means_ = post_means_
         GMM_post.weights_ = self.weights_
         GMM_post.precisions_cholesky_ = _compute_precision_cholesky(
-            GMM_post.covariances_, GMM_post.covariance_type)
+            GMM_post.covariances_, GMM_post.covariance_type
+        )
         GMM_post._set_parameters(GMM_post._get_parameters())
         return GMM_post
 

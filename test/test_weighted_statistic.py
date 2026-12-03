@@ -14,7 +14,6 @@ from asa.weighted_statistic import (
 
 
 class TestWeightedStatistic:
-
     def test_effect_sample_size(self):
         w = np.ones(100)
         assert get_effect_sample_size(w) == 100
@@ -56,27 +55,23 @@ class TestWeightedStatistic:
         assert np.isclose(std(x, ddof=1), np.std(x, ddof=1))
         assert np.isclose(std(x), std(x, w=np.ones_like(x)))
         assert np.isclose(std(x, ddof=1), std(x, w=np.ones_like(x), ddof=1))
-        assert np.isclose(std(x, ddof=1), std(x, w=np.ones_like(x) * 2,
-                                              ddof=1))
+        assert np.isclose(std(x, ddof=1), std(x, w=np.ones_like(x) * 2, ddof=1))
 
         assert np.isclose(std_mean(x), std_mean(x, w=np.ones_like(x)))
-        assert np.isclose(std_mean(x, ddof=1),
-                          std_mean(x, w=np.ones_like(x), ddof=1))
-        assert np.isclose(std_mean(x, ddof=1),
-                          std_mean(x, w=np.ones_like(x) * 2, ddof=1))
+        assert np.isclose(std_mean(x, ddof=1), std_mean(x, w=np.ones_like(x), ddof=1))
+        assert np.isclose(std_mean(x, ddof=1), std_mean(x, w=np.ones_like(x) * 2, ddof=1))
 
         assert np.isclose(std_median(x), std_median(x, w=np.ones_like(x)))
         assert np.isclose(std_median(x), std_median(x, w=np.ones_like(x) * 2))
 
 
 class TestAxis:
-
     def test_get_effect_sample_size(self):
 
         w = np.random.uniform(size=(10, 100))
         _n_axis = get_effect_sample_size(w, axis=1)
 
-        assert _n_axis.shape == (10, )
+        assert _n_axis.shape == (10,)
         for i in range(10):
             assert np.isclose(get_effect_sample_size(w[i]), _n_axis[i])
 
@@ -123,13 +118,12 @@ class TestAxis:
         # ddof > N
         _s_axis_all_nan = std(x, w=w, axis=1, ddof=100)
         print(_s_axis_all_nan)
-        assert _s_axis_all_nan.shape == (10, )
+        assert _s_axis_all_nan.shape == (10,)
         for i in range(10):
             assert np.isnan(_s_axis_all_nan[i])
 
 
 class TestBroadcastArrays:
-
     def test_single_array(self):
         arr = np.array([1, 2, 3])
         result = broadcast_arrays(arr)

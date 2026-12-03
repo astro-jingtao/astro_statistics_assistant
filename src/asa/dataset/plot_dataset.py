@@ -1,4 +1,4 @@
-'''Plotting facade on top of BasicDataset.
+"""Plotting facade on top of BasicDataset.
 
 PlotDataset binds the plot functions of asa.plot_methods to dataset column
 names: it resolves names (including '{op}@{name}' transforms and subsample
@@ -6,7 +6,7 @@ strings) to numpy arrays, applies subsamples, sets default axis labels,
 titles and ranges from the dataset metadata, and broadcasts plots over
 x_names x y_names grids. Public entry points are trend, scatter, heatmap,
 contour, sample_to_point and corner.
-'''
+"""
 
 from __future__ import annotations
 
@@ -32,63 +32,69 @@ from asa.utils import all_subsample, flag_bad, string_to_list
 
 
 class PlotDataset(BasicDataset):
-    '''BasicDataset with name-based plotting built on asa.plot_methods.
+    """BasicDataset with name-based plotting built on asa.plot_methods.
 
     The public facades (trend, scatter, heatmap, contour, sample_to_point,
     corner) resolve column names to numpy arrays and hand them to the
     matching plot_* function, then apply default axis properties from the
     dataset metadata. All values passed to the plot functions should be
     numpy arrays, not Series.
-    '''
+    """
 
     # -- Note -- that all values passed to plot_xxx should be numpy array, not series
 
     # TODO: histogram
     # TODO: control 1D/2D
 
-    def __init__(self,
-                 data: Any,
-                 names: list[str] | None = None,
-                 labels: dict | list | None = None,
-                 ranges: dict | list | None = None,
-                 unit_labels: dict | list | None = None,
-                 units: dict | list | None = None,
-                 snr_postfix: str = 'snr',
-                 err_postfix: str = 'err') -> None:
-        '''Initialize like BasicDataset and register the method_mapping used
+    def __init__(
+        self,
+        data: Any,
+        names: list[str] | None = None,
+        labels: dict | list | None = None,
+        ranges: dict | list | None = None,
+        unit_labels: dict | list | None = None,
+        units: dict | list | None = None,
+        snr_postfix: str = "snr",
+        err_postfix: str = "err",
+    ) -> None:
+        """Initialize like BasicDataset and register the method_mapping used
         by plot_xygeneral / plot_xygeneral_no_broadcast (kind string ->
-        private plot implementation).'''
+        private plot implementation)."""
 
-        super().__init__(data,
-                         names=names,
-                         labels=labels,
-                         ranges=ranges,
-                         unit_labels=unit_labels,
-                         units=units,
-                         snr_postfix=snr_postfix,
-                         err_postfix=err_postfix)
+        super().__init__(
+            data,
+            names=names,
+            labels=labels,
+            ranges=ranges,
+            unit_labels=unit_labels,
+            units=units,
+            snr_postfix=snr_postfix,
+            err_postfix=err_postfix,
+        )
 
         self.method_mapping: dict[str, Callable] = {
-            'trend': self._trend,
-            'contour': self._contour,
-            'scatter': self._scatter,
-            'heatmap': self._heatmap,
-            'sample_to_point': self._sample_to_point
+            "trend": self._trend,
+            "contour": self._contour,
+            "scatter": self._scatter,
+            "heatmap": self._heatmap,
+            "sample_to_point": self._sample_to_point,
         }
 
-    def _trend(self,
-               x_name: str,
-               y_name: str,
-               ax: Axes,
-               subsample: str | np.ndarray | None = None,
-               xlabel: str | bool | None = None,
-               ylabel: str | bool | None = None,
-               title: str | bool | None = None,
-               xlim: list | bool | None = None,
-               ylim: list | bool | None = None,
-               legend_kwargs: dict | None = None,
-               **kwargs: Any) -> None:
-        '''
+    def _trend(
+        self,
+        x_name: str,
+        y_name: str,
+        ax: Axes,
+        subsample: str | np.ndarray | None = None,
+        xlabel: str | bool | None = None,
+        ylabel: str | bool | None = None,
+        title: str | bool | None = None,
+        xlim: list | bool | None = None,
+        ylim: list | bool | None = None,
+        legend_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
         Plot a trend line of y_name versus x_name on ax.
 
         subsample: None, str or ndarray
@@ -106,43 +112,39 @@ class PlotDataset(BasicDataset):
             Sample weights; a str is resolved as a column name.
 
         **kwargs are forwarded to plot_methods.plot_trend.
-        '''
+        """
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
         _subsample = self.get_subsample(subsample)
-        weights = kwargs.pop('weights', None)
-        weights = self.get_data_by_name(weights) if isinstance(
-            weights, str) else weights
+        weights = kwargs.pop("weights", None)
+        weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
-        plot_trend(x[_subsample],
-                   y[_subsample],
-                   ax=ax,
-                   weights=_weights,
-                   **kwargs)
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
-                                xlim, ylim)
+        plot_trend(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
+        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
 
-        for arg_key in ['errorbar_kwargs', 'fbetween_kwargs', 'plot_kwargs']:
-            if arg_key in kwargs and 'label' in kwargs[arg_key]:
+        for arg_key in ["errorbar_kwargs", "fbetween_kwargs", "plot_kwargs"]:
+            if arg_key in kwargs and "label" in kwargs[arg_key]:
                 if legend_kwargs is None:
                     legend_kwargs = {}
                 ax.legend(**legend_kwargs)
                 break
 
-    def _heatmap(self,
-                 x_name: str,
-                 y_name: str,
-                 ax: Axes,
-                 z_name: str | None = None,
-                 subsample: str | np.ndarray | None = None,
-                 xlabel: str | bool | None = None,
-                 ylabel: str | bool | None = None,
-                 title: str | bool | None = None,
-                 xlim: list | bool | None = None,
-                 ylim: list | bool | None = None,
-                 **kwargs: Any) -> None:
-        '''
+    def _heatmap(
+        self,
+        x_name: str,
+        y_name: str,
+        ax: Axes,
+        z_name: str | None = None,
+        subsample: str | np.ndarray | None = None,
+        xlabel: str | bool | None = None,
+        ylabel: str | bool | None = None,
+        title: str | bool | None = None,
+        xlim: list | bool | None = None,
+        ylim: list | bool | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
         Plot a heatmap of z_name over the (x_name, y_name) plane on ax.
 
         z_name: str or None
@@ -161,7 +163,7 @@ class PlotDataset(BasicDataset):
             Sample weights; a str is resolved as a column name.
 
         **kwargs are forwarded to plot_methods.plot_heatmap.
-        '''
+        """
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
@@ -174,36 +176,31 @@ class PlotDataset(BasicDataset):
             z = self.get_data_by_name(z_name)
 
         _subsample = self.get_subsample(subsample)
-        weights = kwargs.pop('weights', None)
-        weights = self.get_data_by_name(weights) if isinstance(
-            weights, str) else weights
+        weights = kwargs.pop("weights", None)
+        weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
-        plot_heatmap(x[_subsample],
-                     y[_subsample],
-                     z[_subsample],
-                     ax=ax,
-                     weights=_weights,
-                     **kwargs)
+        plot_heatmap(x[_subsample], y[_subsample], z[_subsample], ax=ax, weights=_weights, **kwargs)
 
         if title is None:
             # z_name can be None (z = ones); no label to derive then
             title = None if z_name is None else self.get_label_by_name(z_name)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
-                                xlim, ylim)
+        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
 
-    def _contour(self,
-                 x_name: str,
-                 y_name: str,
-                 ax: Axes,
-                 subsample: str | np.ndarray | None = None,
-                 xlabel: str | bool | None = None,
-                 ylabel: str | bool | None = None,
-                 title: str | bool | None = None,
-                 xlim: list | bool | None = None,
-                 ylim: list | bool | None = None,
-                 **kwargs: Any) -> None:
-        '''
+    def _contour(
+        self,
+        x_name: str,
+        y_name: str,
+        ax: Axes,
+        subsample: str | np.ndarray | None = None,
+        xlabel: str | bool | None = None,
+        ylabel: str | bool | None = None,
+        title: str | bool | None = None,
+        xlim: list | bool | None = None,
+        ylim: list | bool | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
         Plot a contour (density) map of (x_name, y_name) on ax.
 
         When no 'range' kwarg is given, the plot range defaults to
@@ -236,34 +233,28 @@ class PlotDataset(BasicDataset):
         ylim:
             If None, do not set ylim
             If list, set as ylim
-        '''
+        """
 
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
 
         _subsample = self.get_subsample(subsample)
 
-        weights = kwargs.pop('weights', None)
-        weights = self.get_data_by_name(weights) if isinstance(
-            weights, str) else weights
+        weights = kwargs.pop("weights", None)
+        weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
 
-        if 'range' not in kwargs:
-            kwargs['range'] = self._get_default_range(x_name, y_name)
+        if "range" not in kwargs:
+            kwargs["range"] = self._get_default_range(x_name, y_name)
 
-        plot_contour(x[_subsample],
-                     y[_subsample],
-                     ax=ax,
-                     weights=_weights,
-                     **kwargs)
+        plot_contour(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
-                                xlim, ylim)
+        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
 
     def _get_default_range(self, x_name: str, y_name: str) -> list:
-        '''Return the default plot range [[x_min, x_max], [y_min, y_max]] for
+        """Return the default plot range [[x_min, x_max], [y_min, y_max]] for
         two names: the declared range when set, otherwise the extrema of the
-        finite (non-bad) values.'''
+        finite (non-bad) values."""
         xrange = self.get_range_by_name(x_name)
         if xrange is None:
             x = self.get_data_by_name(x_name)
@@ -277,10 +268,18 @@ class PlotDataset(BasicDataset):
         return [xrange, yrange]
 
     # TODO: set font size
-    def _set_ax_properties(self, ax: Axes, x_name: str, y_name: str,
-                           xlabel: Any, ylabel: Any, title: Any, xlim: Any,
-                           ylim: Any) -> None:
-        '''
+    def _set_ax_properties(
+        self,
+        ax: Axes,
+        x_name: str,
+        y_name: str,
+        xlabel: Any,
+        ylabel: Any,
+        title: Any,
+        xlim: Any,
+        ylim: Any,
+    ) -> None:
+        """
         Apply default title, axis labels and limits to a plotted axes.
 
         For each of title, xlabel, ylabel, xlim and ylim:
@@ -291,7 +290,7 @@ class PlotDataset(BasicDataset):
             any other value: passed to the corresponding ax.set_* method
 
         title treats None and False alike (both leave the title unset).
-        '''
+        """
         if (title is not False) and (title is not None):
             ax.set_title(title)
 
@@ -319,22 +318,24 @@ class PlotDataset(BasicDataset):
             if ylim is not None:
                 ax.set_ylim(ylim)
 
-    def _scatter(self,
-                 x_name: str,
-                 y_name: str,
-                 ax: Axes,
-                 z_name: str | None = None,
-                 xerr_name: str | list[str] | None = None,
-                 yerr_name: str | list[str] | None = None,
-                 subsample: str | np.ndarray | None = None,
-                 xlabel: str | bool | None = None,
-                 ylabel: str | bool | None = None,
-                 title: str | bool | None = None,
-                 xlim: list | bool | None = None,
-                 ylim: list | bool | None = None,
-                 legend_kwargs: dict | None = None,
-                 **kwargs: Any) -> None:
-        '''
+    def _scatter(
+        self,
+        x_name: str,
+        y_name: str,
+        ax: Axes,
+        z_name: str | None = None,
+        xerr_name: str | list[str] | None = None,
+        yerr_name: str | list[str] | None = None,
+        subsample: str | np.ndarray | None = None,
+        xlabel: str | bool | None = None,
+        ylabel: str | bool | None = None,
+        title: str | bool | None = None,
+        xlim: list | bool | None = None,
+        ylim: list | bool | None = None,
+        legend_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
         Plot a scatter of y_name versus x_name on ax.
 
         z_name: str or None
@@ -358,20 +359,20 @@ class PlotDataset(BasicDataset):
             Sample weights; a str is resolved as a column name.
 
         **kwargs are forwarded to plot_methods.plot_scatter.
-        '''
+        """
 
         def get_err_by_name(name: str | list[str] | None) -> np.ndarray | list | None:
-            '''Resolve an error spec (None | name | list of names) to data arrays.'''
+            """Resolve an error spec (None | name | list of names) to data arrays."""
             if name is None:
                 return None
             if isinstance(name, (list, tuple)):
                 return list(self.get_data_by_names(name).T)
             return self.get_data_by_name(name)
 
-        def get_err_subsample(err: np.ndarray | list | None,
-                              subsample: np.ndarray
-                              ) -> np.ndarray | list | None:
-            '''Apply a subsample to an error spec resolved by get_err_by_name.'''
+        def get_err_subsample(
+            err: np.ndarray | list | None, subsample: np.ndarray
+        ) -> np.ndarray | list | None:
+            """Apply a subsample to an error spec resolved by get_err_by_name."""
             if err is None:
                 return None
             if isinstance(err, (list, tuple)):
@@ -386,9 +387,8 @@ class PlotDataset(BasicDataset):
         _yerr: Any = get_err_by_name(yerr_name)
 
         _subsample = self.get_subsample(subsample)
-        weights = kwargs.pop('weights', None)
-        weights = self.get_data_by_name(weights) if isinstance(
-            weights, str) else weights
+        weights = kwargs.pop("weights", None)
+        weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
 
         _x: Any
@@ -398,33 +398,27 @@ class PlotDataset(BasicDataset):
         _xerr = get_err_subsample(_xerr, _subsample)
         _yerr = get_err_subsample(_yerr, _subsample)
 
-        plot_scatter(_x,
-                     _y,
-                     z=_z,
-                     xerr=_xerr,
-                     yerr=_yerr,
-                     ax=ax,
-                     weights=_weights,
-                     **kwargs)
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
-                                xlim, ylim)
-        if kwargs.get('label') is not None:
+        plot_scatter(_x, _y, z=_z, xerr=_xerr, yerr=_yerr, ax=ax, weights=_weights, **kwargs)
+        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
+        if kwargs.get("label") is not None:
             if legend_kwargs is None:
                 legend_kwargs = {}
             ax.legend(**legend_kwargs)
 
-    def _sample_to_point(self,
-                         x_name: str,
-                         y_name: str,
-                         ax: Axes,
-                         subsample: str | np.ndarray | None = None,
-                         xlabel: str | bool | None = None,
-                         ylabel: str | bool | None = None,
-                         title: str | bool | None = None,
-                         xlim: list | bool | None = None,
-                         ylim: list | bool | None = None,
-                         **kwargs: Any) -> None:
-        '''
+    def _sample_to_point(
+        self,
+        x_name: str,
+        y_name: str,
+        ax: Axes,
+        subsample: str | np.ndarray | None = None,
+        xlabel: str | bool | None = None,
+        ylabel: str | bool | None = None,
+        title: str | bool | None = None,
+        xlim: list | bool | None = None,
+        ylim: list | bool | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """
         Plot y_name versus x_name as connected sample-to-point paths on ax.
 
         subsample: None, str or ndarray
@@ -438,32 +432,28 @@ class PlotDataset(BasicDataset):
             Sample weights; a str is resolved as a column name.
 
         **kwargs are forwarded to plot_methods.plot_sample_to_point.
-        '''
+        """
         x = self.get_data_by_name(x_name)
         y = self.get_data_by_name(y_name)
 
         _subsample = self.get_subsample(subsample)
-        weights = kwargs.pop('weights', None)
-        weights = self.get_data_by_name(weights) if isinstance(
-            weights, str) else weights
+        weights = kwargs.pop("weights", None)
+        weights = self.get_data_by_name(weights) if isinstance(weights, str) else weights
         _weights = weights[_subsample] if weights is not None else None
-        plot_sample_to_point(x[_subsample],
-                             y[_subsample],
-                             ax=ax,
-                             weights=_weights,
-                             **kwargs)
+        plot_sample_to_point(x[_subsample], y[_subsample], ax=ax, weights=_weights, **kwargs)
 
-        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title,
-                                xlim, ylim)
+        self._set_ax_properties(ax, x_name, y_name, xlabel, ylabel, title, xlim, ylim)
 
-    def plot_xygeneral_no_broadcast(self,
-                                    kind: str,
-                                    x_names: str | list[str],
-                                    y_names: str | list[str],
-                                    axes: Any = None,
-                                    subplots_kwargs: dict | None = None,
-                                    **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def plot_xygeneral_no_broadcast(
+        self,
+        kind: str,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        axes: Any = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot one panel per (x_names[i], y_names[i]) pair, without
         broadcasting.
 
@@ -486,7 +476,7 @@ class PlotDataset(BasicDataset):
         'key' to panel i.
 
         Returns (fig, axes).
-        '''
+        """
 
         # TODO: return all extra returns by each method
 
@@ -494,7 +484,7 @@ class PlotDataset(BasicDataset):
         y_names = string_to_list(y_names)
 
         if len(x_names) != len(y_names):
-            raise ValueError('x_names and y_names have different length')
+            raise ValueError("x_names and y_names have different length")
 
         if subplots_kwargs is None:
             subplots_kwargs = {}
@@ -503,7 +493,7 @@ class PlotDataset(BasicDataset):
             fig, axes = auto_subplots(len(x_names), **subplots_kwargs)
 
         # If axes is a single ax, convert it to an array
-        if not hasattr(axes, '__iter__'):
+        if not hasattr(axes, "__iter__"):
             axes = np.array([axes])
 
         # find fig by axes
@@ -513,7 +503,7 @@ class PlotDataset(BasicDataset):
         each_key = {}
         for key in kwargs:
             # is end of
-            if key.endswith('_each'):
+            if key.endswith("_each"):
                 key_single = key[:-5]
                 each_key[key_single] = kwargs[key]
             else:
@@ -524,19 +514,20 @@ class PlotDataset(BasicDataset):
             this_kwargs = same_key.copy()
             for key in each_key:
                 this_kwargs[key] = each_key[key][i]
-            self.method_mapping[kind](x_names[i], y_names[i], ax,
-                                      **this_kwargs)
+            self.method_mapping[kind](x_names[i], y_names[i], ax, **this_kwargs)
 
         return fig, axes
 
-    def plot_xygeneral(self,
-                       kind: str,
-                       x_names: str | list[str],
-                       y_names: str | list[str],
-                       axes: Any = None,
-                       subplots_kwargs: dict | None = None,
-                       **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def plot_xygeneral(
+        self,
+        kind: str,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        axes: Any = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot the x_names x y_names grid, one panel per combination.
 
         kind: str
@@ -561,7 +552,7 @@ class PlotDataset(BasicDataset):
         is itself a list is treated as already 2D).
 
         Returns (fig, axes).
-        '''
+        """
 
         # TODO: bin by the third variable
         # TODO: return all extra returns by each method
@@ -573,25 +564,25 @@ class PlotDataset(BasicDataset):
         n2 = len(y_names)
 
         if (n1 > 1) and (n2 > 1):
-            scatter_type = 'xy'
+            scatter_type = "xy"
         elif (n1 > 1) and (n2 == 1):
-            scatter_type = 'x'
+            scatter_type = "x"
         elif (n1 == 1) and (n2 > 1):
-            scatter_type = 'y'
+            scatter_type = "y"
         elif (n1 == 1) and (n2 == 1):
-            scatter_type = 'single'
+            scatter_type = "single"
 
         if subplots_kwargs is None:
             subplots_kwargs = {}
 
         if axes is None:
-            if scatter_type == 'xy':
+            if scatter_type == "xy":
                 fig, axes = auto_subplots(n1, n2, **subplots_kwargs)
             else:
                 fig, axes = auto_subplots(n1 * n2, **subplots_kwargs)
 
         # If axes is a single ax, convert it to an array
-        if not hasattr(axes, '__iter__'):
+        if not hasattr(axes, "__iter__"):
             axes = np.array([axes])
 
         # find fig by axes
@@ -601,47 +592,47 @@ class PlotDataset(BasicDataset):
         each_key = {}
         for key in kwargs:
             # is end of
-            if key.endswith('_each'):
+            if key.endswith("_each"):
                 key_single = key[:-5]
                 each_key[key_single] = kwargs[key]
                 # If it is 1D list, convert it to 2D list
-                '''
+                """
                 Note that this code can not solve all problems
                 Corner case: range = [[1, 2], [1, 2]]
                 No plan to deal with such corner case
                 If anyone has a good idea, please let me know
-                '''
+                """
                 if not isinstance(each_key[key_single][0], list):
                     each_key[key_single] = [each_key[key_single]]
             else:
                 same_key[key] = kwargs[key]
 
         # i, vertical, y; j, horizontal, x
-        for (i, j), ax in zip(itertools.product(range(n2), range(n1)),
-                              axes.flatten()):
+        for (i, j), ax in zip(itertools.product(range(n2), range(n1)), axes.flatten()):
             this_kwargs = same_key.copy()
 
             for key in each_key:
-                if scatter_type == 'xy':
+                if scatter_type == "xy":
                     this_kwargs[key] = each_key[key][i][j]
-                elif scatter_type in ['x', 'single']:
+                elif scatter_type in ["x", "single"]:
                     this_kwargs[key] = each_key[key][0][j]
-                elif scatter_type == 'y':
+                elif scatter_type == "y":
                     this_kwargs[key] = each_key[key][0][i]
 
-            self.method_mapping[kind](x_names[j], y_names[i], ax,
-                                      **this_kwargs)
+            self.method_mapping[kind](x_names[j], y_names[i], ax, **this_kwargs)
 
         return fig, axes
 
-    def trend(self,
-              x_names: str | list[str],
-              y_names: str | list[str],
-              broadcast: bool = True,
-              axes: Axes | np.ndarray | None = None,
-              subplots_kwargs: dict | None = None,
-              **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def trend(
+        self,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        broadcast: bool = True,
+        axes: Axes | np.ndarray | None = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot trend panels for the given x/y column names.
 
         broadcast: bool
@@ -655,41 +646,36 @@ class PlotDataset(BasicDataset):
             be a column name).
 
         Returns (fig, axes).
-        '''
+        """
 
         if broadcast:
-            return self.plot_xygeneral('trend',
-                                       x_names,
-                                       y_names,
-                                       axes=axes,
-                                       subplots_kwargs=subplots_kwargs,
-                                       **kwargs)
+            return self.plot_xygeneral(
+                "trend", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+            )
 
         return self.plot_xygeneral_no_broadcast(
-            'trend',
-            x_names,
-            y_names,
-            axes=axes,
-            subplots_kwargs=subplots_kwargs,
-            **kwargs)
+            "trend", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+        )
 
-    def contour(self,
-                x_names: str | list[str],
-                y_names: str | list[str],
-                broadcast: bool = True,
-                axes: Axes | np.ndarray | None = None,
-                subplots_kwargs: dict | None = None,
-                **kwargs: Any) -> tuple[Figure, np.ndarray]:
+    def contour(
+        self,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        broadcast: bool = True,
+        axes: Axes | np.ndarray | None = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
         """
 
         Parameters
         ----------
         x_names: str or list of str
             The names of x variables
-        
+
         y_names: str or list of str
             The names of y variables
-        
+
         broadcast: bool
             If True, broadcast the plot to all combinations of x and y.
             If False, plot consecutive (x, y) pairs, which requires x_names
@@ -711,25 +697,17 @@ class PlotDataset(BasicDataset):
         """
 
         if broadcast:
-            return self.plot_xygeneral('contour',
-                                       x_names,
-                                       y_names,
-                                       axes=axes,
-                                       subplots_kwargs=subplots_kwargs,
-                                       **kwargs)
+            return self.plot_xygeneral(
+                "contour", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+            )
         return self.plot_xygeneral_no_broadcast(
-            'contour',
-            x_names,
-            y_names,
-            axes=axes,
-            subplots_kwargs=subplots_kwargs,
-            **kwargs)
+            "contour", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+        )
 
-    def corner(self,
-               names: str | list[str] | np.ndarray | None = None,
-               axes: Any = None,
-               **kwargs: Any) -> Any:
-        '''
+    def corner(
+        self, names: str | list[str] | np.ndarray | None = None, axes: Any = None, **kwargs: Any
+    ) -> Any:
+        """
         Plot a corner plot of the given columns.
 
         names: str or list of str or None
@@ -744,12 +722,12 @@ class PlotDataset(BasicDataset):
 
         Returns the object returned by plot_methods.plot_corner, which
         receives the data as an (n_samples, n_names) array.
-        '''
+        """
         if names is None:
             names = self.names
 
-        if 'labels' not in kwargs:
-            kwargs['labels'] = [self.get_label_by_name(name) for name in names]
+        if "labels" not in kwargs:
+            kwargs["labels"] = [self.get_label_by_name(name) for name in names]
 
         if axes is not None:
             axes = np.atleast_1d(axes)
@@ -760,14 +738,16 @@ class PlotDataset(BasicDataset):
         xs = np.array([self.get_data_by_name(name) for name in names]).T
         return plot_corner(xs, fig=fig, **kwargs)
 
-    def scatter(self,
-                x_names: str | list[str],
-                y_names: str | list[str],
-                broadcast: bool = True,
-                axes: Axes | np.ndarray | None = None,
-                subplots_kwargs: dict | None = None,
-                **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def scatter(
+        self,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        broadcast: bool = True,
+        axes: Axes | np.ndarray | None = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot scatter panels for the given x/y column names.
 
         broadcast: bool
@@ -781,31 +761,26 @@ class PlotDataset(BasicDataset):
             'yerr_name' and 'weights', which may be a column name).
 
         Returns (fig, axes).
-        '''
+        """
 
         if broadcast:
-            return self.plot_xygeneral('scatter',
-                                       x_names,
-                                       y_names,
-                                       axes=axes,
-                                       subplots_kwargs=subplots_kwargs,
-                                       **kwargs)
+            return self.plot_xygeneral(
+                "scatter", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+            )
         return self.plot_xygeneral_no_broadcast(
-            'scatter',
-            x_names,
-            y_names,
-            axes=axes,
-            subplots_kwargs=subplots_kwargs,
-            **kwargs)
+            "scatter", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+        )
 
-    def heatmap(self,
-                x_names: str | list[str],
-                y_names: str | list[str],
-                broadcast: bool = True,
-                axes: Axes | np.ndarray | None = None,
-                subplots_kwargs: dict | None = None,
-                **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def heatmap(
+        self,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        broadcast: bool = True,
+        axes: Axes | np.ndarray | None = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot heatmap panels for the given x/y column names.
 
         broadcast: bool
@@ -819,31 +794,26 @@ class PlotDataset(BasicDataset):
             'weights', which may be a column name).
 
         Returns (fig, axes).
-        '''
+        """
 
         if broadcast:
-            return self.plot_xygeneral('heatmap',
-                                       x_names,
-                                       y_names,
-                                       axes=axes,
-                                       subplots_kwargs=subplots_kwargs,
-                                       **kwargs)
+            return self.plot_xygeneral(
+                "heatmap", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+            )
         return self.plot_xygeneral_no_broadcast(
-            'heatmap',
-            x_names,
-            y_names,
-            axes=axes,
-            subplots_kwargs=subplots_kwargs,
-            **kwargs)
+            "heatmap", x_names, y_names, axes=axes, subplots_kwargs=subplots_kwargs, **kwargs
+        )
 
-    def sample_to_point(self,
-                        x_names: str | list[str],
-                        y_names: str | list[str],
-                        broadcast: bool = True,
-                        axes: Axes | np.ndarray | None = None,
-                        subplots_kwargs: dict | None = None,
-                        **kwargs: Any) -> tuple[Figure, np.ndarray]:
-        '''
+    def sample_to_point(
+        self,
+        x_names: str | list[str],
+        y_names: str | list[str],
+        broadcast: bool = True,
+        axes: Axes | np.ndarray | None = None,
+        subplots_kwargs: dict | None = None,
+        **kwargs: Any,
+    ) -> tuple[Figure, np.ndarray]:
+        """
         Plot sample-to-point panels for the given x/y column names.
 
         broadcast: bool
@@ -857,29 +827,34 @@ class PlotDataset(BasicDataset):
             be a column name).
 
         Returns (fig, axes).
-        '''
+        """
         if broadcast:
-            return self.plot_xygeneral('sample_to_point',
-                                       x_names,
-                                       y_names,
-                                       axes=axes,
-                                       subplots_kwargs=subplots_kwargs,
-                                       **kwargs)
+            return self.plot_xygeneral(
+                "sample_to_point",
+                x_names,
+                y_names,
+                axes=axes,
+                subplots_kwargs=subplots_kwargs,
+                **kwargs,
+            )
         return self.plot_xygeneral_no_broadcast(
-            'sample_to_point',
+            "sample_to_point",
             x_names,
             y_names,
             axes=axes,
             subplots_kwargs=subplots_kwargs,
-            **kwargs)
+            **kwargs,
+        )
 
 
-def auto_subplots(n1: int,
-                  n2: int | None = None,
-                  figshape: tuple | None = None,
-                  figsize: tuple | None = None,
-                  dpi: int = 400) -> tuple[Figure, np.ndarray]:
-    '''
+def auto_subplots(
+    n1: int,
+    n2: int | None = None,
+    figshape: tuple | None = None,
+    figsize: tuple | None = None,
+    dpi: int = 400,
+) -> tuple[Figure, np.ndarray]:
+    """
     Create a figure with a grid of axes.
 
     n1: int
@@ -899,7 +874,7 @@ def auto_subplots(n1: int,
         Figure dpi (default 400).
 
     Returns (fig, axes), with axes always an array even for a single panel.
-    '''
+    """
     if figshape is None:
         if n2 is None:
             figshape = (int(np.ceil(np.sqrt(n1))), int(np.ceil(np.sqrt(n1))))
@@ -907,10 +882,7 @@ def auto_subplots(n1: int,
             figshape = (n2, n1)  # vertical, horizontal
     if figsize is None:
         figsize = (figshape[1] * 4, figshape[0] * 4)
-    fig, axes = plt.subplots(figshape[0],
-                             figshape[1],
-                             figsize=figsize,
-                             dpi=dpi)
-    if not hasattr(axes, '__iter__'):
+    fig, axes = plt.subplots(figshape[0], figshape[1], figsize=figsize, dpi=dpi)
+    if not hasattr(axes, "__iter__"):
         axes = np.array([axes])
     return fig, axes

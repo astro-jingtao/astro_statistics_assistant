@@ -1,4 +1,4 @@
-'''Binning utilities: robust binned statistics, 2D map binning, per-bin statistic computation and empirical PDF estimation.'''
+"""Binning utilities: robust binned statistics, 2D map binning, per-bin statistic computation and empirical PDF estimation."""
 
 from __future__ import annotations
 
@@ -17,13 +17,14 @@ from asa.utils import flag_bad
 _range = range
 
 
-def binned_statistic_robust(x: np.ndarray,
-                            values: np.ndarray,
-                            statistic: str | Callable[[np.ndarray], float] = 'mean',
-                            bins: int | np.ndarray | str = 10,
-                            range: tuple[float, float] | None = None,
-                            ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    '''
+def binned_statistic_robust(
+    x: np.ndarray,
+    values: np.ndarray,
+    statistic: str | Callable[[np.ndarray], float] = "mean",
+    bins: int | np.ndarray | str = 10,
+    range: tuple[float, float] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
     scipy.stats.binned_statistic with non-finite samples (NaN/inf in x or
     values) excluded; binnumber is -1 for the excluded samples.
 
@@ -31,7 +32,7 @@ def binned_statistic_robust(x: np.ndarray,
         statistic_res: ignore
         bin_edges: ignore
         binnumber: -1
-    '''
+    """
     is_bad = flag_bad(x) | flag_bad(values)
     _x = x[~is_bad]
     _values = values[~is_bad]
@@ -39,7 +40,8 @@ def binned_statistic_robust(x: np.ndarray,
     _bins = np.histogram_bin_edges(_x, bins=bins, range=range)
 
     statistic_res, bin_edges, _binnumber = binned_statistic(
-        _x, _values, statistic=statistic, bins=_bins, range=range)
+        _x, _values, statistic=statistic, bins=_bins, range=range
+    )
 
     binnumber = np.full(len(x), -1)
     binnumber[~is_bad] = _binnumber
@@ -47,20 +49,21 @@ def binned_statistic_robust(x: np.ndarray,
     return statistic_res, bin_edges, binnumber
 
 
-def binned_statistic_2d_robust(x: np.ndarray,
-                               y: np.ndarray,
-                               values: np.ndarray,
-                               statistic: str | Callable[[np.ndarray], float] = 'mean',
-                               bins: int | np.ndarray | str = 10,
-                               range: tuple[float, float, float, float] | None = None,
-                               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    '''
+def binned_statistic_2d_robust(
+    x: np.ndarray,
+    y: np.ndarray,
+    values: np.ndarray,
+    statistic: str | Callable[[np.ndarray], float] = "mean",
+    bins: int | np.ndarray | str = 10,
+    range: tuple[float, float, float, float] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
     scipy.stats.binned_statistic_2d with non-finite samples (NaN/inf in x, y
     or values) excluded; binnumber has shape (2, N) with -1 for the excluded
     samples.
 
     Note that expand_binnumbers is always True
-    '''
+    """
 
     is_bad = flag_bad(x) | flag_bad(y) | flag_bad(values)
     _x = x[~is_bad]
@@ -68,13 +71,8 @@ def binned_statistic_2d_robust(x: np.ndarray,
     _values = values[~is_bad]
 
     statistic_res, x_edge, y_edge, _binnumber = binned_statistic_2d(
-        _x,
-        _y,
-        _values,
-        statistic=statistic,
-        bins=bins,
-        range=range,
-        expand_binnumbers=True)
+        _x, _y, _values, statistic=statistic, bins=bins, range=range, expand_binnumbers=True
+    )
 
     binnumber_x = np.full(len(x), -1)
     binnumber_y = np.full(len(y), -1)
@@ -85,13 +83,14 @@ def binned_statistic_2d_robust(x: np.ndarray,
     return statistic_res, x_edge, y_edge, binnumber
 
 
-def bin_2d(x: np.ndarray,
-           y: np.ndarray,
-           z: np.ndarray,
-           bins: int | np.ndarray | str = 10,
-           range: tuple[float, float, float, float] | None = None,
-           min_data: int = 0,
-           ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def bin_2d(
+    x: np.ndarray,
+    y: np.ndarray,
+    z: np.ndarray,
+    bins: int | np.ndarray | str = 10,
+    range: tuple[float, float, float, float] | None = None,
+    min_data: int = 0,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Bin z against (x, y) and return the per-bin mean as a 2D map.
 
@@ -115,37 +114,28 @@ def bin_2d(x: np.ndarray,
         The bin edges.
     """
     # TODO: support with weights, support more statistic
-    Z, x_edges, y_edges, _ = binned_statistic_2d(x,
-                                                 y,
-                                                 z,
-                                                 statistic='mean',
-                                                 bins=bins,
-                                                 range=range)
-    N, x_edges, y_edges, _ = binned_statistic_2d(x,
-                                                 y,
-                                                 z,
-                                                 statistic='count',
-                                                 bins=bins,
-                                                 range=range)
+    Z, x_edges, y_edges, _ = binned_statistic_2d(x, y, z, statistic="mean", bins=bins, range=range)
+    N, x_edges, y_edges, _ = binned_statistic_2d(x, y, z, statistic="count", bins=bins, range=range)
     Z[min_data >= N] = np.nan
     Z = Z.T
-    x_center, y_center = 0.5 * (x_edges[1:] + x_edges[:-1]), 0.5 * (
-        y_edges[1:] + y_edges[:-1])
+    x_center, y_center = 0.5 * (x_edges[1:] + x_edges[:-1]), 0.5 * (y_edges[1:] + y_edges[:-1])
     X, Y = np.meshgrid(x_center, y_center)
     return X, Y, Z, x_edges, y_edges
 
 
-def bin_1d(x: np.ndarray,
-           y: np.ndarray,
-           weights: np.ndarray | None = None,
-           x_statistic: str | list[str] | None = None,
-           y_statistic: str | list[str] | None = None,
-           bins: int | np.ndarray | str = 10,
-           quantile: bool = False,
-           range: tuple[float, float] | None = None,
-           min_data: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
+def bin_1d(
+    x: np.ndarray,
+    y: np.ndarray,
+    weights: np.ndarray | None = None,
+    x_statistic: str | list[str] | None = None,
+    y_statistic: str | list[str] | None = None,
+    bins: int | np.ndarray | str = 10,
+    quantile: bool = False,
+    range: tuple[float, float] | None = None,
+    min_data: int = 1,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
     # TODO: count
-    '''
+    """
     Bin y (and optionally x) statistics per bin of x.
 
     input:
@@ -163,7 +153,7 @@ def bin_1d(x: np.ndarray,
             Range of the bins, as in np.histogram.
         min_data:
             Bins with at most this many samples get NaN statistics.
-        
+
     notes:
         x_statistic defaults to [] and y_statistic to ['mean'];
         bins with at most min_data samples get NaN statistics.
@@ -172,7 +162,7 @@ def bin_1d(x: np.ndarray,
         center, edges, bin_index, statistic
         statistic is a dict with one ndarray per requested statistic,
         keyed 'x_<name>' / 'y_<name>'.
-    '''
+    """
 
     if x_statistic is None:
         x_statistic = []
@@ -180,7 +170,7 @@ def bin_1d(x: np.ndarray,
         x_statistic = [x_statistic]
 
     if y_statistic is None:
-        y_statistic = ['mean']
+        y_statistic = ["mean"]
     elif isinstance(y_statistic, str):
         y_statistic = [y_statistic]
 
@@ -191,40 +181,34 @@ def bin_1d(x: np.ndarray,
         if np.diff(bins).min() == 0:
             bins = int(np.size(bins)) - 1
             print(
-                f'Warning: quantile bins have non-unique values,\n usually due to too many bins compared to the data size.\n Back to bins = {bins}. '
+                f"Warning: quantile bins have non-unique values,\n usually due to too many bins compared to the data size.\n Back to bins = {bins}. "
             )
 
-    _, edges, bin_index = binned_statistic_robust(x,
-                                                  y,
-                                                  statistic='count',
-                                                  bins=bins,
-                                                  range=range)
+    _, edges, bin_index = binned_statistic_robust(x, y, statistic="count", bins=bins, range=range)
 
     # sourcery skip: dict-comprehension
     statistic: dict[str, Any] = {}
     for x_stat in x_statistic:
-        statistic[f'x_{x_stat}'] = []
+        statistic[f"x_{x_stat}"] = []
     for y_stat in y_statistic:
-        statistic[f'y_{y_stat}'] = []
+        statistic[f"y_{y_stat}"] = []
 
     for i in _range(1, len(edges)):
-        in_this_bin = (bin_index == i)
+        in_this_bin = bin_index == i
         N_in_this_bin = in_this_bin.sum()
 
         for x_stat in x_statistic:
             if N_in_this_bin <= min_data:
-                statistic[f'x_{x_stat}'].append(np.nan)
+                statistic[f"x_{x_stat}"].append(np.nan)
             else:
                 _weights = None if weights is None else weights[in_this_bin]
-                statistic[f'x_{x_stat}'].append(
-                    get_stat_method(x_stat)(x[in_this_bin], _weights))
+                statistic[f"x_{x_stat}"].append(get_stat_method(x_stat)(x[in_this_bin], _weights))
         for y_stat in y_statistic:
             if N_in_this_bin <= min_data:
-                statistic[f'y_{y_stat}'].append(np.nan)
+                statistic[f"y_{y_stat}"].append(np.nan)
             else:
                 _weights = None if weights is None else weights[in_this_bin]
-                statistic[f'y_{y_stat}'].append(
-                    get_stat_method(y_stat)(y[in_this_bin], _weights))
+                statistic[f"y_{y_stat}"].append(get_stat_method(y_stat)(y[in_this_bin], _weights))
 
     center = 0.5 * (edges[1:] + edges[:-1])
 
@@ -238,28 +222,29 @@ def bin_1d(x: np.ndarray,
 def get_stat_method(stat_name: str) -> Callable[..., np.ndarray | np.floating]:
     """Map a statistic name to the corresponding weighted-statistic callable; 'q:<x>' maps to the weighted quantile at x."""
     mapper: dict[str, Callable[..., Any]] = {
-        'mean': w.mean,
-        'median': w.median,
-        'std': partial(w.std, ddof=1),
-        'std_mean': partial(w.std_mean, ddof=1),
-        'std_median': partial(w.std_median, bandwidth='silverman'),
-        'std_std': partial(w.std_std, ddof=1),
+        "mean": w.mean,
+        "median": w.median,
+        "std": partial(w.std, ddof=1),
+        "std_mean": partial(w.std_mean, ddof=1),
+        "std_median": partial(w.std_median, bandwidth="silverman"),
+        "std_std": partial(w.std_std, ddof=1),
     }
-    if stat_name.startswith('q:'):
+    if stat_name.startswith("q:"):
         return partial(w.quantile, q=float(stat_name[2:]))
     return mapper[stat_name]
 
 
-def get_epdf(x: np.ndarray,
-             bins: int | np.ndarray | str = 10,
-             range: tuple[float, float] | None = None,
-             weights: np.ndarray | None = None,
-             density: bool = False,
-             interval: str = "frequentist-confidence",
-             sigma: float = 1,
-             background: float = 0,
-             confidence_level: float | None = None,
-             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def get_epdf(
+    x: np.ndarray,
+    bins: int | np.ndarray | str = 10,
+    range: tuple[float, float] | None = None,
+    weights: np.ndarray | None = None,
+    density: bool = False,
+    interval: str = "frequentist-confidence",
+    sigma: float = 1,
+    background: float = 0,
+    confidence_level: float | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Estimate the empirical probability density function (EPDF) of a dataset.
 
@@ -282,7 +267,7 @@ def get_epdf(x: np.ndarray,
         density function at the bin, normalized such that the integral over the range is 1.
         Default is False.
     interval : str, optional
-        The type of interval to calculate. 
+        The type of interval to calculate.
         Used by astropy.stats.poisson_conf_interval
         Default is 'frequentist-confidence'.
     sigma : float, optional
@@ -313,7 +298,7 @@ def get_epdf(x: np.ndarray,
     Notes
     -----
     The function uses NumPy's `np.histogram` to compute the histogram and `astropy.stats.poisson_conf_interval` to calculate the confidence
-    interval for the Poisson distribution. 
+    interval for the Poisson distribution.
 
     Examples
     --------
@@ -322,16 +307,10 @@ def get_epdf(x: np.ndarray,
     >>> centers, N, lower, upper, edges, d_bin = get_epdf(x, bins=20, density=True)
     """
 
-    N, edges = np.histogram(x,
-                            bins=bins,
-                            range=range,
-                            weights=weights,
-                            density=False)
-    lower, upper = poisson_conf_interval(N,
-                                         interval=interval,
-                                         sigma=sigma,
-                                         background=background,
-                                         confidence_level=confidence_level)
+    N, edges = np.histogram(x, bins=bins, range=range, weights=weights, density=False)
+    lower, upper = poisson_conf_interval(
+        N, interval=interval, sigma=sigma, background=background, confidence_level=confidence_level
+    )
     centers = (edges[:-1] + edges[1:]) / 2
 
     d_bin = edges[1:] - edges[:-1]
@@ -345,12 +324,13 @@ def get_epdf(x: np.ndarray,
     return centers, N, lower, upper, edges, d_bin
 
 
-def get_epdf_func(x: np.ndarray,
-                  bins: int | np.ndarray | str = 10,
-                  range: tuple[float, float] | None = None,
-                  weights: np.ndarray | None = None,
-                  return_data: bool = False,
-                  ) -> interpolate.interp1d | tuple[interpolate.interp1d, np.ndarray, np.ndarray]:
+def get_epdf_func(
+    x: np.ndarray,
+    bins: int | np.ndarray | str = 10,
+    range: tuple[float, float] | None = None,
+    weights: np.ndarray | None = None,
+    return_data: bool = False,
+) -> interpolate.interp1d | tuple[interpolate.interp1d, np.ndarray, np.ndarray]:
     """
     Return a nearest-neighbour interpolator of the empirical PDF of x.
 
@@ -373,20 +353,17 @@ def get_epdf_func(x: np.ndarray,
         The interp1d estimator of the PDF (or (f, bin_centers_ext, pdf_ext)
         when return_data is True).
     """
-    pdf, bin_edges = np.histogram(x,
-                                  bins=bins,
-                                  range=range,
-                                  weights=weights,
-                                  density=True)
+    pdf, bin_edges = np.histogram(x, bins=bins, range=range, weights=weights, density=True)
     bin_centers = (bin_edges[:-1] + bin_edges[1:]) / 2
     bin_centers_ext = np.concatenate(
-        [[bin_centers[0] - (bin_centers[1] - bin_centers[0])], bin_centers,
-         [bin_centers[-1] + (bin_centers[-1] - bin_centers[-2])]])
+        [
+            [bin_centers[0] - (bin_centers[1] - bin_centers[0])],
+            bin_centers,
+            [bin_centers[-1] + (bin_centers[-1] - bin_centers[-2])],
+        ]
+    )
     pdf_ext = np.concatenate([[0], pdf, [0]])
-    f = interpolate.interp1d(bin_centers_ext,
-                             pdf_ext,
-                             fill_value='extrapolate',
-                             kind='nearest')
+    f = interpolate.interp1d(bin_centers_ext, pdf_ext, fill_value="extrapolate", kind="nearest")
     if return_data:
         return f, bin_centers_ext, pdf_ext
     return f

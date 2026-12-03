@@ -24,7 +24,6 @@ def make_plane(n=300, seed=0, noise=0.0):
 
 
 class TestLOESS2D:
-
     def test_exact_on_constant_field(self):
         x, y, _ = make_plane()
         z = np.full_like(x, 5.0)
@@ -61,8 +60,7 @@ class TestLOESS2D:
         z = np.arange(6, dtype=float)
         w = np.array([1.0, 1e-12, 1e-12, 1e-12, 1e-12, 1e-12])
 
-        out = LOESS2D(x, y, z, 6, w=w,
-                      quiet=True)(np.array([0.0]), np.array([0.0]))
+        out = LOESS2D(x, y, z, 6, w=w, quiet=True)(np.array([0.0]), np.array([0.0]))
         assert np.isclose(out[0], 0.0, atol=1e-6)
 
     def test_degenerate_axis_warns_and_quiet_silences(self, capsys):
@@ -71,14 +69,14 @@ class TestLOESS2D:
         z = np.arange(6, dtype=float)
 
         LOESS2D(x, y, z, 4)
-        assert 'y coordinate is degenerate' in capsys.readouterr().out
+        assert "y coordinate is degenerate" in capsys.readouterr().out
 
         LOESS2D(x, y, z, 4, quiet=True)
-        assert capsys.readouterr().out == ''
+        assert capsys.readouterr().out == ""
 
     def test_too_many_neighbors_raises(self):
         x, y, z = make_plane(n=10, seed=4)
-        with pytest.raises(ValueError, match='neighbors'):
+        with pytest.raises(ValueError, match="neighbors"):
             LOESS2D(x, y, z, 11)
 
     def test_periodic_box_wraps_distances(self):
@@ -116,9 +114,18 @@ class TestLOESS2D:
         # A (dy = 0.3/26 beats dx = 0.25/0.5). With n_nbr = 2 the farthest
         # neighbour carries zero weight, so the output is the z value of
         # the nearest neighbour under each metric.
-        xy = [(0.1, 2.0), (0.2, 2.2), (0.3, 2.4), (0.4, 2.6),
-              (0.6, 28.4), (0.7, 28.6), (0.8, 28.8), (0.9, 29.0),
-              (0.5, 14.7), (0.75, 15.0)]
+        xy = [
+            (0.1, 2.0),
+            (0.2, 2.2),
+            (0.3, 2.4),
+            (0.4, 2.6),
+            (0.6, 28.4),
+            (0.7, 28.6),
+            (0.8, 28.8),
+            (0.9, 29.0),
+            (0.5, 14.7),
+            (0.75, 15.0),
+        ]
         x, y = (np.array(v) for v in zip(*xy))
         z = np.array([0.0] * 8 + [0.0, 1.0])  # A carries 0, B carries 1
         box = np.array([1.0, 30.0])
@@ -159,8 +166,7 @@ class TestLOESS2D:
         y = np.array([0.5, 0.5, 0.5, 0.5, 0.5, 0.1, 0.9])
         z = np.array([0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
 
-        out = LOESS2D(x, y, z, 4, boxsize=1.0,
-                      quiet=True)(np.array([0.01]), np.array([0.5]))[0]
+        out = LOESS2D(x, y, z, 4, boxsize=1.0, quiet=True)(np.array([0.01]), np.array([0.5]))[0]
         assert out > 0.1
 
     def test_periodic_degenerate_axis(self, capsys):
@@ -173,21 +179,20 @@ class TestLOESS2D:
         z = np.arange(5, dtype=float)
 
         loess = LOESS2D(x, y, z, 3, boxsize=1.0)
-        assert 'y coordinate is degenerate' in capsys.readouterr().out
+        assert "y coordinate is degenerate" in capsys.readouterr().out
         out = loess(np.array([0.1]), np.array([0.4]))
         assert np.isfinite(out[0])
 
         LOESS2D(x, y, z, 3, boxsize=1.0, quiet=True)
-        assert capsys.readouterr().out == ''
+        assert capsys.readouterr().out == ""
 
     def test_verbose_prints_neighbor_count(self, capsys):
         x, y, z = make_plane(n=50, seed=7)
         LOESS2D(x, y, z, 10, verbose=True)
-        assert 'neighbors for smoothing' in capsys.readouterr().out
+        assert "neighbors for smoothing" in capsys.readouterr().out
 
 
 class TestLoessSmooth:
-
     def test_smooths_2d_map(self):
         rng = np.random.default_rng(8)
         ny, nx = 30, 30
@@ -215,7 +220,6 @@ class TestLoessSmooth:
 
 
 class TestLoess2dMap:
-
     def test_interpolates_new_grid(self):
         rng = np.random.default_rng(10)
         x = rng.uniform(0, 10, 200)

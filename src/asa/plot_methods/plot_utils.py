@@ -13,11 +13,13 @@ import numpy as np
 from asa.utils import all_asarray, any_empty, is_empty, remove_bad
 
 
-def xy2ij_imshow(x: np.ndarray,
-                 y: np.ndarray,
-                 img_shape: tuple[int, int],
-                 extent: tuple[float, float, float, float],
-                 origin: str) -> tuple[int, int]:
+def xy2ij_imshow(
+    x: np.ndarray,
+    y: np.ndarray,
+    img_shape: tuple[int, int],
+    extent: tuple[float, float, float, float],
+    origin: str,
+) -> tuple[int, int]:
     """
     Convert x, y coordinates to the index of the image.
 
@@ -50,25 +52,27 @@ def xy2ij_imshow(x: np.ndarray,
     i = np.floor((y - extent[2]) / dy)
     j = np.floor((x - extent[0]) / dx)
 
-    if origin == 'upper':
+    if origin == "upper":
         i = img_shape[0] - i
 
     # scalar output; squeeze first to avoid deprecated array -> int casting
     return int(np.squeeze(i)), int(np.squeeze(j))
 
 
-def get_subplots(nrows: int,
-                 ncols: int,
-                 squeeze: bool = True,
-                 left: float | None = None,
-                 right: float | None = None,
-                 bottom: float | None = None,
-                 top: float | None = None,
-                 wspaces: float | list[float] | None = None,
-                 hspaces: float | list[float] | None = None,
-                 height_ratios: list | None = None,
-                 width_ratios: list | None = None,
-                 **fig_kwargs) -> tuple[matplotlib.figure.Figure, np.ndarray]:
+def get_subplots(
+    nrows: int,
+    ncols: int,
+    squeeze: bool = True,
+    left: float | None = None,
+    right: float | None = None,
+    bottom: float | None = None,
+    top: float | None = None,
+    wspaces: float | list[float] | None = None,
+    hspaces: float | list[float] | None = None,
+    height_ratios: list | None = None,
+    width_ratios: list | None = None,
+    **fig_kwargs,
+) -> tuple[matplotlib.figure.Figure, np.ndarray]:
     """
     Create a figure and a grid of subplots with per-gap spacing control.
 
@@ -128,16 +132,18 @@ def get_subplots(nrows: int,
         gs_height_ratios += [panel, space]
     gs_height_ratios.append(height_ratios[-1])
 
-    gs = gridspec.GridSpec(nrows * 2 - 1,
-                           ncols * 2 - 1,
-                           left=left,
-                           right=right,
-                           bottom=bottom,
-                           top=top,
-                           wspace=0,
-                           hspace=0,
-                           width_ratios=gs_width_ratios,
-                           height_ratios=gs_height_ratios)
+    gs = gridspec.GridSpec(
+        nrows * 2 - 1,
+        ncols * 2 - 1,
+        left=left,
+        right=right,
+        bottom=bottom,
+        top=top,
+        wspace=0,
+        hspace=0,
+        width_ratios=gs_width_ratios,
+        height_ratios=gs_height_ratios,
+    )
     fig = plt.figure(**fig_kwargs)
 
     axes = np.empty((nrows, ncols), dtype=object)
@@ -150,14 +156,16 @@ def get_subplots(nrows: int,
     return fig, axes
 
 
-def split_ax(ax: matplotlib.axes.Axes,
-             nrows: int,
-             ncols: int,
-             ax_off: bool = True,
-             wspace: float | None = None,
-             hspace: float | None = None,
-             height_ratios: list | None = None,
-             width_ratios: list | None = None) -> np.ndarray:
+def split_ax(
+    ax: matplotlib.axes.Axes,
+    nrows: int,
+    ncols: int,
+    ax_off: bool = True,
+    wspace: float | None = None,
+    hspace: float | None = None,
+    height_ratios: list | None = None,
+    width_ratios: list | None = None,
+) -> np.ndarray:
     """
     Split an existing axes into a grid of new axes occupying its area.
 
@@ -196,21 +204,20 @@ def split_ax(ax: matplotlib.axes.Axes,
         wspace=wspace,
         hspace=hspace,
         height_ratios=height_ratios,
-        width_ratios=width_ratios)
+        width_ratios=width_ratios,
+    )
 
     axes = [
-        ax.figure.add_subplot(sub_sub_gridspec[i, j])
-        for i in range(nrows)
-        for j in range(ncols)
+        ax.figure.add_subplot(sub_sub_gridspec[i, j]) for i in range(nrows) for j in range(ncols)
     ]
 
     if ax_off:
-        ax.axis('off')
+        ax.axis("off")
 
     return np.squeeze(np.array(axes).reshape(nrows, ncols))
 
 
-COLOR_CYCLE: Final = plt.rcParams['axes.prop_cycle'].by_key()['color']
+COLOR_CYCLE: Final = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
 
 class ColorCycler:
@@ -266,9 +273,9 @@ class GaussianJitter(Jitter):
       draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self,
-                 scale: float = 0.1,
-                 random_state: int | np.random.Generator | None = None) -> None:
+    def __init__(
+        self, scale: float = 0.1, random_state: int | np.random.Generator | None = None
+    ) -> None:
         """Store the noise standard deviation and the draw generator."""
         self.scale = scale
         self.rng = np.random.default_rng(random_state)
@@ -289,9 +296,9 @@ class UniformJitter(Jitter):
       draws; the global np.random stream is never consumed nor seeded.
     """
 
-    def __init__(self,
-                 scale: float = 0.1,
-                 random_state: int | np.random.Generator | None = None) -> None:
+    def __init__(
+        self, scale: float = 0.1, random_state: int | np.random.Generator | None = None
+    ) -> None:
         """Store the total width of the noise interval and the draw generator."""
         self.scale = scale
         self.rng = np.random.default_rng(random_state)
@@ -299,8 +306,7 @@ class UniformJitter(Jitter):
 
     def jitter(self, x: np.ndarray) -> np.ndarray:
         """Return x plus uniform noise over the stored interval."""
-        return x + self.rng.uniform(
-            -self.scale / 2, self.scale / 2, size=x.size)
+        return x + self.rng.uniform(-self.scale / 2, self.scale / 2, size=x.size)
 
 
 class FixedJitter(Jitter):
@@ -347,19 +353,21 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
     if jitter is None:
         return x
     if isinstance(jitter, tuple):
-        if jitter[0] == 'gaussian':
+        if jitter[0] == "gaussian":
             jitter = GaussianJitter(scale=jitter[1])
-        elif jitter[0] == 'uniform':
+        elif jitter[0] == "uniform":
             jitter = UniformJitter(scale=jitter[1])
-        elif jitter[0] == 'fixed':
+        elif jitter[0] == "fixed":
             jitter = FixedJitter(offset=jitter[1])
         else:
-            raise ValueError(f'Invalid jitter type: {jitter[0]}')
+            raise ValueError(f"Invalid jitter type: {jitter[0]}")
     # cast: concrete strategies implement `jitter`, which Jitter only documents
     return cast(Any, jitter).jitter(x)
 
-def prepare_data(*args, arg_names: list[str] | None = None,
-                 to_transpose: list[int] | None = None) -> Any:
+
+def prepare_data(
+    *args, arg_names: list[str] | None = None, to_transpose: list[int] | None = None
+) -> Any:
     """
     all_asarray + remove_bad + check empty
     """
@@ -370,19 +378,16 @@ def prepare_data(*args, arg_names: list[str] | None = None,
 
     if arg_names is None:
         if any_empty(cast(list, args)):
-            raise ValueError('Some data are empty after removing bad values.')
+            raise ValueError("Some data are empty after removing bad values.")
     elif len(arg_names) != len(args):
-        raise ValueError(
-            f'Number of {arg_names} does not match the number of data.')
+        raise ValueError(f"Number of {arg_names} does not match the number of data.")
     else:
         empty_lst = []
         for arg, name in zip(args, arg_names):
             if (arg is not None) and is_empty(arg):
                 empty_lst.append(name)
         if empty_lst:
-            raise ValueError(
-                f'Some {arg_names} are empty after removing bad values: {empty_lst}.'
-            )
+            raise ValueError(f"Some {arg_names} are empty after removing bad values: {empty_lst}.")
 
     if len(args) == 1:
         args = args[0]

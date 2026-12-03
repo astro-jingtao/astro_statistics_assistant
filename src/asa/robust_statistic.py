@@ -7,13 +7,14 @@ import numpy as np
 from asa import weighted_statistic as ws
 
 
-def sigma_clip(x: np.ndarray,
-               n_sigma: float = 3,
-               n: int = 10,
-               x_err: np.ndarray | None = None,
-               use_median: bool = True,
-               use_quantile: bool = True
-               ) -> tuple[np.ndarray | np.floating, np.ndarray | np.floating, np.ndarray]:
+def sigma_clip(
+    x: np.ndarray,
+    n_sigma: float = 3,
+    n: int = 10,
+    x_err: np.ndarray | None = None,
+    use_median: bool = True,
+    use_quantile: bool = True,
+) -> tuple[np.ndarray | np.floating, np.ndarray | np.floating, np.ndarray]:
     """
     Perform sigma-clipping on a dataset to remove outliers.
 

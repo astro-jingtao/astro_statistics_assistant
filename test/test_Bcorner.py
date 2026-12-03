@@ -1,6 +1,6 @@
 import matplotlib
 
-matplotlib.use('Agg')
+matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,7 +12,7 @@ from asa.Bcorner import corner, hist2d, quantile
 @pytest.fixture(autouse=True)
 def _close_figures():
     yield
-    plt.close('all')
+    plt.close("all")
 
 
 def make_samples(n=500, ndim=2, seed=0):
@@ -21,7 +21,6 @@ def make_samples(n=500, ndim=2, seed=0):
 
 
 class TestQuantile:
-
     def test_quantile_basic(self):
         x = np.random.normal(size=1000)
         assert np.isclose(quantile(x, 0.5)[0], np.median(x))
@@ -49,7 +48,6 @@ class TestQuantile:
 
 
 class TestCorner:
-
     def test_basic(self):
         fig = corner(make_samples())
         assert fig is not None
@@ -70,48 +68,56 @@ class TestCorner:
         assert ax.get_xlim() != (0.0, 1.0)
 
     def test_3d_with_all_the_trimmings(self):
-        fig = corner(make_samples(ndim=3, seed=1),
-                     bins=15,
-                     range=[(-3, 3), 0.999, (-3, 3)],
-                     weights=None,
-                     color='C0',
-                     smooth=1.0,
-                     smooth1d=1.0,
-                     labels=['a', 'b', 'c'],
-                     label_kwargs={'fontsize': 8},
-                     show_titles=True,
-                     title_fmt='.3f',
-                     title_kwargs={'fontsize': 8},
-                     truths=[0.1, None, -0.2],
-                     truth_color='C1',
-                     scale_hist=True,
-                     quantiles=[0.16, 0.5, 0.84],
-                     verbose=True,
-                     max_n_ticks=4,
-                     top_ticks=True,
-                     use_math_text=True,
-                     reverse=True,
-                     hist_bin_factor=2,
-                     hist_kwargs={'lw': 1.5})
+        fig = corner(
+            make_samples(ndim=3, seed=1),
+            bins=15,
+            range=[(-3, 3), 0.999, (-3, 3)],
+            weights=None,
+            color="C0",
+            smooth=1.0,
+            smooth1d=1.0,
+            labels=["a", "b", "c"],
+            label_kwargs={"fontsize": 8},
+            show_titles=True,
+            title_fmt=".3f",
+            title_kwargs={"fontsize": 8},
+            truths=[0.1, None, -0.2],
+            truth_color="C1",
+            scale_hist=True,
+            quantiles=[0.16, 0.5, 0.84],
+            verbose=True,
+            max_n_ticks=4,
+            top_ticks=True,
+            use_math_text=True,
+            reverse=True,
+            hist_bin_factor=2,
+            hist_kwargs={"lw": 1.5},
+        )
         assert fig is not None
 
     def test_kde_smoothing(self):
-        fig = corner(make_samples(seed=2),
-                     kde_smooth=True,
-                     kde_smooth1d=True,
-                     plot_datapoints=False,
-                     plot_density=False,
-                     plot_contours=True)
+        fig = corner(
+            make_samples(seed=2),
+            kde_smooth=True,
+            kde_smooth1d=True,
+            plot_datapoints=False,
+            plot_density=False,
+            plot_contours=True,
+        )
         assert fig is not None
 
     def test_contour_variants(self):
-        for kwargs in [{'levels': [0.2, 0.6], 'fill_contours': True},
-                       {'no_fill_contours': True},
-                       {'plot_density': False, 'plot_contours': False},
-                       {'contour_kwargs': {'linestyles': 'dashed'},
-                            'contourf_kwargs': {'alpha': 0.5},
-                            'data_kwargs': {'ms': 1},
-                            'pcolor_kwargs': {'rasterized': True}}]:
+        for kwargs in [
+            {"levels": [0.2, 0.6], "fill_contours": True},
+            {"no_fill_contours": True},
+            {"plot_density": False, "plot_contours": False},
+            {
+                "contour_kwargs": {"linestyles": "dashed"},
+                "contourf_kwargs": {"alpha": 0.5},
+                "data_kwargs": {"ms": 1},
+                "pcolor_kwargs": {"rasterized": True},
+            },
+        ]:
             fig = corner(make_samples(seed=3), quiet=True, **kwargs)
             assert fig is not None
 
@@ -121,21 +127,17 @@ class TestCorner:
 
     def test_overplot_on_existing_corner_figure(self):
         fig = corner(make_samples(seed=5))
-        fig2 = corner(make_samples(seed=6), fig=fig, color='C2')
+        fig2 = corner(make_samples(seed=6), fig=fig, color="C2")
         assert fig2 is fig
 
     def test_smooth_confict_corner(self):
         with pytest.raises(
-                ValueError,
-                match=r'^kde_smooth1d and smooth1d cannot be set at the same time$'
+            ValueError, match=r"^kde_smooth1d and smooth1d cannot be set at the same time$"
         ):
-            corner(np.random.normal(size=(1000, 2)),
-                   smooth1d=1,
-                   kde_smooth1d=True)
+            corner(np.random.normal(size=(1000, 2)), smooth1d=1, kde_smooth1d=True)
 
 
 class TestCornerInputValidation:
-
     def test_flat_1d_samples(self):
         fig = corner(np.random.default_rng(9).normal(size=400))
         assert fig is not None
@@ -146,9 +148,9 @@ class TestCornerInputValidation:
         fig = corner(samples, weights=w)
         assert fig is not None
 
-        with pytest.raises(ValueError, match='Weights must be 1-D'):
+        with pytest.raises(ValueError, match="Weights must be 1-D"):
             corner(samples, weights=np.ones((len(samples), 2)))
-        with pytest.raises(ValueError, match='weights must match'):
+        with pytest.raises(ValueError, match="weights must match"):
             corner(samples, weights=np.ones(7))
 
     def test_deprecated_extents(self):
@@ -157,28 +159,27 @@ class TestCornerInputValidation:
         assert fig is not None
 
     def test_range_auto(self):
-        fig = corner(make_samples(seed=13), range='auto')
+        fig = corner(make_samples(seed=13), range="auto")
         assert fig is not None
 
     def test_constant_column_raises(self):
         samples = make_samples(seed=14)
         samples[:, 1] = 5.0
-        with pytest.raises(ValueError, match='no dynamic range'):
+        with pytest.raises(ValueError, match="no dynamic range"):
             corner(samples)
 
     def test_range_dimension_mismatch(self):
-        with pytest.raises(ValueError, match='Dimension mismatch'):
+        with pytest.raises(ValueError, match="Dimension mismatch"):
             corner(make_samples(seed=15), range=[(-3, 3), (-3, 3), (-3, 3)])
 
     def test_bins_and_hist_bin_factor_as_lists(self):
-        fig = corner(make_samples(seed=16), bins=[10, 20],
-                     hist_bin_factor=[1, 2])
+        fig = corner(make_samples(seed=16), bins=[10, 20], hist_bin_factor=[1, 2])
         assert fig is not None
 
-        with pytest.raises(ValueError, match='mismatch between bins'):
+        with pytest.raises(ValueError, match="mismatch between bins"):
             corner(make_samples(seed=17), bins=[10, 20, 30])
 
-        with pytest.raises(ValueError, match='hist_bin_factor'):
+        with pytest.raises(ValueError, match="hist_bin_factor"):
             corner(make_samples(seed=18), hist_bin_factor=[1, 2, 3])
 
     def test_kde_smooth1d_only(self):
@@ -187,33 +188,34 @@ class TestCornerInputValidation:
 
 
 class TestHist2d:
-
     def test_smooth_confict(self):
         # should rasie error
 
         with pytest.raises(
-                ValueError,
-                match=r'^kde_smooth and smooth cannot be set at the same time$'
+            ValueError, match=r"^kde_smooth and smooth cannot be set at the same time$"
         ):
-            hist2d(np.random.normal(size=1000),
-                   np.random.normal(size=1000),
-                   smooth=1,
-                   kde_smooth=True)
+            hist2d(
+                np.random.normal(size=1000), np.random.normal(size=1000), smooth=1, kde_smooth=True
+            )
 
-    def test_basic_variants(self, ):
+    def test_basic_variants(
+        self,
+    ):
         rng = np.random.default_rng(7)
         x = rng.normal(size=500)
         y = rng.normal(size=500)
-        for kwargs in [{},
-                       {'levels': [0.3, 0.7]},
-                       {'kde_smooth': True},
-                       {'smooth': 1.0},
-                       {'plot_datapoints': False},
-                       {'plot_density': False},
-                       {'plot_contours': False},
-                       {'no_fill_contours': True},
-                       {'fill_contours': True},
-                       {'quiet': True}]:
+        for kwargs in [
+            {},
+            {"levels": [0.3, 0.7]},
+            {"kde_smooth": True},
+            {"smooth": 1.0},
+            {"plot_datapoints": False},
+            {"plot_density": False},
+            {"plot_contours": False},
+            {"no_fill_contours": True},
+            {"fill_contours": True},
+            {"quiet": True},
+        ]:
             _, ax = plt.subplots()
             hist2d(x, y, ax=ax, **kwargs)
 

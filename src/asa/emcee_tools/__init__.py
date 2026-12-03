@@ -2,4 +2,4 @@
 
 from asa.emcee_tools.sample import sample_until_convergence
 
-__all__ = ['sample_until_convergence']
+__all__ = ["sample_until_convergence"]

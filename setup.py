@@ -17,5 +17,5 @@ setup(
             "*/skill/*.md",
             "*/skill/references/*.md",
         ]
-    }
+    },
 )

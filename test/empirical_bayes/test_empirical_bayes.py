@@ -4,7 +4,6 @@ from asa.empirical_bayes.shrink import shrink_gg
 
 
 class TestShrinkGg:
-
     def test_zero_error_returns_observed(self):
         x_obs = np.array([1.0, 2.0, 3.0])
         result = shrink_gg(x_obs, 0.0)
@@ -21,7 +20,7 @@ class TestShrinkGg:
         x_err = 0.5
 
         sigma2 = np.var(x_obs)
-        B = (sigma2 - x_err ** 2) / sigma2
+        B = (sigma2 - x_err**2) / sigma2
         expected = B * x_obs + (1 - B) * np.mean(x_obs)
 
         assert np.allclose(shrink_gg(x_obs, x_err), expected)
@@ -31,7 +30,7 @@ class TestShrinkGg:
         x_err = np.array([0.1, 0.5, 0.9])
 
         sigma2 = np.var(x_obs)
-        B = (sigma2 - x_err ** 2) / sigma2
+        B = (sigma2 - x_err**2) / sigma2
         expected = B * x_obs + (1 - B) * np.mean(x_obs)
 
         assert np.allclose(shrink_gg(x_obs, x_err), expected)

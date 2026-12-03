@@ -9,11 +9,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-def ax_fill_between(y1: float,
-                    y2: float,
-                    *,
-                    ax: matplotlib.axes.Axes | None = None,
-                    **kwargs) -> None:
+def ax_fill_between(
+    y1: float, y2: float, *, ax: matplotlib.axes.Axes | None = None, **kwargs
+) -> None:
     """
     Fill a horizontal band between y1 and y2 spanning the axes' current x-limits.
 
@@ -39,11 +37,9 @@ def ax_fill_between(y1: float,
     ax.set_xlim(this_xlim)
 
 
-def ax_fill_betweenx(x1: float,
-                     x2: float,
-                     *,
-                     ax: matplotlib.axes.Axes | None = None,
-                     **kwargs) -> None:
+def ax_fill_betweenx(
+    x1: float, x2: float, *, ax: matplotlib.axes.Axes | None = None, **kwargs
+) -> None:
     """
     Fill a vertical band between x1 and x2 spanning the axes' current y-limits.
 
@@ -69,15 +65,17 @@ def ax_fill_betweenx(x1: float,
     ax.set_ylim(this_ylim)
 
 
-def plot_line(*,
-              x: float | None = None,
-              y: float | None = None,
-              p1: tuple[Any, Any] | None = None,
-              p2: tuple[Any, Any] | None = None,
-              k: float | None = None,
-              b: float | None = None,
-              ax: matplotlib.axes.Axes | None = None,
-              **kwargs) -> None:
+def plot_line(
+    *,
+    x: float | None = None,
+    y: float | None = None,
+    p1: tuple[Any, Any] | None = None,
+    p2: tuple[Any, Any] | None = None,
+    k: float | None = None,
+    b: float | None = None,
+    ax: matplotlib.axes.Axes | None = None,
+    **kwargs,
+) -> None:
     """
     Plot a line on the given axes.
 
@@ -135,16 +133,18 @@ def plot_line(*,
     raise ValueError("Invalid input")
 
 
-def plot_log_line(*,
-                  p1: tuple[Any, Any] | None = None,
-                  p2: tuple[Any, Any] | None = None,
-                  k: float | None = None,
-                  b: float | None = None,
-                  ax: matplotlib.axes.Axes | None = None,
-                  range: tuple[float, float] | None = None,
-                  N: int = 1000,
-                  is_input_log: bool = True,
-                  **kwargs) -> None:
+def plot_log_line(
+    *,
+    p1: tuple[Any, Any] | None = None,
+    p2: tuple[Any, Any] | None = None,
+    k: float | None = None,
+    b: float | None = None,
+    ax: matplotlib.axes.Axes | None = None,
+    range: tuple[float, float] | None = None,
+    N: int = 1000,
+    is_input_log: bool = True,
+    **kwargs,
+) -> None:
     """
     Plot a power-law reference line y = 10**b * x**k on the given axes.
 
@@ -209,5 +209,5 @@ def plot_log_line(*,
         else:
             raise ValueError("No input provided")
 
-    yy = 10**(k * np.log10(xx) + b)
+    yy = 10 ** (k * np.log10(xx) + b)
     ax.plot(xx, yy, **kwargs)

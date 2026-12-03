@@ -16,9 +16,5 @@ def shrink_gg(x_obs: np.ndarray, x_err: np.ndarray) -> np.ndarray:
     # Tweedie's formula when p(x_obs) is considered to be a normal distribution
     mu = np.mean(x_obs)
     sigma2 = np.var(x_obs)
-    B = (sigma2 - np.square(x_err))/sigma2
+    B = (sigma2 - np.square(x_err)) / sigma2
     return B * x_obs + (1 - B) * mu
-
-
-
-
