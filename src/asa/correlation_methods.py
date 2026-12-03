@@ -218,6 +218,7 @@ def get_MI(
     the plain MI value is returned.
     """
     # remove bad
+    x, y = all_asarray([x, y])
     x, y = remove_bad([x, y])  # pylint: disable=unbalanced-tuple-unpacking
 
     # at least 2D

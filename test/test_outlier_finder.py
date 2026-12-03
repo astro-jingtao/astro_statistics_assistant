@@ -2,6 +2,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
@@ -63,3 +64,16 @@ class TestContourChecker:
         Z = X
         with pytest.raises(ValueError, match="not closed"):
             ContourChecker(X, Y, Z, contour_level=5.0)
+
+    def test_leaves_current_figure_untouched(self):
+        # the contour is computed in a private figure: the caller's current
+        # figure stays open and its axes stay empty
+        X, Y, Z = self.make_grid()
+        user_fig, user_ax = plt.subplots()
+        n_figures = plt.get_fignums()
+        ContourChecker(X, Y, Z, contour_level=-2.0)
+        assert plt.get_fignums() == n_figures
+        assert plt.fignum_exists(user_fig.number)
+        assert not user_ax.lines
+        assert not user_ax.collections
+        plt.close(user_fig)

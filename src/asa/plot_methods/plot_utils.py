@@ -261,8 +261,9 @@ class Jitter:
     def __init__(self) -> None:
         """No state; concrete strategies carry their own parameters."""
 
-    def jit(self, x: np.ndarray) -> None:
-        """Empty placeholder; subclasses implement `jitter` instead."""
+    def jitter(self, x: np.ndarray) -> np.ndarray:
+        """Placeholder; concrete strategies implement the displacement."""
+        raise NotImplementedError("Jitter subclasses must implement jitter(x)")
 
 
 class GaussianJitter(Jitter):
@@ -363,8 +364,7 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
             jitter = FixedJitter(offset=jitter[1])
         else:
             raise ValueError(f"Invalid jitter type: {jitter[0]}")
-    # cast: concrete strategies implement `jitter`, which Jitter only documents
-    return cast(Any, jitter).jitter(x)
+    return jitter.jitter(x)
 
 
 def prepare_data(

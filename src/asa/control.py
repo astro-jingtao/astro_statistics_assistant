@@ -231,10 +231,10 @@ def match_N_1d(
         in_this_bin = bin_index == i  # pylint: disable=superfluous-parens
 
         if N_target[i - 1] > in_this_bin.sum():
-            right_backet = "]" if i == edges.size else ")"
+            right_bracket = "]" if i == edges.size - 1 else ")"
             raise ValueError(
                 f"x_parent have less data ({in_this_bin.sum()}) in the bin "
-                f"[{edges[i - 1]}, {edges[i]}{right_backet} than N_target "
+                f"[{edges[i - 1]}, {edges[i]}{right_bracket} than N_target "
                 f"requires ({N_target[i - 1]})"
             )
 

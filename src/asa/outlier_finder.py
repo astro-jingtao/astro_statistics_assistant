@@ -35,11 +35,18 @@ class ContourChecker:
     def _create_contour_path(self) -> list[mpath.Path] | None:
         """
         Creates a matplotlib Path object representing the contour line.
-        """
-        contour = plt.contour(self.X, self.Y, self.Z, levels=[self.contour_level])
 
-        # get_paths() returns a list of Path objects directly
-        paths: list[mpath.Path] = list(contour.get_paths())
+        The contour is computed in a temporary figure so that the caller's
+        current figure and axes are left untouched.
+        """
+        fig = plt.figure()
+        try:
+            contour = fig.add_subplot().contour(self.X, self.Y, self.Z, levels=[self.contour_level])
+
+            # get_paths() returns a list of Path objects directly
+            paths: list[mpath.Path] = list(contour.get_paths())
+        finally:
+            plt.close(fig)
 
         # a level outside the data range yields an empty placeholder path
         # (no vertices, codes=None); only paths with vertices are contours
@@ -47,15 +54,12 @@ class ContourChecker:
 
         if not paths:
             print("Warning: No contour found at this level. All points will be considered outside.")
-            plt.close()  # Ensure we close the plot even on early return
             return None
 
         for p in paths:
             # if not closed; paths without explicit codes are open
             if p.codes is None or np.asarray(p.codes)[-1] != mpath.Path.CLOSEPOLY:
-                plt.close()
                 raise ValueError("Contour path is not closed")
-        plt.close()  # Close the figure to avoid displaying the contour plot
         return paths
 
     def is_inside(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:

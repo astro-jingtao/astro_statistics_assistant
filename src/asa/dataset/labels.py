@@ -131,7 +131,7 @@ def _get_label_by_name(
         return labels[name] + unit_label
     if "@" in name:
         op, name = name.split("@")
-        label = OP_MAP_LABEL[op] + op_bracket.format(label=labels.get(name, name)) + unit_label
+        label = op_map_label[op] + op_bracket.format(label=labels.get(name, name)) + unit_label
     else:
         label = labels.get(name, name) + unit_label
     return label.strip()

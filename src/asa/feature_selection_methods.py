@@ -67,6 +67,8 @@ def search_combination_OLS(
         rank_scaler = 1
     elif metric == "r2":
         rank_scaler = -1
+    else:
+        raise ValueError("Unknown metric")
 
     X, y = remove_bad([X, y])
 

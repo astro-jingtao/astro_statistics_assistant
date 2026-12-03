@@ -4,6 +4,7 @@ from scipy.stats import binned_statistic, binned_statistic_2d
 
 from asa.binning_methods import (
     bin_1d,
+    bin_2d,
     binned_statistic_2d_robust,
     binned_statistic_robust,
     get_epdf,
@@ -104,6 +105,26 @@ class TestBinMethod:
             y_statistic=["mean", "median", "std", "std_mean", "std_median", "q:0.3", "q:0.7"],
             range=(-3, 3),
         )
+
+    def test_bin2d_nan_inf(self):
+        # non-finite samples are excluded like in bin_1d (plain scipy raises)
+        x = np.array([0.1, 0.2, 0.4, 0.5, np.nan, 0.9, 0.3])
+        y = np.array([0.1, 0.2, 0.4, 0.5, 0.5, 0.9, np.nan])
+        z = np.array([1.0, 1.0, 2.0, 2.0, 100.0, 3.0, -50.0])
+        _X, _Y, Z, x_edges, y_edges = bin_2d(x, y, z, bins=2, range=[[0, 1], [0, 1]])
+        assert len(x_edges) == len(y_edges) == 3
+        # clean rows: (0.1,0.1,1), (0.2,0.2,1), (0.4,0.4,2) in the lower
+        # bin; (0.5,0.5,2) (bin edge) and (0.9,0.9,3) in the upper bin
+        assert np.allclose(Z, [[(1 + 1 + 2) / 3, np.nan], [np.nan, 2.5]], equal_nan=True)
+
+    def test_bin2d_clean_data_matches_scipy(self):
+        rng = np.random.default_rng(3)
+        x, y, z = rng.normal(size=(3, 500))
+        _X, _Y, Z, x_edges, y_edges = bin_2d(x, y, z, bins=5, range=[[-3, 3], [-3, 3]])
+        S, xe, ye, _ = binned_statistic_2d(x, y, z, bins=5, range=[[-3, 3], [-3, 3]])
+        assert np.array_equal(x_edges, xe)
+        assert np.array_equal(y_edges, ye)
+        assert np.array_equal(Z, S.T, equal_nan=True)
 
     def test_binned_statistic_robust(self):
 

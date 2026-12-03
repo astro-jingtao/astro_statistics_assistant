@@ -200,6 +200,13 @@ class TestGetMI:
         assert np.ndim(mi) == 0
         assert mi < 0.5
 
+    def test_list_input(self):
+        # array-like input is accepted, like get_correlation_coefficients
+        rng = np.random.default_rng(12)
+        x = rng.normal(size=200)
+        y = x + 0.1 * rng.normal(size=200)
+        assert np.isclose(get_MI(list(x), list(y), k=5), get_MI(x, y, k=5))
+
     def test_dependent_multivariate(self):
         rng = np.random.default_rng(8)
         x = rng.normal(size=(400, 2))

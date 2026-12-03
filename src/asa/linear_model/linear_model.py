@@ -103,6 +103,9 @@ def get_OLS_bs(
     dict with 'k', 'b', 'std' as (median, lower, upper) percentile tuples,
     'func' the median model, and 'func_interval' the pointwise envelope
     """
+    x = np.asarray(x)
+    y = np.asarray(y)
+
     if bs_N < 1:
         bs_N = x.shape[0] * bs_N
 
@@ -247,10 +250,14 @@ def get_WLS(
 
 def get_WLS_nd(
     X: np.ndarray, y: np.ndarray, y_err: np.ndarray, return_res: bool = False
-) -> tuple[Any, Callable[[np.ndarray], Any]]:
+) -> tuple[Any, Callable[[np.ndarray], Any]] | Any:
     """
     多元加权最小二乘法 (Multivariate WLS)
     支持 y_err 作为输入进行加权
+
+    return_res: bool
+        if True, return the statsmodels results object instead of the
+        (results, func) tuple
     """
     # 1. 预处理数据
     X, y, y_err = preprocess([X, y, y_err])
@@ -264,6 +271,9 @@ def get_WLS_nd(
     weights = 1.0 / np.square(y_err)
     model = sm.WLS(y, X_with_const, weights=weights)
     results = model.fit()
+
+    if return_res:
+        return results
 
     def func(X: np.ndarray) -> Any:
         """Predict with the fitted coefficients on new samples."""
@@ -579,7 +589,7 @@ def get_string(
     k_err: float | None = None,
     b_err: float | None = None,
     format: str = ".2f",
-) -> Any:
+) -> str:
     """
     Format a fitted line as a human-readable equation string.
 
@@ -599,6 +609,11 @@ def get_string(
     Returns
     -------
     str, e.g. "y = 2.00±0.10x + 1.50±0.05" (style per get_with_err_str)
+
+    Raises
+    ------
+    ValueError
+        If order is neither 'xy' nor 'yx'.
     """
     sign = "-" if np.sign(b) == -1 else "+"
 
@@ -607,7 +622,7 @@ def get_string(
     if order == "yx":
         return f"{x_name} = {get_with_err_str(k, k_err, format=format)}{y_name} {sign} {get_with_err_str(np.abs(b), b_err, format=format)}"
 
-    return None
+    raise ValueError("order must be 'xy' or 'yx'")
 
 
 def get_with_err_str(
@@ -778,7 +793,9 @@ def mcmc_posterior(
 
     Returns
     -------
-    emcee EnsembleSampler after run_mcmc (use sampler.flatchain etc.)
+    emcee EnsembleSampler after run_mcmc (read the chain with
+    sampler.get_chain(flat=True), the per-walker chains with
+    sampler.get_chain())
     """
 
     def log_likelihood(

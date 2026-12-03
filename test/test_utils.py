@@ -55,9 +55,18 @@ class TestUtils:
         assert not is_bool([0.1, 0.2, "a"])
 
         assert is_bool(True)
+        assert is_bool(np.bool_(True))
         assert is_bool(np.ones(10, dtype=bool))
         assert is_bool(np.zeros(10, dtype=bool))
         assert is_bool([True, False, True])
+
+        # _type restricts the check like is_float / is_int
+        assert is_bool(True, _type="number")
+        assert not is_bool(np.ones(10, dtype=bool), _type="number")
+        assert is_bool(np.ones(10, dtype=bool), _type="array")
+        assert not is_bool(True, _type="array")
+        with pytest.raises(ValueError, match="type should be"):
+            is_bool(True, _type="other")
 
     def test_balance_class(self):
 
@@ -345,6 +354,16 @@ class TestRemoveBad:
         assert np.array_equal(_x, x[~np.isnan(y)])
         assert np.array_equal(_y, y[~np.isnan(y)])
         assert _z is None
+
+    def test_none_first(self):
+        # the sample count comes from the first non-None entry
+        x = np.random.normal(size=100)
+        x[80:84] = np.nan
+        y = np.random.normal(size=100)
+        _z, _x, _y = remove_bad([None, x, y])
+        assert _z is None
+        assert np.array_equal(_x, x[~np.isnan(x)])
+        assert np.array_equal(_y, y[~np.isnan(x)])
 
     def test_transpose(self):
         x = np.random.normal(size=100)

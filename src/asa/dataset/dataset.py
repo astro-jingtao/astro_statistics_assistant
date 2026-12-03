@@ -127,8 +127,6 @@ class Dataset(PlotDataset):
         random_state: int | np.random.Generator | None = None,
         **kwargs: Any,
     ) -> tuple:
-        # TODO: auto tune hyperparameters
-        # TODO: auto get label name
         """
         Random-forest feature importance of y_name against x_names.
 
@@ -172,6 +170,8 @@ class Dataset(PlotDataset):
         (importances_mean, importances_std, importances) for
         importance_type='permutation' and None for 'gini'.
         """
+        # TODO: auto tune hyperparameters
+        # TODO: auto get label name
 
         xs, y = self._prepare_ML_data(x_names, y_name, subsample, bad_treatment)
 
@@ -501,6 +501,8 @@ class Dataset(PlotDataset):
                 drop_estimator=drop_estimator,
                 CVS_kwargs=CVS_kwargs,
             )
+        else:
+            raise ValueError("problem_type must be classification or regression")
 
         if plot:
             raise NotImplementedError("plot is not implemented")

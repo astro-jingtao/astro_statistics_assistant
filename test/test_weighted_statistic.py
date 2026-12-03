@@ -10,6 +10,7 @@ from asa.weighted_statistic import (
     std,
     std_mean,
     std_median,
+    std_std,
 )
 
 
@@ -63,6 +64,24 @@ class TestWeightedStatistic:
 
         assert np.isclose(std_median(x), std_median(x, w=np.ones_like(x)))
         assert np.isclose(std_median(x), std_median(x, w=np.ones_like(x) * 2))
+
+    def test_list_input(self):
+        # every weighted statistic accepts array-like input, like mean / std
+        x = [1.0, 2.0, 3.0, 4.0]
+        w = [1.0, 1.0, 1.0, 1.0]
+        assert np.isclose(std_mean(x), std_mean(np.asarray(x)))
+        assert np.isclose(std_median(x), std_median(np.asarray(x)))
+        assert np.isclose(std_std(x), std_std(np.asarray(x)))
+        assert np.isclose(quantile(x, q=0.5), 2.5)
+        assert median(x, w=w) == 2.5
+
+    def test_std_std_default_is_finite(self):
+        # the Gaussian approximation std(s) ~ s / sqrt(2 (N - 1)) needs
+        # ddof=1; the default must not be NaN
+        x = np.random.default_rng(0).normal(size=100)
+        assert np.isfinite(std_std(x))
+        assert np.isclose(std_std(x), std(x, ddof=1) / np.sqrt(2 * 99), rtol=0.2)
+        assert np.isnan(std_std(x, ddof=0))
 
 
 class TestAxis:

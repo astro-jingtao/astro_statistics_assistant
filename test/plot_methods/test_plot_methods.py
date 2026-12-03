@@ -26,6 +26,7 @@ from asa.plot_methods.plot_utils import (
     ColorCycler,
     FixedJitter,
     GaussianJitter,
+    Jitter,
     UniformJitter,
     get_subplots,
     jitter_data,
@@ -131,6 +132,12 @@ class TestJitter:
         with pytest.raises(ValueError, match="Invalid jitter type"):
             jitter_data(x, ("laplace", 0.5))
 
+    def test_base_class_placeholder(self):
+        # the base class names the hook the subclasses implement
+        assert hasattr(Jitter, "jitter")
+        with pytest.raises(NotImplementedError):
+            Jitter().jitter(np.array([1.0, 2.0]))
+
 
 class TestPrepareDataPlotUtils:
     def test_single_arg_unwrapped(self):
@@ -214,7 +221,7 @@ class TestPlotLogLine:
         assert np.allclose(line.get_ydata(), line.get_xdata() ** 2)
 
     def test_no_input_raises(self, ax):
-        with pytest.raises(ValueError, match="No input"):
+        with pytest.raises(ValueError, match="p1 is missing"):
             plot_log_line(range=(1, 10), ax=ax)
         with pytest.raises(ValueError, match="need p2 or k or b"):
             plot_log_line(p1=(1, 1), range=(1, 10), ax=ax)
@@ -358,12 +365,12 @@ class TestPlotTrend:
 
     def test_bad_x_method(self, ax):
         x, y = make_xy()
-        with pytest.raises(ValueError, match="x_type"):
+        with pytest.raises(ValueError, match="x_method"):
             plot_trend(x, y, bins=5, x_method="mode", ax=ax)
 
     def test_bad_y_method(self, ax):
         x, y = make_xy()
-        with pytest.raises(ValueError, match="y_type"):
+        with pytest.raises(ValueError, match="y_method"):
             plot_trend(x, y, bins=5, y_method="mode", ax=ax)
 
     def test_iqr_fences_reasonable(self, ax):

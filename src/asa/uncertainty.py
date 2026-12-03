@@ -63,7 +63,7 @@ def sample_based_propagation(
         e = np.asarray(e)
         if v.ndim != e.ndim:
             raise ValueError(
-                "The dimension of value and error are different for keyword argument {k}."
+                f"The dimension of value and error are different for keyword argument {k}."
             )
         size = (n_samples, *v.shape)
         kwargs[k] = rng.normal(v, e, size=size)

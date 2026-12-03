@@ -207,7 +207,7 @@ def plot_log_line(
             else:
                 raise ValueError("Only p1 is provided, need p2 or k or b")
         else:
-            raise ValueError("No input provided")
+            raise ValueError("A line needs (p1, p2), (p1, k), (p1, b) or (k, b); p1 is missing")
 
     yy = 10 ** (k * np.log10(xx) + b)
     ax.plot(xx, yy, **kwargs)

@@ -95,16 +95,24 @@ def is_int(x: object, _type: str = "both") -> bool:
     return flag
 
 
-# TODO: support _type
-def is_bool(x: object) -> bool:
+def is_bool(x: object, _type: str = "both") -> bool:
     """
     check if x is kind of bool, such as built-in bool, np.bool, np.ndarray of bool, list of bool...
+
+    _type restricts the check to scalar booleans ('number'),
+    arrays/lists ('array') or both ('both').
     """
-    return (
-        isinstance(x, bool)
-        or (isinstance(x, np.ndarray) and x.dtype.kind == "b")
-        or (isinstance(x, list) and all(isinstance(y, bool) for y in x))
-    )
+
+    _validate_type(_type)
+
+    flag = False
+    if _type in ["both", "number"]:
+        flag |= isinstance(x, (bool, np.bool_))
+    if _type in ["both", "array"]:
+        flag |= (isinstance(x, np.ndarray) and x.dtype.kind == "b") or (
+            isinstance(x, list) and all(isinstance(y, bool) for y in x)
+        )
+    return flag
 
 
 def is_real_number(x: object, _type: str = "both") -> bool:
@@ -274,10 +282,8 @@ def remove_bad(
     if to_transpose is None:
         to_transpose = []
 
-    if xs[0].ndim == 1:
-        n_sample = len(xs[0])
-    else:
-        n_sample = xs[0].shape[0]
+    first = next(x for x in xs if x is not None)
+    n_sample = len(first) if first.ndim == 1 else first.shape[0]
     bad = np.zeros(n_sample, dtype=bool)
 
     for i, x in enumerate(xs):

@@ -119,7 +119,8 @@ def plot_trend(
         Sample weights. Default is None.
 
     N_min : int, optional
-        Minimum number of samples in each bin to display the trend. Default is 1.
+        Bins with at most this many samples are left empty. Default is 1,
+        so single-sample bins are not drawn.
 
     color : str or None, optional
         The color for the trend line. If None, uses the next color from the cycle.
@@ -164,7 +165,7 @@ def plot_trend(
     elif x_method == "mean":
         x_statistic = ["mean"]
     else:
-        raise ValueError(f"x_type {x_method} is not supported")
+        raise ValueError(f"x_method {x_method} is not supported")
 
     y_statistic: list[str] | None
     if y_method is None:
@@ -176,7 +177,7 @@ def plot_trend(
     elif y_method == "mean":
         y_statistic = ["mean"]
     else:
-        raise ValueError(f"y_type {y_method} is not supported")
+        raise ValueError(f"y_method {y_method} is not supported")
 
     y_statistic_err, yerr_args = _trend_get_y_statistic(yerr_method, yerr_args)
     y_statistic_fbetween, fbetween_args = _trend_get_y_statistic(fbetween_method, fbetween_args)
@@ -612,7 +613,6 @@ def plot_corner(
     dpi: int | None = None,
     **hist2d_kwargs,
 ) -> Any:
-    # docstring should be copied from Bcorner.corner
     """
     The wrapper of ``Bcorner.corner``.
 
@@ -738,6 +738,7 @@ def plot_corner(
         the 2-D histogram plots.
 
     """
+    # docstring should be copied from Bcorner.corner
     return corner(
         xs,
         bins=bins,
@@ -796,7 +797,6 @@ def plot_contour(
     data_kwargs: dict[str, Any] | None = None,
     pcolor_kwargs: dict[str, Any] | None = None,
 ) -> None:
-    # docstring should be copied from Bcorner.hist2d
     """
     The wrapper of ``Bcorner.hist2d``.
 
@@ -882,6 +882,7 @@ def plot_contour(
         Any additional keyword arguments to pass to the `pcolor` method when
         adding the density colormap.
     """
+    # docstring should be copied from Bcorner.hist2d
     if ax is None:
         ax = plt.gca()
 
@@ -935,6 +936,9 @@ def plot_heatmap(
     """
     # TODO: z_range
     # TODO: weights
+    if map_kind not in ("pcolor", "contour", "contourf"):
+        raise ValueError("map_kind must be one of pcolor, contour or contourf")
+
     if ax is None:
         ax = plt.gca()
 
@@ -953,9 +957,6 @@ def plot_heatmap(
         return ax.pcolor(x_edges, y_edges, Z, **pcolor_kwargs)
 
     _contour_method = {"contour": ax.contour, "contourf": ax.contourf}
-
-    if map_kind not in _contour_method:
-        raise ValueError("map_kind must be one of pcolor, contour or contourf")
 
     contour_kwargs = set_default_kwargs(contour_kwargs)
     cont = _contour_method[map_kind](X, Y, Z, **contour_kwargs)

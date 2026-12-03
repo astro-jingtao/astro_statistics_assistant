@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 import numpy as np
 from sklearn.neighbors import KernelDensity
@@ -13,15 +14,13 @@ from asa.Bcorner import quantile as _quantile
 # TODO: in batch by axis
 
 
-def xw_asarray_wrapper(
-    func: Callable[..., np.ndarray | np.floating],
-) -> Callable[..., np.ndarray | np.floating]:
+def xw_asarray_wrapper(func: Callable[..., Any]) -> Callable[..., Any]:
     """Decorator for weighted-statistic functions: converts the x and w
     arguments to ndarrays with np.asarray (leaving w as None when not given)
     before calling func."""
 
     @wraps(func)
-    def wrapper(x: np.ndarray, w: np.ndarray | None = None, **kwargs) -> np.ndarray | np.floating:
+    def wrapper(x: np.ndarray, w: np.ndarray | None = None, **kwargs) -> Any:
         """Call the decorated function on asarray-converted x and w."""
         w = np.asarray(w) if w is not None else None
         x = np.asarray(x)
@@ -30,6 +29,7 @@ def xw_asarray_wrapper(
     return wrapper
 
 
+@xw_asarray_wrapper
 def quantile(x: np.ndarray, w: np.ndarray | None = None, q: float = 0.5, **kwargs) -> np.ndarray:
     """Weighted quantile of x at level(s) q, computed with the Bcorner
     weighted-quantile estimator (kwargs are forwarded to it); returns an
@@ -37,6 +37,7 @@ def quantile(x: np.ndarray, w: np.ndarray | None = None, q: float = 0.5, **kwarg
     return np.array(_quantile(x, q, w, **kwargs)[0])
 
 
+@xw_asarray_wrapper
 def median(x: np.ndarray, w: np.ndarray | None = None) -> np.ndarray | np.floating:
     """Median of x, or the weighted median (the q = 0.5 weighted quantile)
     when weights are given."""
@@ -91,6 +92,7 @@ def std(
     return np.squeeze(np.sqrt(_var))
 
 
+@xw_asarray_wrapper
 def std_mean(x: np.ndarray, w: np.ndarray | None = None, ddof: int = 0) -> np.ndarray | np.floating:
     """
     Standard error of the (weighted) mean: std / sqrt(N_eff).
@@ -103,6 +105,7 @@ def std_mean(x: np.ndarray, w: np.ndarray | None = None, ddof: int = 0) -> np.nd
     return std(x, w=w, ddof=ddof) / np.sqrt(N)
 
 
+@xw_asarray_wrapper
 def std_median(x: np.ndarray, w: np.ndarray | None = None, **kde_kwargs) -> float:
     """
     Standard error of the (weighted) median, estimated from a kernel density
@@ -119,13 +122,16 @@ def std_median(x: np.ndarray, w: np.ndarray | None = None, **kde_kwargs) -> floa
     return 1 / (2 * fm * np.sqrt(N))[0]
 
 
-def std_std(x: np.ndarray, w: np.ndarray | None = None, ddof: int = 0) -> np.ndarray | np.floating:
+@xw_asarray_wrapper
+def std_std(x: np.ndarray, w: np.ndarray | None = None, ddof: int = 1) -> np.ndarray | np.floating:
     """
     Standard error of the (weighted) sample standard deviation (Gaussian
     approximation): std * sqrt((N_eff**2 - 1) / (N_eff - ddof)**2 - 1) / 2.
 
     The ddof only affects the estimation of std
-    We use the effect sample size as the denominator
+    We use the effect sample size as the denominator.
+    The default is ddof=1: the factor under the square root is positive
+    only then (with ddof=0 it is -1/N_eff**2 and the result is NaN).
     """
     N = get_effect_sample_size(w) if w is not None else x.size
     factor = np.sqrt((N**2 - 1) / (N - ddof) ** 2 - 1)

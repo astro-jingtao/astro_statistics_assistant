@@ -120,6 +120,14 @@ class TestGetWLSnd:
         assert np.allclose(results.params, [3, 2, -1], atol=0.1)
         assert func(X).shape == (n,)
 
+    def test_return_res(self):
+        # like get_OLS / get_ODR: the raw statsmodels object, not the tuple
+        rng = np.random.default_rng(5)
+        X = rng.uniform(0, 10, size=(100, 2))
+        y = X[:, 0] + rng.normal(size=100)
+        res = get_WLS_nd(X, y, np.ones(100), return_res=True)
+        assert hasattr(res, "params")
+
 
 class TestGetODR:
     def test_slope_between_ols_slopes(self):
@@ -262,6 +270,10 @@ class TestStrings:
     def test_get_string_yx_negative_b(self):
         s = get_string(1.5, -2.0, order="yx", x_name="M", y_name="v", format=".1f")
         assert s == "M = 1.5v - 2.0"
+
+    def test_get_string_bad_order_raises(self):
+        with pytest.raises(ValueError, match="order must be"):
+            get_string(1.0, 2.0, order="xx")
 
     def test_get_err_str_styles(self):
         assert get_err_str(0.10) == "$\\pm$0.10"

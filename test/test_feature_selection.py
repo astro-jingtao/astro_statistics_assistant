@@ -101,6 +101,13 @@ class TestOLSSearchErrors:
         with pytest.raises(ValueError, match="n_components"):
             search_combination_OLS(X, y, n_components=4)
 
+    def test_unknown_metric_raises(self):
+        # a ValueError like the RF variants, not an UnboundLocalError
+        X = np.random.normal(size=(50, 3))
+        y = np.random.normal(size=50)
+        with pytest.raises(ValueError, match="Unknown metric"):
+            search_combination_OLS(X, y, n_components=2, metric="other")
+
 
 class TestFunc:
     def test_search_combination_OLS(self):

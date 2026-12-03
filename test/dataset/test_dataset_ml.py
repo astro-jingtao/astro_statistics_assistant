@@ -298,6 +298,14 @@ class TestDatasetSearchCombinationRF:
         assert "RF(" in best_string
         assert hasattr(best_results, "best_score_")
 
+    def test_unknown_problem_type_raises(self):
+        # a clear ValueError, not an UnboundLocalError on the results
+        dataset = gen_ml_dataset()
+        with pytest.raises(ValueError, match="problem_type must be"):
+            dataset.search_combination_RF(
+                ["x0", "x1", "x2"], "y", problem_type="other", CVS_method="grid"
+            )
+
     def test_classification_default_metric(self):
         dataset = gen_ml_dataset()
         _best_string, best_combination, _best_results = dataset.search_combination_RF(

@@ -1027,6 +1027,18 @@ class TestGetLabelByNameHelper:
         out = _get_label_by_name("unknown", {}, "")
         assert out == "unknown"
 
+    def test_custom_op_map_label(self):
+        # the op_map_label argument governs the op prefix of '@' names
+        out = _get_label_by_name(
+            "ln@x", {"x": "x label"}, "", op_map_label={"ln": r"$\ln$", "log10": "L"}
+        )
+        assert out == r"$\ln$x label"
+        # an exact label for the full name still wins
+        out = _get_label_by_name(
+            "ln@x", {"x": "x label", "ln@x": "custom"}, "", op_map_label={"ln": r"$\ln$"}
+        )
+        assert out == "custom"
+
 
 class TestRandomSubsampleSeeding:
     @pytest.fixture(autouse=True)

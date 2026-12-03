@@ -97,6 +97,8 @@ def bin_2d(
     """
     Bin z against (x, y) and return the per-bin mean as a 2D map.
 
+    Non-finite samples (NaN/inf in x, y or z) are excluded, like in bin_1d.
+
     Parameters
     ----------
     x, y, z : array_like
@@ -117,8 +119,12 @@ def bin_2d(
         The bin edges.
     """
     # TODO: support with weights, support more statistic
-    Z, x_edges, y_edges, _ = binned_statistic_2d(x, y, z, statistic="mean", bins=bins, range=range)
-    N, x_edges, y_edges, _ = binned_statistic_2d(x, y, z, statistic="count", bins=bins, range=range)
+    Z, x_edges, y_edges, _ = binned_statistic_2d_robust(
+        x, y, z, statistic="mean", bins=bins, range=range
+    )
+    N, x_edges, y_edges, _ = binned_statistic_2d_robust(
+        x, y, z, statistic="count", bins=bins, range=range
+    )
     Z[min_data >= N] = np.nan
     Z = Z.T
     x_center, y_center = 0.5 * (x_edges[1:] + x_edges[:-1]), 0.5 * (y_edges[1:] + y_edges[:-1])
