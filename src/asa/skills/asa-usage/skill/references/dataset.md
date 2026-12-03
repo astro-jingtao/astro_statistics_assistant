@@ -59,14 +59,16 @@ Index helpers: `index_to_bool_subsample`, `string_to_subsample`,
   (normalized internally with `np.atleast_2d`).
 - `add_col(new_cols, new_names)` — append columns; an astropy `Quantity`
   column under a declared name is converted to that unit, and under a
-  new undeclared name its unit is registered in `.units` automatically
-  (a list of Quantity scalars collapses to the common unit; mixed
-  non-convertible units raise). Multi-name Quantity arrays are
-  rejected — pass a list of single columns instead.
+  new undeclared name its unit is registered in `.units` automatically.
+  A list of Quantity scalars is never merged into a common unit: under
+  a declared name every element is converted to it, and under a new
+  undeclared name all elements must carry the same unit (otherwise
+  ValueError). Multi-name Quantity arrays are rejected — pass a list of
+  single columns instead.
 - `ds['name'] = value` — a new name routes through `add_col`; an
-  existing name converts a `Quantity` to its declared unit (ValueError
-  when undeclared). `ds[['a', 'b']] = value2d` applies the same two
-  rules per column.
+  existing name converts a `Quantity` (or a list of Quantity scalars)
+  to its declared unit (ValueError when undeclared).
+  `ds[['a', 'b']] = value2d` applies the same two rules per column.
 - `del_col(key)` / `del_row(key)` — by name(s) or index.
 
 ## Errors and labels

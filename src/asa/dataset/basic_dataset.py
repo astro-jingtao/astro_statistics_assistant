@@ -27,6 +27,20 @@ from asa.utils import flag_bad, is_string_or_list_of_string, list_reshape, strin
 _range = range
 
 
+def _is_quantity_scalar_sequence(value: Any) -> bool:
+    """Return True for a non-empty list, tuple or object ndarray whose first
+    element is a Quantity (the shape in which a column of Quantity scalars
+    reaches the dataset)."""
+    if isinstance(value, (list, tuple)):
+        return len(value) > 0 and isinstance(value[0], u.Quantity)
+    return (
+        isinstance(value, np.ndarray)
+        and value.dtype == object
+        and value.size > 0
+        and isinstance(value.flat[0], u.Quantity)
+    )
+
+
 class BasicDataset:
     """Column-oriented wrapper around a pandas DataFrame with per-column metadata.
 
@@ -122,12 +136,10 @@ class BasicDataset:
         __init__).
 
         A DataFrame built as pd.DataFrame({'m': [1 * u.kg, 2 * u.kg]})
-        keeps its column as Quantity scalars. Each such column is collapsed
-        to one unit through the add-column rule of _quantity_to_values_and_unit
-        (converted to the declared unit when there is one, else its common
-        unit is registered in self.units) and stored as plain values. Columns
-        whose elements have different, non-convertible units raise ValueError;
-        object columns that do not start with a Quantity are left as is.
+        keeps its column as Quantity scalars. Each such column goes through
+        the add-column rule (see add_col): converted to the declared unit
+        when there is one, otherwise its elements must carry one and the same
+        unit, which is registered in self.units. Plain values are stored.
         """
         if self.data.shape[0] == 0:
             return
@@ -137,7 +149,7 @@ class BasicDataset:
             if col.dtype != object:
                 continue
             values = col.to_numpy()
-            if not isinstance(values[0], u.Quantity):
+            if not _is_quantity_scalar_sequence(values):
                 continue
             quantity = self._quantity_sequence_to_quantity(name, values)
             values_out, unit = self._quantity_to_values_and_unit(name, quantity)
@@ -256,13 +268,26 @@ class BasicDataset:
 
     def _quantity_sequence_to_quantity(self, name: str, values: Any) -> u.Quantity:
         """Collapse a sequence of Quantity scalars into one Quantity (helper
-        of add_col and _normalize_quantity_columns).
+        of _update_col, add_col and _normalize_quantity_columns).
 
-        Convertible units (kg, g) mix into their common unit; different,
-        non-convertible units raise ValueError.
+        When the unit of name is declared, every element is converted to it.
+        Otherwise all elements must carry one and the same unit, which becomes
+        the unit of the result: a column of mixed units raises ValueError
+        instead of being merged into a common unit.
         """
+        elements = list(values)
+        if not all(isinstance(v, u.Quantity) for v in elements):
+            raise ValueError(f"Every element of column {name} must be a Quantity.")
+        unit = self.units.get(name)
+        if unit is None:
+            unit = elements[0].unit
+            if not all(v.unit == unit for v in elements):
+                units = ", ".join(dict.fromkeys(str(v.unit) for v in elements))
+                raise ValueError(
+                    f"The elements of column {name} have different units ({units}); convert them to one unit, or declare the unit of {name} in the dataset first."
+                )
         try:
-            return u.Quantity(list(values))
+            return u.Quantity([v.to_value(unit) for v in elements], unit)
         except u.UnitConversionError as err:
             raise ValueError(
                 f"The elements of column {name} have different, non-convertible units."
@@ -272,10 +297,12 @@ class BasicDataset:
         """Update an existing column in place (the canonical
         modify-existing-column entry; __setitem__ routes here).
 
-        A Quantity value is converted to the unit declared for name and
-        stripped to its values; a Quantity for an undeclared name raises
-        ValueError. Anything else is stored as is.
+        A Quantity, or a sequence of Quantity scalars, is converted to the
+        unit declared for name and stripped to its values; for an undeclared
+        name it raises ValueError. Anything else is stored as is.
         """
+        if _is_quantity_scalar_sequence(value):
+            value = self._quantity_sequence_to_quantity(name, value)
         value = self._quantity_to_declared_unit(name, value)
         self.data.iloc[:, self._name_to_col_idx(name)] = value
 
@@ -287,10 +314,11 @@ class BasicDataset:
         column (via add_col) when the name is unknown. A Quantity assigned
         to an existing column is converted to its declared unit (ValueError
         if undeclared); a Quantity added as a new column registers its unit
-        (see add_col). A list-of-str key updates the existing columns and
-        adds the missing ones through the same two entries. Tuple keys
-        follow __getitem__ (rows, columns; the column part may be names),
-        and any other key is a row selection passed to self.data.iloc.
+        (see add_col). A sequence of Quantity scalars follows the same two
+        rules. A list-of-str key updates the existing columns and adds the
+        missing ones through the same two entries. Tuple keys follow
+        __getitem__ (rows, columns; the column part may be names), and any
+        other key is a row selection passed to self.data.iloc.
         """
 
         k2_idx: int | list[int]
@@ -387,8 +415,11 @@ class BasicDataset:
         An astropy Quantity can only be added as a single column. When the
         unit of the target name is declared in self.units the Quantity is
         converted to it; otherwise the Quantity's own unit is registered in
-        self.units for that name. Either way plain values are stored.
-        Elements with different, non-convertible units raise ValueError.
+        self.units for that name. Either way plain values are stored. The
+        same rules apply to a sequence of Quantity scalars (a list, a tuple
+        or an object ndarray), whose elements must then carry one and the
+        same unit unless the target unit is declared; a mixed column raises
+        ValueError instead of being merged into a common unit.
         """
 
         new_names = string_to_list(new_names)
@@ -407,7 +438,7 @@ class BasicDataset:
             # a sequence of Quantity scalars for one column must be
             # collapsed BEFORE asanyarray: numpy would call float() on the
             # elements (TypeError) instead of building a Quantity
-            if n_names == 1 and len(new_cols) > 0 and isinstance(new_cols[0], u.Quantity):
+            if n_names == 1 and _is_quantity_scalar_sequence(new_cols):
                 new_cols = self._quantity_sequence_to_quantity(new_names[0], new_cols)
 
         # should use asanyarray to handle Quantity
@@ -451,12 +482,7 @@ class BasicDataset:
             if unit_to_register is not None:
                 self.units[new_names[0]] = unit_to_register
 
-        elif (
-            new_cols.ndim == 1
-            and n_names == 1
-            and new_cols.dtype == object
-            and isinstance(new_cols[0], u.Quantity)
-        ):
+        elif new_cols.ndim == 1 and n_names == 1 and _is_quantity_scalar_sequence(new_cols):
             # an object array of Quantity scalars: collapse to one unit
             quantity = self._quantity_sequence_to_quantity(new_names[0], new_cols)
             new_cols, unit_to_register = self._quantity_to_values_and_unit(new_names[0], quantity)

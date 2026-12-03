@@ -3,6 +3,17 @@
 All notable changes to this skill are documented here.
 Format follows [keep-a-changelog](https://keepachangelog.com/);
 
+## 2026-12-03
+
+### Changed
+
+- A list of Quantity scalars added under a new, undeclared name is no
+  longer merged into a common unit by astropy: all elements must carry
+  the same unit (that unit is registered), otherwise ValueError. Under
+  a declared name every element is converted to that unit. The same
+  rules now apply to a sequence of Quantity scalars assigned to an
+  existing column.
+
 ## 2026-11-09
 
 ### Changed

@@ -904,23 +904,84 @@ class TestUnits:
         assert dataset.units["m"] == u.m
         assert np.all(dataset["m"] == 5)
 
-    def test_add_col_convertible_mix_collapses_to_common_unit(self):
-        # kg + g are convertible: astropy collapses them to the common unit
+    def test_add_col_quantity_sequence_same_unit_registers(self):
+        # a new, undeclared column of Quantity scalars with one unit: that
+        # unit is registered and plain values are stored
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.add_col([v * u.kg for v in range(10)], "m")
+        assert dataset.units["m"] == u.kg
+        np.testing.assert_array_equal(dataset.gdn("m"), np.arange(10))
+
+        # units are compared with ==: an equal unit under another scale is
+        # still the same unit
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.add_col([1 * u.kg, (1 * u.kg).to(u.Unit(1000 * u.g))] + [3 * u.kg] * 8, "m")
+        assert dataset.units["m"] == u.kg
+        np.testing.assert_array_equal(dataset.gdn("m"), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3])
+
+    def test_add_col_quantity_sequence_mixed_units_undeclared_raises(self):
+        # kg + g would be merged by astropy into a common unit; without a
+        # declared unit that silent choice is rejected
         dataset, _x, _y, _z = gen_dataset()
         values = [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8
-        dataset.add_col(values, "m")
-        assert dataset.units["m"] == u.kg
-        np.testing.assert_allclose(dataset.gdn("m"), np.array([1, 2, 3, 3, 3, 3, 3, 3, 3, 3]))
-
-    def test_add_col_non_convertible_mix_raises(self):
-        dataset, _x, _y, _z = gen_dataset()
-        values = [1 * u.kg, 2 * u.s] + [3 * u.kg] * 8
-        with pytest.raises(ValueError, match="non-convertible units"):
+        with pytest.raises(ValueError, match="different units \\(kg, g\\)"):
             dataset.add_col(values, "m")
+        assert "m" not in dataset.names
+
+        # non-convertible units are rejected the same way
+        dataset, _x, _y, _z = gen_dataset()
+        with pytest.raises(ValueError, match="different units \\(kg, s\\)"):
+            dataset.add_col([1 * u.kg, 2 * u.s] + [3 * u.kg] * 8, "m")
 
         # the same through an object ndarray
+        with pytest.raises(ValueError, match="different units"):
+            dataset.add_col(np.array([1 * u.kg, 2 * u.s] + [3 * u.kg] * 8, dtype=object), "m")
+
+        # an element without a unit is not a unit mix but still an error
+        with pytest.raises(ValueError, match="must be a Quantity"):
+            dataset.add_col([1 * u.kg, 2] + [3 * u.kg] * 8, "m")
+
+    def test_add_col_quantity_sequence_mixed_units_declared_converts(self):
+        # with a declared unit there is nothing to choose: every element is
+        # converted to it, convertible or not is told apart by the conversion
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.update_units({"m": u.g})
+        dataset.add_col([1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8, "m")
+        assert dataset.units["m"] == u.g
+        np.testing.assert_allclose(dataset.gdn("m"), [1000, 2000] + [3000] * 8)
+
+        # an element the declared unit cannot absorb is still an error
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.update_units({"n": u.g})
         with pytest.raises(ValueError, match="non-convertible units"):
-            dataset.add_col(np.array(values, dtype=object), "m")
+            dataset.add_col([1 * u.kg, 2 * u.s] + [3 * u.kg] * 8, "n")
+
+    def test_setitem_existing_column_quantity_sequence(self):
+        # a sequence of Quantity scalars follows the modify-existing-column
+        # rule: converted to the declared unit, or rejected when undeclared
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.update_units({"x": u.g})
+        dataset["x"] = [v * u.kg for v in range(10)]
+        np.testing.assert_array_equal(dataset.gdn("x"), np.arange(10) * 1000)
+
+        # mixed but convertible elements convert to the declared unit
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.update_units({"x": u.g})
+        dataset["x"] = [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8
+        np.testing.assert_allclose(dataset.gdn("x"), [1000, 2000] + [3000] * 8)
+
+        # ...also through an object ndarray
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.update_units({"x": u.g})
+        dataset["x"] = np.array([v * u.kg for v in range(10)], dtype=object)
+        np.testing.assert_array_equal(dataset.gdn("x"), np.arange(10) * 1000)
+
+        # undeclared: rejected whatever the units
+        dataset, _x, _y, _z = gen_dataset()
+        with pytest.raises(ValueError, match="unit of x is not specified"):
+            dataset["x"] = [v * u.kg for v in range(10)]
+        with pytest.raises(ValueError, match="unit of x is not specified"):
+            dataset["x"] = np.array([v * u.kg for v in range(10)], dtype=object)
 
     def test_constructor_dataframe_quantity_columns(self):
         # pd.DataFrame keeps a list of Quantity scalars as an object column;
@@ -941,9 +1002,18 @@ class TestUnits:
         assert dataset.units["m"] == u.cm
         np.testing.assert_allclose(dataset.gdn("m"), np.arange(10) * 100)
 
-    def test_constructor_non_convertible_quantity_column_raises(self):
+        # a mixed column converts to the declared unit
+        df = pd.DataFrame({"m": [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8})
+        dataset = Dataset(df, units={"m": u.g})
+        np.testing.assert_allclose(dataset.gdn("m"), [1000, 2000] + [3000] * 8)
+
+    def test_constructor_mixed_quantity_column_undeclared_raises(self):
+        df = pd.DataFrame({"m": [1 * u.kg, 2000 * u.g] + [3 * u.kg] * 8})
+        with pytest.raises(ValueError, match="different units \\(kg, g\\)"):
+            Dataset(df)
+
         df = pd.DataFrame({"m": [1 * u.kg, 2 * u.s, 3 * u.kg]})
-        with pytest.raises(ValueError, match="non-convertible units"):
+        with pytest.raises(ValueError, match="different units"):
             Dataset(df)
 
 
