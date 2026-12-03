@@ -1156,6 +1156,22 @@ def _pop_overridden_color(kwargs: dict[str, Any]) -> None:
         kwargs.pop("color")
 
 
+def _per_point_err(err: Any, n: int) -> list[Any]:
+    """Per-point error bars for one ax.errorbar call per point: an asymmetric
+    (2, N) array (matplotlib's convention) becomes a (2, 1) array per point,
+    a 1D array its scalar entry, None a per-point None."""
+    if err is None:
+        return [None] * n
+    err = np.asarray(err)
+    if err.ndim == 2:
+        if err.shape[0] != 2:
+            raise ValueError(
+                f"error bars must be a scalar, a 1D or a (2, N) array, got shape {err.shape}"
+            )
+        return [err[:, i : i + 1] for i in range(n)]
+    return [err[i] for i in range(n)]
+
+
 def _errorbar_colored(
     ax: matplotlib.axes.Axes,
     x: np.ndarray,
@@ -1167,11 +1183,12 @@ def _errorbar_colored(
     kwargs: dict[str, Any],
 ) -> None:
     """One ax.errorbar call per point in its own color; a missing xerr or
-    yerr becomes a per-point None."""
-    xerr = [None] * len(x) if xerr is None else xerr
-    yerr = [None] * len(y) if yerr is None else yerr
+    yerr becomes a per-point None, an asymmetric (2, N) array per-point
+    [lower, upper] bars."""
+    xerr_each = _per_point_err(xerr, len(x))
+    yerr_each = _per_point_err(yerr, len(y))
     for i in range(len(x)):  # pylint: disable-next=consider-using-enumerate
-        ax.errorbar(x[i], y[i], xerr=xerr[i], yerr=yerr[i], color=colors[i], **kwargs)
+        ax.errorbar(x[i], y[i], xerr=xerr_each[i], yerr=yerr_each[i], color=colors[i], **kwargs)
 
 
 def plot_errorbar(

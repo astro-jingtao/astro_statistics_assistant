@@ -27,6 +27,9 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   now gives the Normalize of the named matplotlib scale over
   `[vmin, vmax]` (the `c` extrema by default), as `plot_scatter` does
   through matplotlib; an unknown name raises ValueError.
+- Asymmetric error bars in the (2, N) convention raised ValueError in
+  the color-coded paths (`plot_errorbar(c=...)`, `plot_scatter(z=...)`)
+  while the plain path accepted them; all paths now accept (2, N).
 - `plot_trend(fbetween_bad_policy="zero")` drew the band on a stale or
   missing x array when no y error bars were drawn; the band now always
   spans the bin centers of the trend.

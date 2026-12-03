@@ -55,6 +55,15 @@ def make_xy(n=500, seed=0, noise=0.3):
     return x, y
 
 
+def _bar_segments(container):
+    """The segments of the first error-bar LineCollection in an ErrorbarContainer."""
+    for item in container:
+        for part in item if isinstance(item, (tuple, list)) else [item]:
+            if hasattr(part, "get_segments"):
+                return part.get_segments()
+    raise AssertionError("no error bar collection in the container")
+
+
 class TestXY2IJImshow:
     def test_lower_origin(self):
         # 10 rows, 20 cols over extent [0, 20] x [0, 10]
@@ -402,6 +411,14 @@ class TestPlotScatter:
         plot_scatter(x, y, xerr=xerr, yerr=yerr, ax=ax)
         assert len(ax.containers) >= 1
 
+    def test_asymmetric_errors_with_z(self, ax):
+        # the colored error bars accept the (2, N) convention as well
+        x, y = make_xy(n=20, seed=21)
+        z = np.linspace(0, 1, 20)
+        xerr = np.vstack([np.full(20, 0.1), np.full(20, 0.2)])
+        plot_scatter(x, y, z=z, xerr=xerr, ax=ax)
+        assert len(ax.containers) == 20  # one errorbar per point
+
     def test_jitter_and_line(self, ax):
         x, y = make_xy(n=100)
         plot_scatter(x, y, x_jitter=("fixed", 0.05), linestyle="--", ax=ax)
@@ -515,6 +532,21 @@ class TestPlotErrorbar:
         x = np.linspace(0.1, 1, 20)
         with pytest.raises(ValueError, match="Invalid norm str name"):
             plot_errorbar(x, 2 * x, c=x, norm="nope", ax=ax)
+
+    def test_asymmetric_xerr_with_c(self, ax):
+        # the (2, N) convention of the plain ax.errorbar path also works
+        # with the per-point colored path
+        x = np.arange(5.0)
+        low, up = np.full(5, 0.1), np.full(5, 0.2)
+        plot_errorbar(x, np.zeros(5), c=x, xerr=np.vstack([low, up]), ax=ax)
+        assert len(ax.containers) == 5
+        (segments,) = _bar_segments(ax.containers[2])
+        np.testing.assert_allclose(segments, [[1.9, 0.0], [2.2, 0.0]])
+
+    def test_bad_xerr_shape_with_c(self, ax):
+        x = np.arange(5.0)
+        with pytest.raises(ValueError, match=r"\(2, N\) array"):
+            plot_errorbar(x, np.zeros(5), c=x, xerr=np.ones((5, 2)), ax=ax)
 
 
 class TestPlotVolcano:
