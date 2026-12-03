@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import matplotlib.axes
 import matplotlib.cm
@@ -12,7 +12,6 @@ import matplotlib.container
 import matplotlib.contour
 import matplotlib.figure
 import matplotlib.pyplot as plt
-from matplotlib.scale import scale_factory
 import numpy as np
 from scipy.stats import gaussian_kde
 from sklearn.metrics import confusion_matrix
@@ -22,7 +21,7 @@ from asa.Bcorner import corner, hist2d, quantile
 from asa.binning_methods import bin_1d, bin_2d
 from asa.correlation_methods import get_correlation_coefficients
 from asa.loess2d import loess_2d_map
-from asa.plot_methods.plot_utils import ColorCycler, Jitter, jitter_data, prepare_data
+from asa.plot_methods.plot_utils import ColorCycler, Jitter, jitter_data, prepare_data, resolve_cmap
 from asa.utils import auto_set_range, flag_bad, set_default_kwargs
 
 TREND_QUANTILE_ALIASES = ["q", "quantile", "percentile"]
@@ -30,6 +29,53 @@ TREND_STD_ALIASES = ["s", "sigma", "std"]
 TREND_IQR_ALIASES = ["iqr", "interquartile"]
 TREND_STD_MEAN_ALIASES = ["std_mean"]
 TREMD_STD_MEDIAN_ALIASES = ["std_median"]
+
+# canonical interval method -> (accepted aliases, default args)
+_TREND_INTERVAL_METHODS: dict[str, tuple[list[str], Any]] = {
+    "quantile": (TREND_QUANTILE_ALIASES, (0.16, 0.84)),
+    "std": (TREND_STD_ALIASES, 1),
+    "iqr": (TREND_IQR_ALIASES, (0.25, 0.75, 1.5)),
+    "std_mean": (TREND_STD_MEAN_ALIASES, 1),
+    "std_median": (TREMD_STD_MEDIAN_ALIASES, 1),
+}
+_TREND_INTERVAL_BY_ALIAS = {
+    alias: (name, default)
+    for name, (aliases, default) in _TREND_INTERVAL_METHODS.items()
+    for alias in aliases
+}
+
+
+class _TrendBins(NamedTuple):
+    """The binned data of one plot_trend call."""
+
+    x_edges: np.ndarray
+    x_bin: np.ndarray
+    y_bin: np.ndarray | None
+    statistic: dict[str, np.ndarray]
+    color: Any
+
+
+def _trend_x_statistic(x_method: str) -> list[str] | None:
+    """bin_1d x-statistic keys for x_method ('center' bins, or the per-bin
+    mean / median)."""
+    x_statistic = {"center": None, "median": ["median"], "mean": ["mean"]}.get(x_method)
+    if x_statistic is None and x_method != "center":
+        raise ValueError(f"x_method {x_method} is not supported")
+    return x_statistic
+
+
+def _trend_y_statistic(y_method: str | None, yerr_method: str | None) -> list[str]:
+    """bin_1d y-statistic keys for y_method (none when y_method is None,
+    which is incompatible with a std-based yerr_method)."""
+    if y_method is None:
+        if yerr_method in TREND_STD_ALIASES:
+            raise ValueError("yerr_method is set as sigma, but y_method is None")
+        return []
+    y_statistic = {"median": ["median"], "mean": ["mean"]}.get(y_method)
+    if y_statistic is None:
+        raise ValueError(f"y_method {y_method} is not supported")
+    return y_statistic
+
 
 trend_color_cycle = ColorCycler()
 
@@ -158,36 +204,13 @@ def plot_trend(
     if color is None:
         color = trend_color_cycle.next(ax=ax)
 
-    if x_method == "center":
-        x_statistic = None
-    elif x_method == "median":
-        x_statistic = ["median"]
-    elif x_method == "mean":
-        x_statistic = ["mean"]
-    else:
-        raise ValueError(f"x_method {x_method} is not supported")
-
-    y_statistic: list[str] | None
-    if y_method is None:
-        if yerr_method in TREND_STD_ALIASES:
-            raise ValueError("yerr_method is set as sigma, but y_method is None")
-        y_statistic = []
-    elif y_method == "median":
-        y_statistic = ["median"]
-    elif y_method == "mean":
-        y_statistic = ["mean"]
-    else:
-        raise ValueError(f"y_method {y_method} is not supported")
-
+    x_statistic = _trend_x_statistic(x_method)
+    y_statistic_keys = _trend_y_statistic(y_method, yerr_method)
     y_statistic_err, yerr_args = _trend_get_y_statistic(yerr_method, yerr_args)
     y_statistic_fbetween, fbetween_args = _trend_get_y_statistic(fbetween_method, fbetween_args)
 
-    y_statistic = y_statistic + y_statistic_err + y_statistic_fbetween
-
-    if len(y_statistic) == 0:
-        y_statistic = None
-    else:
-        y_statistic = list(set(y_statistic))
+    y_statistic: list[str] | None = y_statistic_keys + y_statistic_err + y_statistic_fbetween
+    y_statistic = list(set(y_statistic)) if y_statistic else None
 
     range = auto_set_range(x, _range=range, auto_p=auto_p)
 
@@ -203,24 +226,14 @@ def plot_trend(
         min_data=N_min,
     )
 
-    if x_method == "center":
-        x_bin = x_center
-    else:
-        x_bin = statistic[f"x_{x_method}"]
-
-    if y_method is None:
-        y_bin = None
-    else:
-        y_bin = statistic[f"y_{y_method}"]
+    x_bin = x_center if x_method == "center" else statistic[f"x_{x_method}"]
+    y_bin = None if y_method is None else statistic[f"y_{y_method}"]
+    bins_ = _TrendBins(x_edges, x_bin, y_bin, statistic, color)
 
     if is_x_interval:
         return _trend_interval(
             ax,
-            x_edges,
-            x_bin,
-            y_bin,
-            statistic,
-            color=color,
+            bins_,
             plot_kwargs=plot_kwargs,
             yerr_method=yerr_method,
             yerr_args=yerr_args,
@@ -230,123 +243,143 @@ def plot_trend(
             fbetween_kwargs=fbetween_kwargs,
         )
 
-    if y_bin is not None:
-        plot_kwargs = set_default_kwargs(plot_kwargs, color=color)
+    _trend_line(
+        ax,
+        bins_,
+        plot_kwargs=plot_kwargs,
+        yerr_method=yerr_method,
+        yerr_args=yerr_args,
+        errorbar_kwargs=errorbar_kwargs,
+    )
+    _trend_band(
+        ax,
+        bins_,
+        fbetween_method=fbetween_method,
+        fbetween_args=fbetween_args,
+        fbetween_kwargs=fbetween_kwargs,
+        fbetween_bad_policy=fbetween_bad_policy,
+    )
+    return None
 
-        _x_bin, _y_bin = prepare_data(x_bin, y_bin, arg_names=["x_bin", "y_bin"])
 
+def _trend_line(
+    ax: matplotlib.axes.Axes,
+    bins: _TrendBins,
+    *,
+    plot_kwargs: dict[str, Any] | None,
+    yerr_method: str | None,
+    yerr_args: Any,
+    errorbar_kwargs: dict[str, Any] | None,
+) -> None:
+    """Draw the per-bin trend line (when y_bin exists) and its y error bars;
+    without y_bin the error bars hang on the interval midpoints."""
+    if bins.y_bin is not None:
+        plot_kwargs = set_default_kwargs(plot_kwargs, color=bins.color)
+        _x_bin, _y_bin = prepare_data(bins.x_bin, bins.y_bin, arg_names=["x_bin", "y_bin"])
         ax.plot(_x_bin, _y_bin, **plot_kwargs)
 
     if yerr_method is not None:
-        errorbar_kwargs = set_default_kwargs(errorbar_kwargs, color=color, linestyle="")
+        errorbar_kwargs = set_default_kwargs(errorbar_kwargs, color=bins.color, linestyle="")
 
-        yerr_low, yerr_up = _trend_get_lower_upper(y_bin, yerr_method, yerr_args, statistic)
-        if y_bin is None:
-            _y_bin = (yerr_low + yerr_up) / 2  # a fake value
-        else:
-            _y_bin = y_bin
-
+        yerr_low, yerr_up = _trend_get_lower_upper(
+            bins.y_bin, yerr_method, yerr_args, bins.statistic
+        )
+        # a fake value when there is no trend line
+        _y_bin = (yerr_low + yerr_up) / 2 if bins.y_bin is None else bins.y_bin
         yerr = (_y_bin - yerr_low, yerr_up - _y_bin)
 
         _x_bin, _y_bin, _yerr = prepare_data(
-            x_bin, _y_bin, yerr, arg_names=["x_bin", "_y_bin", "yerr"], to_transpose=[2]
+            bins.x_bin, _y_bin, yerr, arg_names=["x_bin", "_y_bin", "yerr"], to_transpose=[2]
         )
-
         ax.errorbar(_x_bin, _y_bin, yerr=_yerr, **errorbar_kwargs)
 
-    if fbetween_method is not None:
-        fbetween_kwargs = set_default_kwargs(fbetween_kwargs, color=color, alpha=0.2)
 
-        fbetween = _trend_get_lower_upper(y_bin, fbetween_method, fbetween_args, statistic)
-        _fbt_low, _fbt_up = fbetween
+def _trend_band(
+    ax: matplotlib.axes.Axes,
+    bins: _TrendBins,
+    *,
+    fbetween_method: str | None,
+    fbetween_args: Any,
+    fbetween_kwargs: dict[str, Any] | None,
+    fbetween_bad_policy: str,
+) -> None:
+    """Draw the filled band between the fbetween bounds, treating bins with
+    bad bounds as fbetween_bad_policy says: 'omit' hands them to fill_between
+    as they are, 'skip' drops them, 'zero' sets them to zero."""
+    if fbetween_method is None:
+        return
 
-        if fbetween_bad_policy == "omit":
-            _x_bin = x_bin
-        elif fbetween_bad_policy == "skip":
-            _x_bin, _fbt_low, _fbt_up = prepare_data(
-                x_bin, _fbt_low, _fbt_up, arg_names=["x_bin", "_fbt_low", "_fbt_up"]
-            )
-        elif fbetween_bad_policy == "zero":
-            is_bad = flag_bad(_fbt_low) | flag_bad(_fbt_up)
-            _fbt_low[is_bad] = 0
-            _fbt_up[is_bad] = 0
-        else:
-            raise ValueError(f"{fbetween_bad_policy} is not supported")
+    fbetween_kwargs = set_default_kwargs(fbetween_kwargs, color=bins.color, alpha=0.2)
+    _fbt_low, _fbt_up = _trend_get_lower_upper(
+        bins.y_bin, fbetween_method, fbetween_args, bins.statistic
+    )
 
-        ax.fill_between(_x_bin, _fbt_low, _fbt_up, **fbetween_kwargs)
-    return None
+    if fbetween_bad_policy == "omit":
+        _x_bin = bins.x_bin
+    elif fbetween_bad_policy == "skip":
+        _x_bin, _fbt_low, _fbt_up = prepare_data(
+            bins.x_bin, _fbt_low, _fbt_up, arg_names=["x_bin", "_fbt_low", "_fbt_up"]
+        )
+    elif fbetween_bad_policy == "zero":
+        is_bad = flag_bad(_fbt_low) | flag_bad(_fbt_up)
+        _fbt_low[is_bad] = 0
+        _fbt_up[is_bad] = 0
+        _x_bin = bins.x_bin
+    else:
+        raise ValueError(f"{fbetween_bad_policy} is not supported")
+
+    ax.fill_between(_x_bin, _fbt_low, _fbt_up, **fbetween_kwargs)
+
+
+def _trend_method_name(method: str) -> str:
+    """Canonical name of a trend interval method alias; ValueError for an
+    unsupported name."""
+    try:
+        return _TREND_INTERVAL_BY_ALIAS[method][0]
+    except KeyError:
+        raise ValueError(f"{method} is not supported") from None
 
 
 def _trend_get_y_statistic(method: str | None, args: Any) -> tuple[list[str], Any]:
     """Translate a trend interval method name (quantile/std/iqr/std_mean/std_median aliases) and its args into the list of `bin_1d` y-statistic keys, filling in default args when `args` is None; return (y_statistic, args)."""
-    y_statistic: list[str] = []
-
     if method is None:
-        return y_statistic, args
+        return [], args
 
-    if method in TREND_QUANTILE_ALIASES:
-        if args is None:
-            args = (0.16, 0.84)
+    name = _trend_method_name(method)
+    args = _TREND_INTERVAL_BY_ALIAS[method][1] if args is None else args
+    if name == "quantile":
         q_low, q_up = args
-        y_statistic += [f"q:{q_low}", f"q:{q_up}"]
-    elif method in TREND_STD_ALIASES:
-        if args is None:
-            args = 1
-        y_statistic += ["std"]
-    elif method in TREND_IQR_ALIASES:
-        if args is None:
-            args = (0.25, 0.75, 1.5)
+        return [f"q:{q_low}", f"q:{q_up}"], args
+    if name == "iqr":
         q_low, q_up, _ = args
-        y_statistic += [f"q:{q_low}", f"q:{q_up}"]
-    elif method in TREND_STD_MEAN_ALIASES:
-        if args is None:
-            args = 1
-        y_statistic += ["std_mean"]
-    elif method in TREMD_STD_MEDIAN_ALIASES:
-        if args is None:
-            args = 1
-        y_statistic += ["std_median"]
-    else:
-        raise ValueError(f"{method} is not supported")
-
-    return y_statistic, args
+        return [f"q:{q_low}", f"q:{q_up}"], args
+    return [name], args
 
 
 def _trend_get_lower_upper(
-    y_bin: Any, method: str | None, args: Any, statistic: dict[str, np.ndarray]
+    y_bin: Any, method: str, args: Any, statistic: dict[str, np.ndarray]
 ) -> tuple[Any, Any]:
     """Return per-bin (lower, upper) interval bounds from the binned `statistic` dict: quantiles directly, std/std_mean/std_median as y_bin +/- args * std, and iqr as the q_low/q_up quantile fences extended by m * IQR."""
 
     # y_bin is needed for TREND_STD_ALIASES, TREND_STD_MEAN_ALIASES, and TREMD_STD_MEDIAN_ALIASES
-
-    if method in TREND_QUANTILE_ALIASES:
+    name = _trend_method_name(method)
+    if name == "quantile":
         q_low, q_up = args
         return statistic[f"y_q:{q_low}"], statistic[f"y_q:{q_up}"]
-    if method in TREND_STD_ALIASES:
-        _d = args * statistic["y_std"]
-        return y_bin - _d, y_bin + _d
-    if method in TREND_IQR_ALIASES:
+    if name == "iqr":
         q_low, q_up, m = args
         _low, _up = statistic[f"y_q:{q_low}"], statistic[f"y_q:{q_up}"]
         iqr = _up - _low
         return _low - m * iqr, _up + m * iqr
-    if method in TREND_STD_MEAN_ALIASES:
-        _d = args * statistic["y_std_mean"]
-        return y_bin - _d, y_bin + _d
-    if method in TREMD_STD_MEDIAN_ALIASES:
-        _d = args * statistic["y_std_median"]
-        return y_bin - _d, y_bin + _d
-    raise ValueError(f"{method} is not supported")
+    # std, std_mean, std_median
+    _d = args * statistic[f"y_{name}"]
+    return y_bin - _d, y_bin + _d
 
 
 def _trend_interval(
     ax: matplotlib.axes.Axes,
-    x_edges: np.ndarray,
-    x_bin: np.ndarray | None,
-    y_bin: np.ndarray | None,
-    statistic: dict[str, np.ndarray],
+    bins: _TrendBins,
     *,
-    color: Any,
     plot_kwargs: dict[str, Any] | None,
     yerr_method: str | None,
     yerr_args: Any,
@@ -356,75 +389,131 @@ def _trend_interval(
     fbetween_kwargs: dict[str, Any] | None,
 ) -> None:
     """Plot a trend as per-bin segments (`is_x_interval=True` mode of `plot_trend`): a horizontal line per x bin, per-bin x and y error bars, and a per-bin filled band between the fbetween bounds, skipping bins with bad values individually."""
-
-    if y_bin is not None:
-        plot_kwargs = set_default_kwargs(plot_kwargs, color=color)
-
-        for i, this_y in enumerate(y_bin):
-            if not (np.isnan(this_y) or np.isinf(this_y)):
-                x_min, x_max = x_edges[i : i + 2]
-                ax.plot([x_min, x_max], [this_y, this_y], **plot_kwargs)
-
+    _interval_segments(ax, bins, plot_kwargs)
     if yerr_method is not None:
-        if y_bin is not None:
-            yerr_low, yerr_up = _trend_get_lower_upper(y_bin, yerr_method, yerr_args, statistic)
+        _interval_errorbars(ax, bins, yerr_method, yerr_args, errorbar_kwargs)
+    if fbetween_method is not None:
+        _interval_bands(ax, bins, fbetween_method, fbetween_args, fbetween_kwargs)
 
-            if x_bin is None:
-                x_bin = (x_edges[:-1] + x_edges[1:]) / 2
-            xerr = (x_bin - x_edges[:-1], x_edges[1:] - x_bin)
-            yerr = (y_bin - yerr_low, yerr_up - y_bin)
 
-            errorbar_kwargs = set_default_kwargs(errorbar_kwargs, color=color, linestyle="")
+def _interval_segments(
+    ax: matplotlib.axes.Axes, bins: _TrendBins, plot_kwargs: dict[str, Any] | None
+) -> None:
+    """One horizontal segment per x bin at the trend value (bins with a bad
+    value are skipped)."""
+    if bins.y_bin is None:
+        return
+    plot_kwargs = set_default_kwargs(plot_kwargs, color=bins.color)
+    for i, this_y in enumerate(bins.y_bin):
+        if not flag_bad(this_y):
+            x_min, x_max = bins.x_edges[i : i + 2]
+            ax.plot([x_min, x_max], [this_y, this_y], **plot_kwargs)
 
-            for _i, (
+
+def _interval_errorbars(
+    ax: matplotlib.axes.Axes,
+    bins: _TrendBins,
+    yerr_method: str,
+    yerr_args: Any,
+    errorbar_kwargs: dict[str, Any] | None,
+) -> None:
+    """One error bar per bin spanning the bin in x and the yerr interval in
+    y (bins with any bad value are skipped); without a trend value nothing
+    is drawn and a warning is printed."""
+    if bins.y_bin is None:
+        print(
+            "Warning: if is_x_interval is True, y_method is required if yerr_method is set, but y_method is None, skip the yerr plot."
+        )
+        return
+
+    yerr_low, yerr_up = _trend_get_lower_upper(bins.y_bin, yerr_method, yerr_args, bins.statistic)
+    x_bin = bins.x_bin
+    xerr = (x_bin - bins.x_edges[:-1], bins.x_edges[1:] - x_bin)
+    yerr = (bins.y_bin - yerr_low, yerr_up - bins.y_bin)
+    errorbar_kwargs = set_default_kwargs(errorbar_kwargs, color=bins.color, linestyle="")
+
+    for this_x, this_y, this_xerr_low, this_xerr_up, this_yerr_low, this_yerr_up in zip(
+        x_bin, bins.y_bin, *xerr, *yerr
+    ):
+        this_values = np.asarray(
+            [this_x, this_y, this_xerr_low, this_xerr_up, this_yerr_low, this_yerr_up]
+        )
+        if not np.any(flag_bad(this_values)):
+            ax.errorbar(
                 this_x,
                 this_y,
-                this_xerr_low,
-                this_xerr_up,
-                this_yerr_low,
-                this_yerr_up,
-            ) in enumerate(zip(x_bin, y_bin, *xerr, *yerr)):
-                if ~np.any(
-                    flag_bad(
-                        cast(
-                            np.ndarray,
-                            [
-                                this_x,
-                                this_y,
-                                this_xerr_low,
-                                this_xerr_up,
-                                this_yerr_low,
-                                this_yerr_up,
-                            ],
-                        )
-                    )
-                ):
-                    # print(this_xerr_low, this_xerr_up)
-                    ax.errorbar(
-                        this_x,
-                        this_y,
-                        xerr=[[this_xerr_low], [this_xerr_up]],
-                        yerr=[[this_yerr_low], [this_yerr_up]],
-                        **errorbar_kwargs,
-                    )
-        else:
-            print(
-                "Warning: if is_x_interval is True, y_method is required if yerr_method is set, but y_method is None, skip the yerr plot."
+                xerr=[[this_xerr_low], [this_xerr_up]],
+                yerr=[[this_yerr_low], [this_yerr_up]],
+                **errorbar_kwargs,
             )
 
-    if fbetween_method is not None:
-        fbetween = _trend_get_lower_upper(y_bin, fbetween_method, fbetween_args, statistic)
-        _fbt_low, _fbt_up = fbetween
 
-        fbetween_kwargs = set_default_kwargs(fbetween_kwargs, color=color, alpha=0.2)
+def _interval_bands(
+    ax: matplotlib.axes.Axes,
+    bins: _TrendBins,
+    fbetween_method: str,
+    fbetween_args: Any,
+    fbetween_kwargs: dict[str, Any] | None,
+) -> None:
+    """One filled band per x bin between the fbetween bounds (bins with a
+    bad bound are skipped)."""
+    _fbt_low, _fbt_up = _trend_get_lower_upper(
+        bins.y_bin, fbetween_method, fbetween_args, bins.statistic
+    )
+    fbetween_kwargs = set_default_kwargs(fbetween_kwargs, color=bins.color, alpha=0.2)
 
-        for i, (this_low, this_up) in enumerate(zip(_fbt_low, _fbt_up)):
-            if not np.any(flag_bad(cast(np.ndarray, [this_low, this_up]))):
-                x_min, x_max = x_edges[i : i + 2]
-                ax.fill_between([x_min, x_max], this_low, this_up, **fbetween_kwargs)
+    for i, (this_low, this_up) in enumerate(zip(_fbt_low, _fbt_up)):
+        if not np.any(flag_bad(np.asarray([this_low, this_up]))):
+            x_min, x_max = bins.x_edges[i : i + 2]
+            ax.fill_between([x_min, x_max], this_low, this_up, **fbetween_kwargs)
 
 
 scatter_color_cycle = ColorCycler()
+
+
+def _scatter_color(kwargs: dict[str, Any], color: Any) -> Any:
+    """Resolve the 'c' alias of color (popped from kwargs): an explicit color
+    wins over c, with a notice."""
+    if "c" not in kwargs:
+        return color
+    if color is not None:
+        kwargs.pop("c")
+        print("Warning: both color and c are provided, c is ignored.")
+        return color
+    return kwargs.pop("c")
+
+
+def _scatter_z(
+    z: np.ndarray | None, x: np.ndarray, is_z_kde: bool
+) -> tuple[np.ndarray, bool, bool]:
+    """Return (z, has_z, is_z_kde): a missing z becomes ones (color-coding
+    only when a KDE is asked for); a provided z turns the KDE off with a
+    notice."""
+    if z is None:
+        return np.ones_like(x), is_z_kde, is_z_kde
+    if is_z_kde:
+        print("Warning: is_z_kde is ignored when z is provided")
+    return z, True, False
+
+
+def _in_range_mask(x: np.ndarray, y: np.ndarray, range: list) -> np.ndarray:
+    """Bool mask of the samples whose (x, y) lies inside range = [[x_min,
+    x_max], [y_min, y_max]]."""
+    return (x >= range[0][0]) & (x <= range[0][1]) & (y >= range[1][0]) & (y <= range[1][1])
+
+
+def _mask_samples(values: list, mask: np.ndarray) -> list[Any]:
+    """Apply a sample mask to every array of values (None kept): 1D arrays
+    along their axis, (2, N) error arrays along their columns (the plain
+    `arr[:, mask]` would not accept a 1D array)."""
+    return [None if v is None else (v.T[mask].T if v.ndim == 2 else v[mask]) for v in values]
+
+
+def _smooth_z(
+    z: np.ndarray, x: np.ndarray, y: np.ndarray, weights: np.ndarray, n_smooth: float
+) -> np.ndarray:
+    """LOESS-smooth the color values at the sample positions."""
+    return loess_2d_map(x, y, z, x, y, w=weights, n_nbr=n_smooth)
 
 
 def plot_scatter(
@@ -472,112 +561,70 @@ def plot_scatter(
         to_transpose=[4, 5],
     )
 
-    # TODO: auto alias handling?
-    if "c" in kwargs:
-        if color is not None:
-            kwargs.pop("c")
-            print("Warning: both color and c are provided, c is ignored.")
-        else:
-            color = kwargs.pop("c")
-
-    has_z = False
-    if z is None:
-        z = np.ones_like(x)
-        if is_z_kde:
-            has_z = True
-    else:
-        has_z = True
-        if is_z_kde:
-            is_z_kde = False
-            print("Warning: is_z_kde is ignored when z is provided")
-
-    if has_z and color is not None:
-        print("Warning: color is ignored when z is provided or is_z_kde is True")
-
-    if color is None:
-        color = scatter_color_cycle.next(ax=ax)
-
-    if weights is None:
-        weights = np.ones_like(x)
-
-    if (xerr is not None) or (yerr is not None):
-        has_err = True
-        errorbar_kwargs = set_default_kwargs(
-            errorbar_kwargs,
-            fmt="",
-            linestyle="",
-            cmap=kwargs.get("cmap"),
-            norm=kwargs.get("norm"),
-            alpha=kwargs.get("alpha"),
-            vmin=kwargs.get("vmin"),
-            vmax=kwargs.get("vmax"),
-        )
-    else:
-        has_err = False
-
-    if linestyle is not None:
-        has_line = True
-        line_kwargs = set_default_kwargs(line_kwargs)
-    else:
-        has_line = False
+    color = _scatter_color(kwargs, color)
 
     range = auto_set_range(x, y, _range=range, auto_p=auto_p)
+    x, y, weights, z, xerr, yerr = _mask_samples(
+        [x, y, weights, z, xerr, yerr], _in_range_mask(x, y, range)
+    )
 
-    x_range = range[0]
-    y_range = range[1]
+    z, has_z, is_z_kde = _scatter_z(z, x, is_z_kde)
+    if has_z and color is not None:
+        print("Warning: color is ignored when z is provided or is_z_kde is True")
+    color = scatter_color_cycle.next(ax=ax) if color is None else color
+    weights = np.ones_like(x) if weights is None else weights
 
-    is_in_range = (x >= x_range[0]) & (x <= x_range[1]) & (y >= y_range[0]) & (y <= y_range[1])
-
-    _x = x[is_in_range]
-    _y = y[is_in_range]
-    _weights = weights[is_in_range]
-
-    if has_err:
-        # can not use _xerr = xerr[:, is_in_range]
-        # because xerr can be a 1-D array
-        _xerr = xerr.T[is_in_range].T if xerr is not None else None
-        _yerr = yerr.T[is_in_range].T if yerr is not None else None
+    has_err = (xerr is not None) or (yerr is not None)
+    has_line = linestyle is not None
+    # the defaults only matter when the error bars / the line are drawn
+    errorbar_kwargs = set_default_kwargs(
+        errorbar_kwargs,
+        fmt="",
+        linestyle="",
+        cmap=kwargs.get("cmap"),
+        norm=kwargs.get("norm"),
+        alpha=kwargs.get("alpha"),
+        vmin=kwargs.get("vmin"),
+        vmax=kwargs.get("vmax"),
+    )
+    line_kwargs = set_default_kwargs(line_kwargs)
 
     if is_z_kde:
-        X = np.vstack([_x, _y])
-        _z = gaussian_kde(X, bw_method=kde_bw_method, weights=_weights)(X)
-    else:
-        _z = z[is_in_range]
+        X = np.vstack([x, y])
+        z = np.asarray(gaussian_kde(X, bw_method=kde_bw_method, weights=weights)(X))
 
-    _x = jitter_data(_x, x_jitter)
-    _y = jitter_data(_y, y_jitter)
+    x = jitter_data(x, x_jitter)
+    y = jitter_data(y, y_jitter)
 
     if has_z:
         if if_smooth_z:
-            _z = loess_2d_map(_x, _y, _z, _x, _y, w=_weights, n_nbr=n_smooth)
-        _color = None
+            z = _smooth_z(z, x, y, weights, n_smooth)
+        point_color = None
     else:
-        _z = None
-        _color = color
+        z = None
+        point_color = color
 
     if has_err:
         plot_errorbar(
-            _x,
-            _y,
-            c=_z,
-            xerr=_xerr,
-            yerr=_yerr,
+            x,
+            y,
+            c=z,
+            xerr=xerr,
+            yerr=yerr,
             ax=ax,
-            color=_color,
+            color=point_color,
             with_colorbar=False,
-            # cast: set to a dict whenever has_err is True
-            **cast(dict[str, Any], errorbar_kwargs),
+            **errorbar_kwargs,
         )
 
-    sc = ax.scatter(_x, _y, c=_z, label=label, color=_color, **kwargs)
+    sc = ax.scatter(x, y, c=z, label=label, color=point_color, **kwargs)
 
     if has_z and with_colorbar:
         plt.colorbar(sc, ax=ax)
 
     if has_line:
         # TODO: somehow derive the color from _z and cmap? if has_z
-        # cast: set to a dict whenever has_line is True
-        ax.plot(_x, _y, linestyle=linestyle, color=color, **cast(dict[str, Any], line_kwargs))
+        ax.plot(x, y, linestyle=linestyle, color=color, **line_kwargs)
 
 
 def plot_corner(
@@ -967,6 +1014,51 @@ def plot_heatmap(
     return cont
 
 
+def _sample_center(
+    weighted_stats: DescrStatsW,
+    x: np.ndarray,
+    y: np.ndarray,
+    *,
+    center_type: str,
+    weights: np.ndarray | None,
+) -> tuple[Any, Any]:
+    """The (x, y) center of the sample: the weighted mean or the weighted median."""
+    if center_type == "mean":
+        return weighted_stats.mean[0], weighted_stats.mean[1]
+    if center_type == "median":
+        # cast: scalar q is accepted by Bcorner.quantile at runtime
+        x_cen = quantile(x, q=cast(Any, 0.5), weights=weights)[0]
+        y_cen = quantile(y, q=cast(Any, 0.5), weights=weights)[0]
+        return x_cen, y_cen
+    raise ValueError("center_type must be one of mean or median")
+
+
+def _sample_error(
+    weighted_stats: DescrStatsW,
+    x: np.ndarray,
+    y: np.ndarray,
+    *,
+    error_type: str,
+    quantiles: list[float] | None,
+    weights: np.ndarray | None,
+    center: tuple[Any, Any],
+) -> tuple[Any, Any]:
+    """The (x, y) error bars of the sample: the weighted std, the std of the
+    mean, or the distances from the center to the weighted quantiles."""
+    if error_type == "std":
+        return weighted_stats.std[0], weighted_stats.std[1]
+    if error_type == "std_mean":
+        return weighted_stats.std_mean[0], weighted_stats.std_mean[1]
+    if error_type == "quantile":
+        if quantiles is None:
+            quantiles = [0.16, 0.84]
+        # cast: Bcorner.quantile returns ndarray for list q
+        x_quant = cast(np.ndarray, quantile(x, q=quantiles, weights=weights)).reshape(-1, 1)
+        y_quant = cast(np.ndarray, quantile(y, q=quantiles, weights=weights)).reshape(-1, 1)
+        return np.abs(x_quant - center[0]), np.abs(y_quant - center[1])
+    raise ValueError("error_type must be one of std, std_mean or quantile")
+
+
 def plot_sample_to_point(
     x: np.ndarray,
     y: np.ndarray,
@@ -1015,41 +1107,73 @@ def plot_sample_to_point(
 
     errorbar_kwargs = set_default_kwargs(errorbar_kwargs)
 
-    if center_type == "mean":
-        weighted_stats = DescrStatsW(np.c_[x, y], weights=weights, ddof=ddof)
-        x_cen = weighted_stats.mean[0]
-        y_cen = weighted_stats.mean[1]
-    elif center_type == "median":
-        # cast: scalar q is accepted by Bcorner.quantile at runtime
-        x_cen = quantile(x, q=cast(Any, 0.5), weights=weights)[0]
-        y_cen = quantile(y, q=cast(Any, 0.5), weights=weights)[0]
-    else:
-        raise ValueError("center_type must be one of mean or median")
+    weighted_stats = DescrStatsW(np.c_[x, y], weights=weights, ddof=ddof)
+    center = _sample_center(weighted_stats, x, y, center_type=center_type, weights=weights)
+    x_err, y_err = _sample_error(
+        weighted_stats,
+        x,
+        y,
+        error_type=error_type,
+        quantiles=quantiles,
+        weights=weights,
+        center=center,
+    )
 
-    if error_type == "std":
-        weighted_stats = DescrStatsW(np.c_[x, y], weights=weights, ddof=ddof)
-        x_err = weighted_stats.std[0]
-        y_err = weighted_stats.std[1]
-    elif error_type == "std_mean":
-        weighted_stats = DescrStatsW(np.c_[x, y], weights=weights, ddof=ddof)
-        x_err = weighted_stats.std_mean[0]
-        y_err = weighted_stats.std_mean[1]
-    elif error_type == "quantile":
-        if quantiles is None:
-            quantiles = [0.16, 0.84]
-        # cast: Bcorner.quantile returns ndarray for list q
-        x_quant = cast(np.ndarray, quantile(x, q=quantiles, weights=weights)).reshape(-1, 1)
-        y_quant = cast(np.ndarray, quantile(y, q=quantiles, weights=weights)).reshape(-1, 1)
-        x_err = np.abs(x_quant - x_cen)
-        y_err = np.abs(y_quant - y_cen)
-    else:
-        raise ValueError("error_type must be one of std, std_mean or quantile")
-
-    ax.errorbar(x_cen, y_cen, xerr=x_err, yerr=y_err, **errorbar_kwargs)
+    ax.errorbar(center[0], center[1], xerr=x_err, yerr=y_err, **errorbar_kwargs)
 
 
 # TODO: single err for all
 # TODO: different upper and lower err
+def _resolve_norm(
+    norm: Any, c: np.ndarray, vmin: float | None, vmax: float | None
+) -> matplotlib.colors.Normalize:
+    """Normalization mapping c to [0, 1]: None gives a linear Normalize
+    over [vmin, vmax] (default: the c extrema), a str names a matplotlib
+    scale and gives the matching Normalize over [vmin, vmax] (built the way
+    ScalarMappable builds it), anything else is taken as the Normalize object."""
+    vmin = c.min() if vmin is None else vmin
+    vmax = c.max() if vmax is None else vmax
+    if norm is None:
+        return plt.Normalize(vmin=vmin, vmax=vmax)
+    if isinstance(norm, str):
+        # ScalarMappable validates the scale name and builds its Normalize
+        # (cast: matplotlib types norm as Normalize | None but accepts a str)
+        scale_norm = plt.cm.ScalarMappable(norm=cast(Any, norm)).norm
+        scale_norm.vmin = vmin
+        scale_norm.vmax = vmax
+        return scale_norm
+    return cast(matplotlib.colors.Normalize, norm)
+
+
+def _pop_overridden_color(kwargs: dict[str, Any]) -> None:
+    """Drop a 'color' entry from kwargs (with a notice when it was set): the
+    c-based color coding wins."""
+    if "color" in kwargs:
+        if kwargs["color"] is not None:
+            print(
+                "Warning: color is provided in kwargs, but it will be overridden by the color coding based on 'c'."
+            )
+        kwargs.pop("color")
+
+
+def _errorbar_colored(
+    ax: matplotlib.axes.Axes,
+    x: np.ndarray,
+    y: np.ndarray,
+    *,
+    xerr: Any,
+    yerr: Any,
+    colors: np.ndarray,
+    kwargs: dict[str, Any],
+) -> None:
+    """One ax.errorbar call per point in its own color; a missing xerr or
+    yerr becomes a per-point None."""
+    xerr = [None] * len(x) if xerr is None else xerr
+    yerr = [None] * len(y) if yerr is None else yerr
+    for i in range(len(x)):  # pylint: disable-next=consider-using-enumerate
+        ax.errorbar(x[i], y[i], xerr=xerr[i], yerr=yerr[i], color=colors[i], **kwargs)
+
+
 def plot_errorbar(
     x: np.ndarray,
     y: np.ndarray,
@@ -1093,7 +1217,8 @@ def plot_errorbar(
         `plt.rcParams['image.cmap']`.
     norm : Normalize or str, optional
         The normalization mapping `c` to [0, 1]; a string names a matplotlib
-        scale; default is a linear `plt.Normalize(vmin, vmax)`.
+        scale and gives the matching Normalize over [vmin, vmax] (for example
+        'log'); default is a linear `plt.Normalize(vmin, vmax)`.
     with_colorbar : bool, optional
         Whether to display a colorbar next to the plot. Default is False.
     **kwargs : dict
@@ -1116,44 +1241,15 @@ def plot_errorbar(
         return ax.errorbar(x, y, xerr=xerr, yerr=yerr, **kwargs)
     c = np.asarray(c)
 
-    # Create a colormap object
-    if cmap is None:
-        # get default colormap from rcParams
-        cmap = plt.rcParams["image.cmap"]
+    cmap = resolve_cmap(cmap)
+    c_norm = _resolve_norm(norm, c, vmin, vmax)
+    colors = cmap(c_norm(c))
 
-    if isinstance(cmap, str):
-        cmap = plt.colormaps.get_cmap(cmap)
-
-    if vmin is None:
-        vmin = c.min()
-    if vmax is None:
-        vmax = c.max()
-
-    if norm is None:
-        norm = plt.Normalize(vmin=vmin, vmax=vmax)
-    elif isinstance(norm, str):
-        norm = scale_factory(norm, c, vmin=vmin, vmax=vmax)
-
-    colors = cmap(norm(c))
-
-    if "color" in kwargs:
-        if kwargs["color"] is not None:
-            print(
-                "Warning: color is provided in kwargs, but it will be overridden by the color coding based on 'c'."
-            )
-        kwargs.pop("color")
-
-    # Plotting with error bars and color coding
-    if xerr is None:
-        xerr = [None] * len(x)
-    if yerr is None:
-        yerr = [None] * len(y)
-
-    for i in range(len(x)):  # pylint: disable=consider-using-enumerate
-        ax.errorbar(x[i], y[i], xerr=xerr[i], yerr=yerr[i], color=colors[i], **kwargs)
+    _pop_overridden_color(kwargs)
+    _errorbar_colored(ax, x, y, xerr=xerr, yerr=yerr, colors=colors, kwargs=kwargs)
 
     # Create a ScalarMappable and an axes-level colorbar
-    sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=c_norm)
 
     if with_colorbar:
         plt.colorbar(sm, ax=ax)

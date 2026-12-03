@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from asa.binning_methods import bin_1d, get_epdf
-from asa.plot_methods.plot_utils import prepare_data
+from asa.plot_methods.plot_utils import prepare_data, resolve_cmap
 
 
 def plot_hist(
@@ -148,12 +148,7 @@ def plot_hist(
 
         # Create normalization and colormap
         norm = _mcolors.Normalize(vmin=_vmin, vmax=_vmax)
-        if isinstance(cmap, str) or cmap is None:
-            # matplotlib.cm.get_cmap is removed in matplotlib >= 3.9
-            cmap_name = cmap if cmap is not None else plt.rcParams["image.cmap"]
-            _cmap = plt.colormaps.get_cmap(cmap_name)
-        else:
-            _cmap = cmap
+        _cmap = resolve_cmap(cmap)
 
         # Map z values to colors
         mapped_colors = _cmap(norm(z_val))

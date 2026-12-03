@@ -254,6 +254,12 @@ class TestBin1dMore:
         assert "quantile bins have non-unique values" in capsys.readouterr().out
         assert len(edges) == 11
 
+    def test_quantile_bins_string_rejected(self):
+        # a numpy bin-name string is not a quantile spec
+        x = np.linspace(0, 1, 50)
+        with pytest.raises(TypeError, match="bins must be an int or an array of quantiles"):
+            bin_1d(x, x, bins="auto", quantile=True)
+
 
 class TestGetEpdfFunc:
     def test_return_data(self):

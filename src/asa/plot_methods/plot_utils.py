@@ -59,6 +59,24 @@ def xy2ij_imshow(
     return int(np.squeeze(i)), int(np.squeeze(j))
 
 
+def _space_list(spaces: float | list[float] | None, n_gaps: int) -> list[float]:
+    """Per-gap spacing from one value or a per-gap list; the default is 0.2
+    for every gap."""
+    if spaces is None:
+        return [0.2] * n_gaps
+    if isinstance(spaces, (float, int)):
+        return [spaces] * n_gaps
+    return list(spaces)
+
+
+def _interleave(panels: list, spaces: list[float]) -> list:
+    """GridSpec ratios with a spacer after every panel except the last."""
+    ratios: list = []
+    for panel, space in zip(panels[:-1], spaces):
+        ratios += [panel, space]
+    return [*ratios, panels[-1]]
+
+
 def get_subplots(
     nrows: int,
     ncols: int,
@@ -109,29 +127,8 @@ def get_subplots(
     axes : numpy.ndarray
         The axes objects; squeezed if `squeeze` is True.
     """
-    if wspaces is None:
-        wspaces = [0.2] * (ncols - 1)
-    elif isinstance(wspaces, (float, int)):
-        wspaces = [wspaces] * (ncols - 1)
-    if hspaces is None:
-        hspaces = [0.2] * (nrows - 1)
-    elif isinstance(hspaces, (float, int)):
-        hspaces = [hspaces] * (nrows - 1)
-
-    if width_ratios is None:
-        width_ratios = [1] * ncols
-    if height_ratios is None:
-        height_ratios = [1] * nrows
-
-    gs_width_ratios = []
-    for panel, space in zip(width_ratios[:-1], wspaces):
-        gs_width_ratios += [panel, space]
-    gs_width_ratios.append(width_ratios[-1])
-
-    gs_height_ratios = []
-    for panel, space in zip(height_ratios[:-1], hspaces):
-        gs_height_ratios += [panel, space]
-    gs_height_ratios.append(height_ratios[-1])
+    width_ratios = width_ratios if width_ratios is not None else [1] * ncols
+    height_ratios = height_ratios if height_ratios is not None else [1] * nrows
 
     gs = gridspec.GridSpec(
         nrows * 2 - 1,
@@ -142,8 +139,8 @@ def get_subplots(
         top=top,
         wspace=0,
         hspace=0,
-        width_ratios=gs_width_ratios,
-        height_ratios=gs_height_ratios,
+        width_ratios=_interleave(width_ratios, _space_list(wspaces, ncols - 1)),
+        height_ratios=_interleave(height_ratios, _space_list(hspaces, nrows - 1)),
     )
     fig = plt.figure(**fig_kwargs)
 
@@ -152,9 +149,7 @@ def get_subplots(
         for j in range(ncols):
             axes[i, j] = fig.add_subplot(gs[2 * i, 2 * j])
 
-    if squeeze:
-        return fig, np.squeeze(axes)
-    return fig, axes
+    return fig, np.squeeze(axes) if squeeze else axes
 
 
 def split_ax(
@@ -365,6 +360,14 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
         else:
             raise ValueError(f"Invalid jitter type: {jitter[0]}")
     return jitter.jitter(x)
+
+
+def resolve_cmap(cmap: Any) -> matplotlib.colors.Colormap:
+    """Return the Colormap named by cmap, the rcParams default colormap
+    when cmap is None, or cmap itself when it already is a Colormap."""
+    if cmap is None:
+        cmap = plt.rcParams["image.cmap"]
+    return plt.colormaps.get_cmap(cmap) if isinstance(cmap, str) else cmap
 
 
 def prepare_data(

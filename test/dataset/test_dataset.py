@@ -261,91 +261,92 @@ class TestDataset:
         dataset.update_units({"x": u.cm})
         assert dataset.get_unit_by_name("x") == u.cm
 
-    def test_add_col(self):
-
-        # scaler
-        dataset, x, y, z = gen_dataset()
+    def test_add_col_scalar(self):
+        dataset, _x, _y, _z = gen_dataset()
         dataset.add_col(5, "t")
         assert np.all(dataset["t"] == 5)
 
-        # scaler - with unit
-        dataset, x, y, z = gen_dataset()
+        # with unit
+        dataset, _x, _y, _z = gen_dataset()
         dataset.update_units({"t": u.cm, "u": u.m})
         dataset.add_col(5 * u.m, "t")
         assert np.all(dataset["t"] == 500)
         dataset.add_col(5 * u.m, "u")
         assert np.all(dataset["u"] == 5)
 
-        # 1D array
-        dataset, x, y, z = gen_dataset()
+    def test_add_col_1d(self):
+        # ndarray
+        dataset, x, _y, _z = gen_dataset()
         dataset.add_col(x * 2, "t")
         assert np.array_equal(dataset["t"], x * 2)
 
-        # 1D array - list or tuple
-        dataset, x, y, z = gen_dataset()
+        # list
+        dataset, x, _y, _z = gen_dataset()
         dataset.add_col(list(x * 2), "t")
         assert np.array_equal(dataset["t"], x * 2)
 
-        # 1D array - with unit
-        dataset, x, y, z = gen_dataset()
+        # with unit
+        dataset, x, _y, _z = gen_dataset()
         dataset.update_units({"t": u.cm, "u": u.m})
         dataset.add_col(x * 2 * u.km, "t")
         assert np.array_equal(dataset["t"], x * 2 * 1000 * 100)
         dataset.add_col(x * 2 * u.cm, "u")
         assert np.array_equal(dataset["u"], x * 2 / 100)
 
+    def test_add_col_2d(self):
         # 2D array
-        dataset, x, y, z = gen_dataset()
+        dataset, x, y, _z = gen_dataset()
         dataset.add_col(np.c_[x * 2, y * 3], ["t", "u"])
         assert np.array_equal(dataset["t"], x * 2)
         assert np.array_equal(dataset["u"], y * 3)
 
-        # list or tuple of scaler or 1D array
-        dataset, x, y, z = gen_dataset()
+        # list of scalars or 1D arrays
+        dataset, x, y, _z = gen_dataset()
         dataset.add_col([x * 2, y * 3], ["t", "u"])
         assert np.array_equal(dataset["t"], x * 2)
         assert np.array_equal(dataset["u"], y * 3)
 
-        # raise: names already exist
-        dataset, x, y, z = gen_dataset()
+    def test_add_col_errors(self):
+        # names already exist
+        dataset, x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match="x already exists"):
             dataset.add_col(x * 2, "x")
 
-        # raise: scaler for multiple columns
-        dataset, x, y, z = gen_dataset()
+        # scalar for multiple columns
+        dataset, _x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match="scalar if new_names"):
             dataset.add_col(5, ["t", "u"])
 
-        # raise: n_features not match - 1D array
-        dataset, x, y, z = gen_dataset()
+        # n_features not match - 1D array
+        dataset, x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match="1 columns, but 2 names"):
             dataset.add_col(x * 2, ["t", "u"])
 
-        # raise: n_features not match - 2D array
+        # n_features not match - 2D array
         dataset, x, y, z = gen_dataset()
         with pytest.raises(ValueError, match="3 columns, but 2 names"):
             dataset.add_col(np.c_[x * 2, y * 3, z * 4], ["t", "u"])
 
-        # raise: length not match - 1D array
-        dataset, x, y, z = gen_dataset()
+        # length not match - 1D array
+        dataset, x, _y, _z = gen_dataset()
         with pytest.raises(ValueError, match="9, but the dataset has 10"):
             dataset.add_col(x[:-1] * 2, "t")
 
-        # raise: length not match - 2D array
+        # length not match - 2D array
         dataset, x, y, z = gen_dataset()
         with pytest.raises(ValueError, match="9 rows, but the dataset has 10"):
             dataset.add_col(np.c_[x[:-1] * 2, y[:-1] * 3, z[:-1] * 4], ["t", "u", "v"])
 
-        # new key with a Quantity: the unit is registered automatically
-        dataset, x, y, z = gen_dataset()
+        # wrong dimension
+        dataset, _x, _y, _z = gen_dataset()
+        with pytest.raises(ValueError, match="Unexpected ndim of new_cols"):
+            dataset.add_col(np.ones((2, 3, 2)), "t")
+
+    def test_add_col_registers_quantity_unit(self):
+        dataset, x, _y, _z = gen_dataset()
         dataset.add_col(x * u.cm, "t")
         assert dataset.units["t"] == u.cm
         np.testing.assert_array_equal(dataset.gdn("t"), x)
-
-        # raise: wrong denmension
-        dataset, x, y, z = gen_dataset()
-        with pytest.raises(ValueError, match="Unexpected ndim of new_cols"):
-            dataset.add_col(np.ones((2, 3, 2)), "t")
 
     def test_short_name(self):
         dataset, _x, _y, _z = gen_dataset()

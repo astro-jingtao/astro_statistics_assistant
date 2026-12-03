@@ -152,11 +152,9 @@ class BasicDataset:
             values = col.to_numpy()
             if not _is_quantity_scalar_sequence(values):
                 continue
-            quantity = self._quantity_sequence_to_quantity(name, values)
-            values_out, unit = self._quantity_to_values_and_unit(name, quantity)
-            if unit is not None:
-                self.units[name] = unit
-            self.data[name] = values_out
+            self.data[name] = self._register_quantity_column(
+                self._quantity_sequence_to_quantity(name, values), name
+            )
 
     def _init_parameter(
         self, parameter: dict | list | None, parameter_name: str, names: list[str]
@@ -203,6 +201,19 @@ class BasicDataset:
         """Return True if key is a column name."""
         return key in self.data.columns
 
+    def _iloc_key(self, key: tuple) -> tuple[Any, Any]:
+        """Resolve a (rows, columns) tuple key to the iloc pair (shared
+        helper of __getitem__ and __setitem__; the column part may be a
+        column name or a list of names)."""
+        if len(key) != 2:
+            raise ValueError("key should be a tuple of length 2")
+        if is_string_or_list_of_string(key[0]):
+            raise ValueError("key[0] can not be string or list of string")
+        if is_string_or_list_of_string(key[1]):
+            k1_idx, k2 = key
+            return k1_idx, self._name_to_col_idx(k2)
+        return key
+
     def __getitem__(self, key: Any) -> pd.DataFrame | pd.Series:
         """
         Select data by column name or by positional index.
@@ -221,16 +232,7 @@ class BasicDataset:
         """
 
         if isinstance(key, tuple):
-            if len(key) != 2:
-                raise ValueError("key should be a tuple of length 2")
-            if is_string_or_list_of_string(key[0]):
-                raise ValueError("key[0] can not be string or list of string")
-            if is_string_or_list_of_string(key[1]):
-                k1_idx, k2 = key
-                k2_idx: int | list[int] = self._name_to_col_idx(k2)
-            else:
-                k1_idx, k2_idx = key
-            return self.data.iloc[k1_idx, k2_idx]
+            return self.data.iloc[self._iloc_key(key)]
         if is_string_or_list_of_string(key):
             return self.data.iloc[:, self._name_to_col_idx(key)]
         return self.data.iloc[key]
@@ -307,6 +309,25 @@ class BasicDataset:
         value = self._quantity_to_declared_unit(name, value)
         self.data.iloc[:, self._name_to_col_idx(name)] = value
 
+    def _setitem_names(self, key: str | list[str], value: Any) -> None:
+        """Assignment by column name(s) (helper of __setitem__): a str key
+        updates an existing column or adds a new one; a list-of-str key
+        routes every column through the two canonical entries, adding the
+        new ones (value[:, i] each) and then updating the existing ones."""
+        if isinstance(key, str):
+            if key in self.names:
+                self._update_col(key, value)
+            else:
+                self.add_col(value, key)
+            return
+
+        old_pairs = [(this_k, i) for i, this_k in enumerate(key) if this_k in self.names]
+        new_pairs = [(this_k, i) for i, this_k in enumerate(key) if this_k not in self.names]
+        for this_k, i in new_pairs:
+            self.add_col(value[:, i], this_k)
+        for this_k, i in old_pairs:
+            self._update_col(this_k, value[:, i])
+
     def __setitem__(self, key: Any, value: Any) -> None:
         """
         Assign by column name or by positional index.
@@ -322,39 +343,10 @@ class BasicDataset:
         other key is a row selection passed to self.data.iloc.
         """
 
-        k2_idx: int | list[int]
-
         if isinstance(key, tuple):
-            if len(key) != 2:
-                raise ValueError("key should be a tuple of length 2")
-            if is_string_or_list_of_string(key[0]):
-                raise ValueError("key[0] can not be string or list of string")
-            if is_string_or_list_of_string(key[1]):
-                k1_idx, k2 = key
-                k2_idx = self._name_to_col_idx(k2)
-            else:
-                k1_idx, k2_idx = key
-            self.data.iloc[k1_idx, k2_idx] = value
-
+            self.data.iloc[self._iloc_key(key)] = value
         elif is_string_or_list_of_string(key):
-            if isinstance(key, str):
-                if key in self.names:
-                    self._update_col(key, value)
-                else:
-                    self.add_col(value, key)
-            else:
-                old_pairs = [(this_k, i) for i, this_k in enumerate(key) if this_k in self.names]
-                new_pairs = [
-                    (this_k, i) for i, this_k in enumerate(key) if this_k not in self.names
-                ]
-
-                # route every column through the two canonical entries:
-                # add the new ones, then update the existing ones
-                for this_k, i in new_pairs:
-                    self.add_col(value[:, i], this_k)
-                for this_k, i in old_pairs:
-                    self._update_col(this_k, value[:, i])
-
+            self._setitem_names(key, value)
         else:
             self.data.iloc[key] = value
 
@@ -442,15 +434,28 @@ class BasicDataset:
             if n_names == 1 and _is_quantity_scalar_sequence(new_cols):
                 new_cols = self._quantity_sequence_to_quantity(new_names[0], new_cols)
 
+        new_cols = self._asarray_column(new_cols, new_names[0])
+        self._check_column_shape(new_cols, n_names)
+        new_cols = self._apply_unit_rule(new_cols, new_names)
+
+        self.data.loc[:, new_names] = new_cols
+
+    @staticmethod
+    def _asarray_column(new_cols: Any, name: str) -> Any:
+        """np.asanyarray of the new column(s); a sequence of Quantity scalars
+        with non-convertible units becomes a clear ValueError."""
         # should use asanyarray to handle Quantity
         try:
-            new_cols = np.asanyarray(new_cols)
+            return np.asanyarray(new_cols)
         except u.UnitConversionError as err:
-            # a sequence of Quantity scalars with non-convertible units
             raise ValueError(
-                f"The elements of the new column {new_names[0]} have different, non-convertible units."
+                f"The elements of the new column {name} have different, non-convertible units."
             ) from err
 
+    def _check_column_shape(self, new_cols: Any, n_names: int) -> None:
+        """Check the new column(s) against the number of names and the
+        dataset length: a scalar needs one name, a 1D array must match the
+        dataset length, a 2D array must match both."""
         if new_cols.ndim == 0:
             if n_names > 1:
                 raise ValueError(
@@ -473,24 +478,33 @@ class BasicDataset:
         else:
             raise ValueError(f"Unexpected ndim of new_cols: {new_cols.ndim}")
 
+    def _apply_unit_rule(self, new_cols: Any, new_names: list[str]) -> Any:
+        """Apply the add-new-column unit rule to new_cols: a Quantity, or an
+        object array of Quantity scalars, is converted to the unit declared
+        for its name (or its own unit is registered in self.units) and
+        reduced to plain values; anything else is returned unchanged."""
         if isinstance(new_cols, u.Quantity):
             if len(new_names) > 1:
                 raise ValueError(
                     "Multiple columns with unit can only be added by using new_cols as a list (or tuple) of array-like or scaler with length (n_features, )"
                 )
+            return self._register_quantity_column(new_cols, new_names[0])
 
-            new_cols, unit_to_register = self._quantity_to_values_and_unit(new_names[0], new_cols)
-            if unit_to_register is not None:
-                self.units[new_names[0]] = unit_to_register
-
-        elif new_cols.ndim == 1 and n_names == 1 and _is_quantity_scalar_sequence(new_cols):
+        if new_cols.ndim == 1 and len(new_names) == 1 and _is_quantity_scalar_sequence(new_cols):
             # an object array of Quantity scalars: collapse to one unit
             quantity = self._quantity_sequence_to_quantity(new_names[0], new_cols)
-            new_cols, unit_to_register = self._quantity_to_values_and_unit(new_names[0], quantity)
-            if unit_to_register is not None:
-                self.units[new_names[0]] = unit_to_register
+            return self._register_quantity_column(quantity, new_names[0])
 
-        self.data.loc[:, new_names] = new_cols
+        return new_cols
+
+    def _register_quantity_column(self, quantity: u.Quantity, name: str) -> np.ndarray:
+        """Reduce a Quantity for a NEW column to plain values through
+        _quantity_to_values_and_unit, registering its unit when none is
+        declared for name."""
+        values, unit_to_register = self._quantity_to_values_and_unit(name, quantity)
+        if unit_to_register is not None:
+            self.units[name] = unit_to_register
+        return values
 
     def add_row(self, new_rows: Any) -> None:
         """
@@ -892,6 +906,16 @@ class BasicDataset:
             print("command:", command)
         return eval(command)  # pylint: disable=eval-used
 
+    def _operand_to_command(self, operand: str) -> str:
+        """Rewrite an inequality operand (a column name or an arithmetic
+        expression of names, parsed by parse_op) into a Python expression
+        where every legal column name becomes a get_data_by_name call."""
+        elements = parse_op(operand)
+        for k, ele in enumerate(elements):
+            if self.is_legal_name(ele):
+                elements[k] = f"self.get_data_by_name('{ele}')"
+        return "".join(elements)
+
     def inequality_to_subsample_single(
         self, inequality_string: str, debug: bool = False
     ) -> np.ndarray:
@@ -918,29 +942,16 @@ class BasicDataset:
         # a > b > c <=> (a > b) & (b > c)
         # string begin with 2:, but i begin with 0
         for i, string in enumerate(inequality_list[2:]):
+            if string in op_list:
+                continue
+            # [a, >, b]; the operator parses to itself
+            this_inequality = inequality_list[i : i + 3]
+            command = "".join(self._operand_to_command(s) for s in this_inequality)
             if debug:
-                print("string:", string)
-                print("op_list:", op_list)
-            if string not in op_list:
-                this_inequality = inequality_list[i : i + 3]
-                # enumerate [a, >, b]
-                # pylint: disable-next=consider-using-enumerate
-                for j in range(len(this_inequality)):
-                    all_element_in_this = parse_op(this_inequality[j])
-                    if debug:
-                        print("all_element_in_this:", all_element_in_this)
-                    # enumerate [a1, +, a2]
-                    for k, ele in enumerate(all_element_in_this):
-                        if self.is_legal_name(ele):
-                            all_element_in_this[k] = f"self.get_data_by_name('{ele}')"
-                    this_inequality[j] = "".join(all_element_in_this)
+                print("this_inequality:", this_inequality)
+                print("command:", command)
 
-                command = "".join(this_inequality)
-                if debug:
-                    print("this_inequality:", this_inequality)
-                    print("command:", command)
-
-                subsample = subsample & eval(command)  # pylint: disable=eval-used
+            subsample = subsample & eval(command)  # pylint: disable=eval-used
 
         if debug:
             print("inequality_to_subsample_single end")

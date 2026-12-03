@@ -132,6 +132,58 @@ def bin_2d(
     return X, Y, Z, x_edges, y_edges
 
 
+def _as_statistic_list(statistic: str | list[str] | None, default: list[str]) -> list[str]:
+    """Normalize a statistic argument to a list (a bare string is wrapped,
+    None becomes default)."""
+    if statistic is None:
+        return default
+    return [statistic] if isinstance(statistic, str) else statistic
+
+
+def _quantile_bins(x: np.ndarray, bins: int | np.ndarray | str) -> int | np.ndarray:
+    """Quantile (equal-population) bin edges for x from the `bins` spec (an
+    int number of bins, or the quantiles themselves; a numpy bin-name string
+    is not a quantile spec); when the quantiles are not unique (too many
+    bins for the data), fall back to that many equal-width bins with a
+    printed warning."""
+    if isinstance(bins, str):
+        raise TypeError("bins must be an int or an array of quantiles when quantile is True")
+    quantiles = np.linspace(0, 1, bins + 1) if isinstance(bins, int) else bins
+    edges = np.quantile(x, np.asarray(quantiles))
+    if np.diff(edges).min() == 0:
+        n_bins = int(np.size(edges)) - 1
+        print(
+            f"Warning: quantile bins have non-unique values,\n usually due to too many bins compared to the data size.\n Back to bins = {n_bins}. "
+        )
+        return n_bins
+    return edges
+
+
+def _bin_statistics(
+    values: np.ndarray,
+    weights: np.ndarray | None,
+    bin_index: np.ndarray,
+    n_edges: int,
+    *,
+    statistics: list[str],
+    prefix: str,
+    min_data: int,
+) -> dict[str, np.ndarray]:
+    """Per-bin statistics of values (one list per requested statistic, keyed
+    '{prefix}_{name}'); bins with at most min_data samples get NaN."""
+    out: dict[str, list[Any]] = {f"{prefix}_{name}": [] for name in statistics}
+    for i in _range(1, n_edges):
+        in_this_bin = bin_index == i
+        if in_this_bin.sum() <= min_data:
+            for name in statistics:
+                out[f"{prefix}_{name}"].append(np.nan)
+            continue
+        _weights = None if weights is None else weights[in_this_bin]
+        for name in statistics:
+            out[f"{prefix}_{name}"].append(get_stat_method(name)(values[in_this_bin], _weights))
+    return {key: np.asarray(value) for key, value in out.items()}
+
+
 def bin_1d(
     x: np.ndarray,
     y: np.ndarray,
@@ -174,57 +226,24 @@ def bin_1d(
         keyed 'x_<name>' / 'y_<name>'.
     """
 
-    if x_statistic is None:
-        x_statistic = []
-    elif isinstance(x_statistic, str):
-        x_statistic = [x_statistic]
-
-    if y_statistic is None:
-        y_statistic = ["mean"]
-    elif isinstance(y_statistic, str):
-        y_statistic = [y_statistic]
+    x_statistic = _as_statistic_list(x_statistic, [])
+    y_statistic = _as_statistic_list(y_statistic, ["mean"])
 
     if quantile:
-        if isinstance(bins, int):
-            bins = np.linspace(0, 1, bins + 1)
-        bins = np.quantile(x, np.asarray(bins))
-        if np.diff(bins).min() == 0:
-            bins = int(np.size(bins)) - 1
-            print(
-                f"Warning: quantile bins have non-unique values,\n usually due to too many bins compared to the data size.\n Back to bins = {bins}. "
-            )
+        bins = _quantile_bins(x, bins)
 
     _, edges, bin_index = binned_statistic_robust(x, y, statistic="count", bins=bins, range=range)
 
-    # sourcery skip: dict-comprehension
-    statistic: dict[str, Any] = {}
-    for x_stat in x_statistic:
-        statistic[f"x_{x_stat}"] = []
-    for y_stat in y_statistic:
-        statistic[f"y_{y_stat}"] = []
-
-    for i in _range(1, len(edges)):
-        in_this_bin = bin_index == i
-        N_in_this_bin = in_this_bin.sum()
-
-        for x_stat in x_statistic:
-            if N_in_this_bin <= min_data:
-                statistic[f"x_{x_stat}"].append(np.nan)
-            else:
-                _weights = None if weights is None else weights[in_this_bin]
-                statistic[f"x_{x_stat}"].append(get_stat_method(x_stat)(x[in_this_bin], _weights))
-        for y_stat in y_statistic:
-            if N_in_this_bin <= min_data:
-                statistic[f"y_{y_stat}"].append(np.nan)
-            else:
-                _weights = None if weights is None else weights[in_this_bin]
-                statistic[f"y_{y_stat}"].append(get_stat_method(y_stat)(y[in_this_bin], _weights))
+    statistic = _bin_statistics(
+        x, weights, bin_index, len(edges), statistics=x_statistic, prefix="x", min_data=min_data
+    )
+    statistic.update(
+        _bin_statistics(
+            y, weights, bin_index, len(edges), statistics=y_statistic, prefix="y", min_data=min_data
+        )
+    )
 
     center = 0.5 * (edges[1:] + edges[:-1])
-
-    # to np.ndarray
-    for k in statistic:
-        statistic[k] = np.asarray(statistic[k])
 
     return center, edges, bin_index, statistic
 

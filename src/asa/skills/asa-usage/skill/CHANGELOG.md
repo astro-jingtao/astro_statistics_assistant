@@ -21,6 +21,32 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   rules now apply to a sequence of Quantity scalars assigned to an
   existing column.
 
+### Fixed
+
+- `plot_errorbar(..., norm="log")` raised TypeError: a string `norm`
+  now gives the Normalize of the named matplotlib scale over
+  `[vmin, vmax]` (the `c` extrema by default), as `plot_scatter` does
+  through matplotlib; an unknown name raises ValueError.
+- `plot_trend(fbetween_bad_policy="zero")` drew the band on a stale or
+  missing x array when no y error bars were drawn; the band now always
+  spans the bin centers of the trend.
+- `bin_1d(..., quantile=True, bins="auto")` failed deep inside numpy
+  with a casting error; a numpy bin-name string is now rejected with a
+  TypeError up front.
+- `bin_2d` raised ValueError on NaN/inf coordinates while `bin_1d`
+  excludes bad samples; it now excludes them too (identical results on
+  clean data).
+- `weighted_statistic.std_std` returned NaN for its default `ddof`
+  (the default is now 1); `std_mean` / `std_median` / `std_std` and
+  `get_MI` now accept array-like input like their siblings.
+- `get_WLS_nd(..., return_res=True)` returned the ODR-style tuple; it
+  now returns the statsmodels results object.
+- `ContourChecker` drew its contour on the caller's current axes and
+  closed the caller's figure; it now uses a private figure.
+- Unknown metric / order / problem_type arguments raise ValueError in
+  `search_combination_OLS`, `get_string` and
+  `Dataset.search_combination_RF` (were UnboundLocalError or None).
+
 ## 2026-11-09
 
 ### Changed

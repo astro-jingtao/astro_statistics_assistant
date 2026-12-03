@@ -179,17 +179,14 @@ class Dataset(PlotDataset):
             problem_type = guess_problem_type(y)
 
         rng = np.random.default_rng(random_state)
-
-        if auto_balance:
-            if problem_type != "classification":
-                raise ValueError("auto_balance only works for classification")
-            xs, y = balance_class(xs, y, random_state=rng)
-
-        if max_sample is not None and xs.shape[0] > max_sample:
-            print(f"Randomly select {max_sample} samples from {xs.shape[0]} samples")
-            subsample = rng.choice(xs.shape[0], max_sample, replace=False)
-            xs = xs[subsample]
-            y = y[subsample]
+        xs, y = self._balance_and_cap(
+            xs,
+            y,
+            problem_type=problem_type,
+            auto_balance=auto_balance,
+            max_sample=max_sample,
+            rng=rng,
+        )
 
         (
             feature_importance,
@@ -457,52 +454,35 @@ class Dataset(PlotDataset):
             problem_type = guess_problem_type(y)
 
         rng = np.random.default_rng(random_state)
-
-        if auto_balance:
-            if problem_type != "classification":
-                raise ValueError("auto_balance only works for classification")
-            xs, y = balance_class(xs, y, random_state=rng)
-
-        if max_sample is not None and xs.shape[0] > max_sample:
-            print(f"Randomly select {max_sample} samples from {xs.shape[0]} samples")
-            subsample = rng.choice(xs.shape[0], max_sample, replace=False)
-            xs = xs[subsample]
-            y = y[subsample]
+        xs, y = self._balance_and_cap(
+            xs,
+            y,
+            problem_type=problem_type,
+            auto_balance=auto_balance,
+            max_sample=max_sample,
+            rng=rng,
+        )
 
         if problem_type == "classification":
-            if metric is None:
-                metric = "balanced_accuracy"
-            best_combination, best_results, results, rank, res_metric = search_combination_RF_cls(
-                xs,
-                y,
-                n_components=n_components,
-                allowe_small_n=allowe_small_n,
-                return_more=True,
-                metric=metric,
-                CVS_method=CVS_method,
-                param_grid=param_grid,
-                param_distributions=param_distributions,
-                drop_estimator=drop_estimator,
-                CVS_kwargs=CVS_kwargs,
-            )
+            search, metric = search_combination_RF_cls, metric or "balanced_accuracy"
         elif problem_type == "regression":
-            if metric is None:
-                metric = "mse_resid"
-            best_combination, best_results, results, rank, res_metric = search_combination_RF_reg(
-                xs,
-                y,
-                n_components=n_components,
-                allowe_small_n=allowe_small_n,
-                return_more=True,
-                metric=metric,
-                CVS_method=CVS_method,
-                param_grid=param_grid,
-                param_distributions=param_distributions,
-                drop_estimator=drop_estimator,
-                CVS_kwargs=CVS_kwargs,
-            )
+            search, metric = search_combination_RF_reg, metric or "mse_resid"
         else:
             raise ValueError("problem_type must be classification or regression")
+
+        best_combination, best_results, results, rank, res_metric = search(
+            xs,
+            y,
+            n_components=n_components,
+            allowe_small_n=allowe_small_n,
+            return_more=True,
+            metric=metric,
+            CVS_method=CVS_method,
+            param_grid=param_grid,
+            param_distributions=param_distributions,
+            drop_estimator=drop_estimator,
+            CVS_kwargs=CVS_kwargs,
+        )
 
         if plot:
             raise NotImplementedError("plot is not implemented")
@@ -518,6 +498,33 @@ class Dataset(PlotDataset):
         this_name_list = [x_names[i] for i in best_combination]
         best_string = self.get_func_combination_string(this_name_list, "RF", with_unit=False)
         return best_string, best_combination, best_results
+
+    @staticmethod
+    def _balance_and_cap(
+        xs: np.ndarray,
+        y: np.ndarray,
+        *,
+        problem_type: str,
+        auto_balance: bool,
+        max_sample: int | None,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Optionally undersample the classes (auto_balance, classification
+        only) and cap the number of samples at max_sample with a random draw
+        from rng (shared preamble of get_RF_importance and
+        search_combination_RF)."""
+        if auto_balance:
+            if problem_type != "classification":
+                raise ValueError("auto_balance only works for classification")
+            xs, y = balance_class(xs, y, random_state=rng)
+
+        if max_sample is not None and xs.shape[0] > max_sample:
+            print(f"Randomly select {max_sample} samples from {xs.shape[0]} samples")
+            idx = rng.choice(xs.shape[0], max_sample, replace=False)
+            xs = xs[idx]
+            y = y[idx]
+
+        return xs, y
 
     def _prepare_ML_data(
         self,

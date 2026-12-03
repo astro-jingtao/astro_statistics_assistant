@@ -500,6 +500,22 @@ class TestPlotErrorbar:
         plot_errorbar(x, y, c=x, color="red", ax=ax)
         assert "overridden" in capsys.readouterr().out
 
+    def test_str_norm(self, ax):
+        x = np.linspace(0.1, 1, 20)
+        y = 2 * x
+        # the Normalize of the named scale, bounded by the c extrema
+        _ax_out, sm = plot_errorbar(x, y, c=x, norm="log", ax=ax)
+        assert isinstance(sm.norm, matplotlib.colors.LogNorm)
+        assert (sm.norm.vmin, sm.norm.vmax) == (pytest.approx(0.1), pytest.approx(1))
+        # explicit bounds
+        _ax_out, sm = plot_errorbar(x, y, c=x, norm="log", vmin=0.2, vmax=0.8, ax=ax)
+        assert (sm.norm.vmin, sm.norm.vmax) == (pytest.approx(0.2), pytest.approx(0.8))
+
+    def test_unknown_norm_name(self, ax):
+        x = np.linspace(0.1, 1, 20)
+        with pytest.raises(ValueError, match="Invalid norm str name"):
+            plot_errorbar(x, 2 * x, c=x, norm="nope", ax=ax)
+
 
 class TestPlotVolcano:
     def test_volcano(self, ax):

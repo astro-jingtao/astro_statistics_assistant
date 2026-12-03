@@ -6,6 +6,31 @@ import numpy as np
 from scipy.stats import binned_statistic
 
 
+def _auto_target(
+    x_A: np.ndarray,
+    x_B: np.ndarray,
+    auto_method: str,
+    bins: int,
+    _range: tuple[float, float] | list[float] | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Derive (dist_target, edges) from the samples themselves: the per-bin
+    minimum of the two histograms ('intersection'), or the histogram of x_A
+    or x_B, over `bins` equal-width bins spanning _range (default: the union
+    or the sample's own extent)."""
+    if auto_method == "intersection":
+        if _range is None:
+            _range = (np.min(np.concatenate([x_A, x_B])), np.max(np.concatenate([x_A, x_B])))
+        N_A, edges = np.histogram(x_A, density=False, bins=bins, range=(_range[0], _range[1]))
+        N_B, _ = np.histogram(x_B, density=False, bins=edges)
+        return np.min([N_A, N_B], axis=0), edges
+    if auto_method in ("x_A", "x_B"):
+        x = x_A if auto_method == "x_A" else x_B
+        if _range is None:
+            _range = (np.min(x), np.max(x))
+        return np.histogram(x, density=False, bins=bins, range=(_range[0], _range[1]))
+    raise ValueError("auto_method must be intersection, x_A or x_B")
+
+
 def control_1d(
     x_A: np.ndarray,
     x_B: np.ndarray,
@@ -83,41 +108,11 @@ def control_1d(
     >>> A_index, B_index, dist_target, edges = control_1d(x_A, x_B)
     """
     if (dist_target is None) and (edges is None):
-        if auto_method == "intersection":
-            if _range is None:
-                x_min = np.min(np.concatenate([x_A, x_B]))
-                x_max = np.max(np.concatenate([x_A, x_B]))
-                _range = (x_min, x_max)
-
-            N_A, edges = np.histogram(x_A, density=False, bins=bins, range=(_range[0], _range[1]))
-            N_B, _ = np.histogram(x_B, density=False, bins=edges)
-            dist_target = np.min([N_A, N_B], axis=0)
-        elif auto_method == "x_A":
-            if _range is None:
-                x_min = np.min(x_A)
-                x_max = np.max(x_A)
-                _range = (x_min, x_max)
-            dist_target, edges = np.histogram(
-                x_A, density=False, bins=bins, range=(_range[0], _range[1])
-            )
-        elif auto_method == "x_B":
-            if _range is None:
-                x_min = np.min(x_B)
-                x_max = np.max(x_B)
-                _range = (x_min, x_max)
-            dist_target, edges = np.histogram(
-                x_B, density=False, bins=bins, range=(_range[0], _range[1])
-            )
-        else:
-            raise ValueError("auto_method must be intersection, x_A or x_B")
-
-    elif (dist_target is not None) and (edges is not None):
-        pass
-    else:
+        dist_target, edges = _auto_target(x_A, x_B, auto_method, bins, _range)
+    elif (dist_target is None) or (edges is None):
         raise ValueError("dist_target and edges must be both None or not None")
 
     if mode == "match_P":
-        # print(dist_target, edges)
         A_index = match_P_1d(
             x_A, dist_target, edges, P_atol=P_atol, P_rtol=P_rtol, random_state=random_state
         )
@@ -127,7 +122,6 @@ def control_1d(
     elif mode == "match_N":
         A_index = match_N_1d(x_A, dist_target, edges, random_state=random_state)
         B_index = match_N_1d(x_B, dist_target, edges, random_state=random_state)
-
     else:
         raise ValueError("mode must be match_N or match_P")
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 import numpy as np
 
@@ -19,6 +19,42 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 
 USE_EX = True
+
+BASIC_RF_PARAM_GRID: Final = {"n_estimators": [10, 100, 1000], "max_depth": [5, 11, 31, 51, 101]}
+
+
+def _new_rf(problem_type: str) -> Any:
+    """An unfitted random forest for problem_type: the sklearnex estimator
+    when available (and USE_EX is True), else the plain sklearn one."""
+    if problem_type == "classification":
+        rf_class = (
+            RandomForestClassifier_ex if (EX_AVAILABLE and USE_EX) else RandomForestClassifier
+        )
+    elif problem_type == "regression":
+        rf_class = RandomForestRegressor_ex if (EX_AVAILABLE and USE_EX) else RandomForestRegressor
+    else:
+        raise ValueError('problem_type must be "classification" or "regression".')
+    return rf_class()
+
+
+def _make_cvs(
+    rf: Any,
+    CVS_method: str,
+    param_grid: Any,
+    param_distributions: dict[str, Any] | None,
+    CVS_kwargs: dict[str, Any],
+) -> GridSearchCV | RandomizedSearchCV:
+    """The unfitted search object: GridSearchCV over param_grid, or
+    RandomizedSearchCV over param_distributions."""
+    if CVS_method == "grid":
+        if param_grid is None:
+            raise ValueError('param_grid must be provided if CVS_method is "grid".')
+        return GridSearchCV(rf, param_grid, **CVS_kwargs)
+    if CVS_method == "random":
+        if param_distributions is None:
+            raise ValueError('param_distributions must be provided if CVS_method is "random".')
+        return RandomizedSearchCV(rf, param_distributions, **CVS_kwargs)
+    raise ValueError('CVS_method must be "grid" or "random".')
 
 
 def get_RF_CVS(
@@ -44,8 +80,8 @@ def get_RF_CVS(
         CVS_method (str): 'grid' (GridSearchCV, the default) or 'random'
             (RandomizedSearchCV).
         param_grid: Parameter grid for the grid search; the string 'basic'
-            (the default) selects a predefined grid over n_estimators and
-            max_depth.
+            (the default) selects the predefined grid BASIC_RF_PARAM_GRID
+            over n_estimators and max_depth.
         param_distributions: Parameter distributions for the random search.
         CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
             forwarded to the search class.
@@ -54,38 +90,13 @@ def get_RF_CVS(
         ValueError: If problem_type or CVS_method is invalid, or the
             required search parameters are missing.
     """
+    rf = _new_rf(problem_type)
 
-    if CVS_kwargs is None:
-        CVS_kwargs = {}
-
-    if problem_type == "classification":
-        if EX_AVAILABLE and USE_EX:
-            rf = RandomForestClassifier_ex()  # type: ignore
-        else:
-            rf = RandomForestClassifier()
-    elif problem_type == "regression":
-        if EX_AVAILABLE and USE_EX:
-            rf = RandomForestRegressor_ex()  # type: ignore
-        else:
-            rf = RandomForestRegressor()
-    else:
-        raise ValueError('problem_type must be "classification" or "regression".')
-
-    # predined param_grid
+    # the predefined grid
     if param_grid == "basic":
-        param_grid = {"n_estimators": [10, 100, 1000], "max_depth": [5, 11, 31, 51, 101]}
+        param_grid = BASIC_RF_PARAM_GRID
 
-    if CVS_method == "grid":
-        if param_grid is None:
-            raise ValueError('param_grid must be provided if CVS_method is "grid".')
-        cvs = GridSearchCV(rf, param_grid, **CVS_kwargs)
-    elif CVS_method == "random":
-        if param_distributions is None:
-            raise ValueError('param_distributions must be provided if CVS_method is "random".')
-        cvs = RandomizedSearchCV(rf, param_distributions, **CVS_kwargs)
-    else:
-        raise ValueError('CVS_method must be "grid" or "random".')
-
+    cvs = _make_cvs(rf, CVS_method, param_grid, param_distributions, CVS_kwargs or {})
     cvs.fit(X, y)
 
     return cvs

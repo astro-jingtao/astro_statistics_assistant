@@ -14,6 +14,39 @@ from asa.sklearn_tools.auto_tune import get_RF_CVS
 from asa.utils import get_rank, remove_bad
 
 
+def _prepare_combinations(
+    X: Any, y: Any, n_components: int, allowe_small_n: bool
+) -> tuple[np.ndarray, Iterable[tuple[int, ...]]]:
+    """Remove bad samples, check n_components against the number of features
+    and enumerate the candidate feature-index combinations (every size from 1
+    to n_components when allowe_small_n is True, else exactly n_components)."""
+    X, y = remove_bad([X, y])
+    if n_components > X.shape[1]:
+        raise ValueError("n_components must be less than or equal to the number of features.")
+    combinations: Iterable[tuple[int, ...]]
+    if allowe_small_n:
+        combinations = itertools.chain(
+            *[
+                itertools.combinations(range(X.shape[1]), n_components - i)
+                for i in range(n_components)
+            ]
+        )
+    else:
+        combinations = itertools.combinations(range(X.shape[1]), n_components)
+    return X, combinations
+
+
+def _rank_results(
+    results: dict[tuple[int, ...], Any], res_metric: np.ndarray, rank_scaler: int
+) -> tuple[tuple[int, ...], Any, np.ndarray]:
+    """Rank the candidate combinations by res_metric (smaller is better once
+    multiplied by rank_scaler) and return (best_combination, best_results,
+    rank)."""
+    rank = get_rank(rank_scaler * res_metric)
+    best_combination = list(results.keys())[np.argmin(rank)]
+    return best_combination, results[best_combination], rank
+
+
 # X and y are Any, not ndarray: remove_bad rebinds them from
 # list[np.ndarray | None], whose item type is not assignable to ndarray.
 def search_combination_OLS(
@@ -70,24 +103,9 @@ def search_combination_OLS(
     else:
         raise ValueError("Unknown metric")
 
-    X, y = remove_bad([X, y])
-
-    if n_components > X.shape[1]:
-        raise ValueError("n_components must be less than or equal to the number of features.")
+    X, all_combinations = _prepare_combinations(X, y, n_components, allowe_small_n)
 
     results = {}
-
-    all_combinations: Iterable[tuple[int, ...]]
-    if allowe_small_n:
-        all_combinations = itertools.chain(
-            *[
-                itertools.combinations(range(X.shape[1]), n_components - i)
-                for i in range(n_components)
-            ]
-        )
-    else:
-        all_combinations = itertools.combinations(range(X.shape[1]), n_components)
-
     for combination in all_combinations:
         if is_sigma_clip:
             _, _func = get_OLS_nd(X[:, combination], y)
@@ -97,19 +115,36 @@ def search_combination_OLS(
         else:
             results[combination] = get_OLS_nd(X[:, combination], y)
 
-    res_metric = np.array(
-        [get_metric(results[combination][0], metric=metric) for combination in results]
-    )
-    rank = get_rank(rank_scaler * res_metric)
-    best_combination = list(results.keys())[np.argmin(rank)]
-    best_results = results[best_combination]
+    res_metric = np.array([get_metric(results[c][0], metric=metric) for c in results])
+    best_combination, best_results, rank = _rank_results(results, res_metric, rank_scaler)
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric
     return best_combination, best_results
 
 
-# TODO: docstring
+def _search_combination_RF(
+    X: Any,
+    y: Any,
+    problem_type: str,
+    cvs_kwargs: dict[str, Any],
+    *,
+    n_components: int,
+    allowe_small_n: bool,
+    drop_estimator: bool,
+) -> dict[tuple[int, ...], CVBest]:
+    """Score every candidate combination with get_RF_CVS (problem_type and
+    cvs_kwargs select the search) and wrap each result in CVBest."""
+    X, all_combinations = _prepare_combinations(X, y, n_components, allowe_small_n)
+    results = {}
+    for combination in all_combinations:
+        results[combination] = CVBest(
+            get_RF_CVS(X[:, combination], y, problem_type, **cvs_kwargs),
+            drop_estimator=drop_estimator,
+        )
+    return results
+
+
 def search_combination_RF_cls(
     X: Any,
     y: Any,
@@ -169,51 +204,29 @@ def search_combination_RF_cls(
     else:
         raise ValueError("Unknown metric")
 
-    X, y = remove_bad([X, y])
-
-    if n_components > X.shape[1]:
-        raise ValueError("n_components must be less than or equal to the number of features.")
-
-    results = {}
-
-    all_combinations: Iterable[tuple[int, ...]]
-    if allowe_small_n:
-        all_combinations = itertools.chain(
-            *[
-                itertools.combinations(range(X.shape[1]), n_components - i)
-                for i in range(n_components)
-            ]
-        )
-    else:
-        all_combinations = itertools.combinations(range(X.shape[1]), n_components)
-
-    for combination in all_combinations:
-        results[combination] = CVBest(
-            get_RF_CVS(
-                X[:, combination],
-                y,
-                "classification",
-                CVS_method=CVS_method,
-                param_grid=param_grid,
-                param_distributions=param_distributions,
-                CVS_kwargs=CVS_kwargs,
-            ),
-            drop_estimator=drop_estimator,
-        )
-
-    res_metric = np.array(
-        [-rank_scaler * results[combination].best_score_ for combination in results]
+    results = _search_combination_RF(
+        X,
+        y,
+        "classification",
+        {
+            "CVS_method": CVS_method,
+            "param_grid": param_grid,
+            "param_distributions": param_distributions,
+            "CVS_kwargs": CVS_kwargs,
+        },
+        n_components=n_components,
+        allowe_small_n=allowe_small_n,
+        drop_estimator=drop_estimator,
     )
-    rank = get_rank(rank_scaler * res_metric)
-    best_combination = list(results.keys())[np.argmin(rank)]
-    best_results = results[best_combination]
+
+    res_metric = np.array([-rank_scaler * results[c].best_score_ for c in results])
+    best_combination, best_results, rank = _rank_results(results, res_metric, rank_scaler)
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric
     return best_combination, best_results
 
 
-# TODO: docstring
 def search_combination_RF_reg(
     X: Any,
     y: Any,
@@ -276,44 +289,23 @@ def search_combination_RF_reg(
     else:
         raise ValueError("Unknown metric")
 
-    X, y = remove_bad([X, y])
-
-    if n_components > X.shape[1]:
-        raise ValueError("n_components must be less than or equal to the number of features.")
-
-    results = {}
-
-    all_combinations: Iterable[tuple[int, ...]]
-    if allowe_small_n:
-        all_combinations = itertools.chain(
-            *[
-                itertools.combinations(range(X.shape[1]), n_components - i)
-                for i in range(n_components)
-            ]
-        )
-    else:
-        all_combinations = itertools.combinations(range(X.shape[1]), n_components)
-
-    for combination in all_combinations:
-        results[combination] = CVBest(
-            get_RF_CVS(
-                X[:, combination],
-                y,
-                "regression",
-                CVS_method=CVS_method,
-                param_grid=param_grid,
-                param_distributions=param_distributions,
-                CVS_kwargs=CVS_kwargs,
-            ),
-            drop_estimator=drop_estimator,
-        )
-
-    res_metric = np.array(
-        [-rank_scaler * results[combination].best_score_ for combination in results]
+    results = _search_combination_RF(
+        X,
+        y,
+        "regression",
+        {
+            "CVS_method": CVS_method,
+            "param_grid": param_grid,
+            "param_distributions": param_distributions,
+            "CVS_kwargs": CVS_kwargs,
+        },
+        n_components=n_components,
+        allowe_small_n=allowe_small_n,
+        drop_estimator=drop_estimator,
     )
-    rank = get_rank(rank_scaler * res_metric)
-    best_combination = list(results.keys())[np.argmin(rank)]
-    best_results = results[best_combination]
+
+    res_metric = np.array([-rank_scaler * results[c].best_score_ for c in results])
+    best_combination, best_results, rank = _rank_results(results, res_metric, rank_scaler)
 
     if return_more:
         return best_combination, best_results, results, rank, res_metric

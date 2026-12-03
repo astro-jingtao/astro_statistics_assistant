@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 import inspect
 import sys
-from typing import Any
+from typing import Any, Final
 
 import numpy as np
 
@@ -152,6 +152,63 @@ def set_range_default(x: np.ndarray) -> list[float]:
     return [np.min(x), np.max(x)]
 
 
+_DEFAULT_AUTO_P: Final = (1, 99)
+
+
+def _is_1d_range(lst: Sequence) -> bool:
+    """Check whether lst is a valid [min, max] pair with min <= max."""
+    if len(lst) != 2:
+        return False
+    return (
+        is_real_number(lst[0], _type="number")
+        and is_real_number(lst[1], _type="number")
+        and lst[0] <= lst[1]
+    )
+
+
+def _expand_auto_p(auto_p: list | None, n_arg: int) -> list:
+    """auto_p normalized to one [p_min, p_max] entry (the default where None)
+    per array."""
+    if auto_p is None:
+        return [_DEFAULT_AUTO_P for _ in range(n_arg)]
+    if _is_1d_range(auto_p):
+        return [auto_p for _ in range(n_arg)]
+    if len(auto_p) == n_arg:
+        return [p if p is not None else _DEFAULT_AUTO_P for p in auto_p]
+    raise ValueError(f"auto_p ({auto_p}) can not be parsed")
+
+
+def _percentile_range(x: np.ndarray, p: Sequence) -> list[float]:
+    """The [p_min, p_max] percentile range of x."""
+    return [np.percentile(x, p[0]), np.percentile(x, p[1])]
+
+
+def _range_spec_entry(r: Any, x: np.ndarray, p: Sequence, i: int) -> list:
+    """One array's range from its _range entry: None gives the plain extrema,
+    'auto' the percentile range, otherwise the [min, max] pair itself."""
+    if r is None:
+        return set_range_default(x)
+    if isinstance(r, str) and r == "auto":
+        return _percentile_range(x, p)
+    if _is_1d_range(r):
+        return r
+    raise ValueError(f"_range element {i} ({r}) can not be parsed")
+
+
+def _range_spec_each(spec: str | list, args: Sequence[np.ndarray], auto_p: list) -> list:
+    """Per-array ranges from a _range spec: 'auto' (percentile range of every
+    array), one [min, max] for every array, or one entry (None, 'auto' or
+    [min, max]) per array; auto_p supplies the percentiles."""
+    n_arg = len(args)
+    if spec == "auto":
+        return [_percentile_range(x, p) for x, p in zip(args, auto_p)]
+    if _is_1d_range(spec):
+        return [spec for _ in range(n_arg)]
+    if len(spec) == n_arg and not isinstance(spec, str):
+        return [_range_spec_entry(r, args[i], auto_p[i], i) for i, r in enumerate(spec)]
+    raise ValueError(f"_range ({spec}) can not be parsed")
+
+
 def auto_set_range(
     *args: np.ndarray,
     _range: str | list | None = None,
@@ -171,68 +228,12 @@ def auto_set_range(
         only one array is given
     :raises ValueError: if _range or auto_p cannot be parsed
     """
-
-    DEFAULT_AUTO_P = (1, 99)
-
-    def is_1d_range(lst: Sequence) -> bool:
-        """Check whether lst is a valid [min, max] pair with min <= max."""
-        flag = len(lst) == 2
-        if flag:
-            flag &= is_real_number(lst[0], _type="number")
-        if flag:
-            flag &= is_real_number(lst[1], _type="number")
-        if flag:
-            flag &= lst[0] <= lst[1]
-            return flag
-        return False
-
-    n_arg = len(args)
-
-    # the resolved per-argument ranges
-    range_each: list = []
-
     if _range is None:
         range_each = [set_range_default(x) for x in args]
     else:
-        # otherwise, auto_p will be used
-        if auto_p is None:
-            auto_p = [DEFAULT_AUTO_P for _ in range(n_arg)]
-        # case: [min, max]
-        elif is_1d_range(auto_p):
-            auto_p = [auto_p for _ in range(n_arg)]
-        # case: [[min, max]|None, ...]
-        elif len(auto_p) == n_arg:
-            for i, p in enumerate(auto_p):
-                if p is None:
-                    auto_p[i] = DEFAULT_AUTO_P
-        else:
-            raise ValueError(f"auto_p ({auto_p}) can not be parsed")
+        range_each = _range_spec_each(_range, args, _expand_auto_p(auto_p, len(args)))
 
-        # Now auto_p is [[min, max], ...]
-        # case: 'auto'
-        if _range == "auto":
-            for x, p in zip(args, auto_p):
-                range_each.append([np.percentile(x, p[0]), np.percentile(x, p[1])])
-        # case: [min, max]
-        elif is_1d_range(_range):
-            range_each = [_range for _ in range(n_arg)]
-        # case: [[min, max]|None|'auto', ...]
-        elif len(_range) == n_arg and not isinstance(_range, str):
-            for i, r in enumerate(_range):
-                if r is None:
-                    range_each.append(set_range_default(args[i]))
-                elif isinstance(r, str) and r == "auto":
-                    p = auto_p[i]
-                    x = args[i]
-                    range_each.append([np.percentile(x, p[0]), np.percentile(x, p[1])])
-                elif is_1d_range(r):
-                    range_each.append(r)
-                else:
-                    raise ValueError(f"_range element {i} ({r}) can not be parsed")
-        else:
-            raise ValueError(f"_range ({_range}) can not be parsed")
-
-    if (len(range_each) == 1) and (n_arg == 1):
+    if len(range_each) == 1:
         return range_each[0]
 
     return range_each

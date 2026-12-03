@@ -171,14 +171,7 @@ def get_OLS(x: np.ndarray, y: np.ndarray, return_res: bool = False) -> dict[str,
     if return_res:
         return results
 
-    b, k = results.params
-    b_err, k_err = results.HC1_se
-
-    func = get_linear_model(k, b)
-
-    std = np.std(func(x) - y)
-
-    return {"k": (k, k_err), "b": (b, b_err), "std": std, "func": func}
+    return _line_fit_results(results, x, y)
 
 
 def get_OLS_nd(X: np.ndarray, y: np.ndarray) -> tuple[Any, Callable[[np.ndarray], Any]]:
@@ -238,6 +231,13 @@ def get_WLS(
     if return_res:
         return results
 
+    return _line_fit_results(results, x, y)
+
+
+def _line_fit_results(results: Any, x: np.ndarray, y: np.ndarray) -> dict[str, Any]:
+    """Result dict of a 1D line fit (statsmodels results on a constant + x):
+    'k' and 'b' as (value, HC1 standard error) tuples, residual 'std' and
+    the fitted 'func'."""
     b, k = results.params
     b_err, k_err = results.HC1_se
 
@@ -353,6 +353,65 @@ def get_ODR(
     }
 
 
+def _odr_nd_inputs(
+    X: np.ndarray,
+    y: np.ndarray,
+    X_err: np.ndarray | None,
+    y_err: np.ndarray | None,
+    input_mode: str,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Arrange the ODR inputs of get_ODR_nd: X internally as
+    (n_samples, n_features) whatever input_mode says, X_odr as the
+    (n_features, n_samples) view ODR needs, and the errors aligned on them
+    (unit errors when not given)."""
+    X = np.asarray(X)
+    y = np.asarray(y)
+
+    if X.ndim != 2:
+        raise ValueError("X must be a 2D array")
+
+    if input_mode == "samples_features":
+        n_samples = X.shape[0]
+        X_odr = X.T  # ODR 需要 (p, n)
+    elif input_mode == "features_samples":
+        n_samples = X.shape[1]
+        X_odr = X
+        X = X.T  # 统一内部逻辑为 (n, p)
+    else:
+        raise ValueError("input_mode must be 'samples_features' or 'features_samples'")
+
+    if y.shape[0] != n_samples:
+        raise ValueError("y must have same number of samples as X")
+
+    if X_err is None:
+        X_err_odr = np.ones_like(X_odr)
+    else:
+        X_err = np.asarray(X_err)
+        X_err_odr = X_err.T if input_mode == "samples_features" else X_err
+    y_err = np.ones_like(y) if y_err is None else np.asarray(y_err)
+
+    return X, X_odr, X_err_odr, y_err
+
+
+def _odr_nd_predictor(
+    k_vec: np.ndarray, b: float, input_mode: str, n_features: int
+) -> Callable[[np.ndarray], np.ndarray]:
+    """Prediction function of a fitted get_ODR_nd: accepts (n_samples,
+    n_features) input, or (n_features, n_samples) when input_mode is
+    'features_samples' (or when the first dimension is n_features)."""
+
+    def func_xy(x_input: np.ndarray) -> np.ndarray:
+        """Predict on new samples (see the enclosing docstring)."""
+        x_input = np.asarray(x_input)
+        if input_mode == "samples_features":
+            return x_input @ k_vec + b
+        if x_input.shape[0] == n_features:
+            return np.dot(k_vec, x_input) + b
+        return x_input @ k_vec + b
+
+    return func_xy
+
+
 def get_ODR_nd(
     X: np.ndarray,
     y: np.ndarray,
@@ -389,59 +448,26 @@ def get_ODR_nd(
     """
 
     # =========================
-    # 1️⃣ 输入整理
+    # 1. 输入整理
     # =========================
-
-    X = np.asarray(X)
-    y = np.asarray(y)
-
-    if X.ndim != 2:
-        raise ValueError("X must be a 2D array")
-
-    if input_mode == "samples_features":
-        n_samples, n_features = X.shape
-        X_odr = X.T  # ODR 需要 (p, n)
-    elif input_mode == "features_samples":
-        n_features, n_samples = X.shape
-        X_odr = X
-        X = X.T  # 统一内部逻辑为 (n, p)
-    else:
-        raise ValueError("input_mode must be 'samples_features' or 'features_samples'")
-
-    if y.shape[0] != n_samples:
-        raise ValueError("y must have same number of samples as X")
+    X, X_odr, X_err_odr, y_err = _odr_nd_inputs(X, y, X_err, y_err, input_mode)
+    n_samples = X.shape[0]
 
     # =========================
-    # 2️⃣ 误差处理（加入数值保护）
+    # 2. 误差处理（加入数值保护）
     # =========================
-
     eps = 1e-12
-
-    if X_err is None:
-        X_err = np.ones_like(X_odr)
-    else:
-        X_err = np.asarray(X_err)
-        if input_mode == "samples_features":
-            X_err = X_err.T
-
-    if y_err is None:
-        y_err = np.ones_like(y)
-
-    wd = 1.0 / (np.square(X_err) + eps)
+    wd = 1.0 / (np.square(X_err_odr) + eps)
     we = 1.0 / (np.square(y_err) + eps)
 
     # =========================
-    # 3️⃣ 使用 OLS 作为初值（提高收敛稳定性）
+    # 3. 使用 OLS 作为初值（提高收敛稳定性）
     # =========================
-
-    # OLS: y = X k + b
     X_aug = np.column_stack([X, np.ones(n_samples)])
-    beta_ols, *_ = np.linalg.lstsq(X_aug, y, rcond=None)
-
-    beta0 = beta_ols.copy()
+    beta0 = np.linalg.lstsq(X_aug, y, rcond=None)[0].copy()
 
     # =========================
-    # 4️⃣ 定义 ODR 模型
+    # 4. 定义 ODR 模型
     # =========================
 
     def f(B: np.ndarray, x: np.ndarray) -> np.ndarray:
@@ -451,47 +477,27 @@ def get_ODR_nd(
 
     model = Model(f)
     data = Data(X_odr, y, wd=wd, we=we)
-    odr = ODR(data, model, beta0=beta0)
-
-    results = odr.run()
+    results = ODR(data, model, beta0=beta0).run()
 
     if return_res:
         return results
 
     # =========================
-    # 5️⃣ 提取结果
+    # 5. 提取结果
     # =========================
-
     betas = results.beta
     betas_err = results.sd_beta
-
     k_vec = betas[:-1]
     b = betas[-1]
 
     # =========================
-    # 6️⃣ 预测函数（根据 input_mode 兼容）
+    # 6. 预测函数（根据 input_mode 兼容）
     # =========================
-
-    def func_xy(x_input: np.ndarray) -> np.ndarray:
-        """
-        支持:
-        - (n_samples, n_features)
-        - (n_features, n_samples) 若 input_mode="features_samples"
-        """
-        x_input = np.asarray(x_input)
-
-        if input_mode == "samples_features":
-            return x_input @ k_vec + b
-        # 预期行为：保持与 ODR 数据格式一致
-        # 若传入为 (n_features, n_samples)
-        if x_input.shape[0] == n_features:
-            return np.dot(k_vec, x_input) + b
-        return x_input @ k_vec + b
+    func_xy = _odr_nd_predictor(k_vec, b, input_mode, k_vec.size)
 
     # =========================
-    # 7️⃣ 残差统计
+    # 7. 残差统计
     # =========================
-
     y_pred = func_xy(X)
 
     # ⚠ 保持原行为：使用总体 std
@@ -504,9 +510,8 @@ def get_ODR_nd(
     d_std = np.std((y_pred - y) / denom)
 
     # =========================
-    # 8️⃣ 返回结果
+    # 8. 返回结果
     # =========================
-
     return {
         "coeffs": list(zip(k_vec, betas_err[:-1])),
         "intercept": (b, betas_err[-1]),
@@ -710,6 +715,17 @@ def get_ans_posterior(
     return beta, Sigma
 
 
+def _log_likelihood(
+    theta: np.ndarray, x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray
+) -> float:
+    """Gaussian log likelihood of y = k x + b with the scatter
+    sig = sqrt((k x_err)^2 + y_err^2 + sig_int^2); theta is (k, b, sig_int)."""
+    k, b, sig_int = theta
+    model = k * x + b
+    sigma2 = np.square(k * x_err) + np.square(y_err) + np.square(sig_int)
+    return -0.5 * np.sum((y - model) ** 2 / sigma2 + np.log(sigma2))
+
+
 def maximum_likelihood(
     x: np.ndarray,
     y: np.ndarray,
@@ -736,26 +752,13 @@ def maximum_likelihood(
     -------
     scipy OptimizeResult; soln.x is (k, b, sig_int)
     """
-
-    def log_likelihood(
-        theta: np.ndarray, x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray
-    ) -> float:
-        """
-        y = kx + b
-        sig = sqrt((k x_err)^2 + y_err^2 + sig_int^2)
-        """
-        k, b, sig_int = theta
-        model = k * x + b
-        sigma2 = np.square(k * x_err) + np.square(y_err) + np.square(sig_int)
-        return -0.5 * np.sum((y - model) ** 2 / sigma2 + np.log(sigma2))
-
     x, y, x_err, y_err = preprocess([x, y, x_err, y_err])
 
     initial = np.array([k0, b0, sig_int0])
 
     def nll(*args: Any) -> float:
         """Negative log likelihood passed to the optimizer."""
-        return -log_likelihood(*args)
+        return -_log_likelihood(*args)
 
     soln = minimize(nll, initial, args=(x, y, x_err, y_err))
     return soln
@@ -798,18 +801,6 @@ def mcmc_posterior(
     sampler.get_chain())
     """
 
-    def log_likelihood(
-        theta: np.ndarray, x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray
-    ) -> float:
-        """
-        y = kx + b
-        sig = sqrt((k x_err)^2 + y_err^2 + sig_int^2)
-        """
-        k, b, sig_int = theta
-        model = k * x + b
-        sigma2 = np.square(k * x_err) + np.square(y_err) + np.square(sig_int)
-        return -0.5 * np.sum((y - model) ** 2 / sigma2 + np.log(sigma2))
-
     def log_prior(theta: np.ndarray) -> float:
         """Uniform prior: 0.0 inside the parameter ranges, -inf outside."""
         k, b, sig_int = theta
@@ -826,7 +817,7 @@ def mcmc_posterior(
     ) -> float:
         """log_prior + log_likelihood; -inf where the prior forbids."""
         lp = log_prior(theta)
-        return lp + log_likelihood(theta, x, y, x_err, y_err) if np.isfinite(lp) else -np.inf
+        return lp + _log_likelihood(theta, x, y, x_err, y_err) if np.isfinite(lp) else -np.inf
 
     x, y, x_err, y_err = preprocess([x, y, x_err, y_err])
 

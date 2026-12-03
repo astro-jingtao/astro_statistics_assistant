@@ -44,6 +44,44 @@ def _sklearn_random_state(random_state: int | np.random.Generator | None) -> int
     return random_state
 
 
+def _random_control_columns(y: np.ndarray, n_random: int, rng: np.random.Generator) -> np.ndarray:
+    """n_random permuted copies of y, serving as random-feature control columns."""
+    x_rand = np.zeros((y.shape[0], n_random))
+    for i in range(n_random):
+        x_rand[:, i] = rng.permutation(y)
+    return x_rand
+
+
+def _make_rf(problem_type: str, RF_kwargs: dict[str, Any]) -> Any:
+    """Build the random forest for problem_type: the sklearnex estimator when
+    it is available and USE_EX is True, else the plain sklearn one."""
+    if problem_type == "classification":
+        rf_class = (
+            RandomForestClassifier_ex if (EX_AVAILABLE and USE_EX) else RandomForestClassifier
+        )
+    elif problem_type == "regression":
+        rf_class = RandomForestRegressor_ex if (EX_AVAILABLE and USE_EX) else RandomForestRegressor
+    else:
+        raise ValueError("problem_type must be either classification or regression.")
+    return rf_class(**RF_kwargs)
+
+
+def _rf_importance(
+    rf: Any, X_test: np.ndarray, y_test: np.ndarray, importance_type: str, random_state: int | None
+) -> tuple[np.ndarray, Any]:
+    """Return (feature_importance, perm_res): the gini importances (perm_res
+    None), or the mean of 10-repeat permutation importances with the full
+    permutation_importance Bunch."""
+    if importance_type == "gini":
+        return rf.feature_importances_, None
+    if importance_type == "permutation":
+        perm_res = permutation_importance(
+            rf, X_test, y_test, n_repeats=10, random_state=random_state
+        )
+        return perm_res.importances_mean, perm_res
+    raise ValueError("importance_type must be either gini or permutation.")
+
+
 # TODO: plot method use RF importance and correlation coefficient
 
 
@@ -114,10 +152,7 @@ def get_RF_importance(
     rng = np.random.default_rng(random_state)
 
     if add_random:
-        x_rand = np.zeros((x.shape[0], n_random))
-        for i in range(n_random):
-            x_rand[:, i] = rng.permutation(y)
-        x = np.hstack([x, x_rand])
+        x = np.hstack([x, _random_control_columns(y, n_random, rng)])
 
     sklearn_random_state = _sklearn_random_state(random_state)
     if sklearn_random_state is not None and "random_state" not in RF_kwargs:
@@ -127,31 +162,11 @@ def get_RF_importance(
         x, y, test_size=test_size, random_state=sklearn_random_state
     )
 
-    if problem_type == "classification":
-        if EX_AVAILABLE and USE_EX:
-            rf = RandomForestClassifier_ex(**RF_kwargs)
-        else:
-            rf = RandomForestClassifier(**RF_kwargs)
-    elif problem_type == "regression":
-        if EX_AVAILABLE and USE_EX:
-            rf = RandomForestRegressor_ex(**RF_kwargs)
-        else:
-            rf = RandomForestRegressor(**RF_kwargs)
-    else:
-        raise ValueError("problem_type must be either classification or regression.")
-
+    rf = _make_rf(problem_type, RF_kwargs)
     rf.fit(X_train, y_train)
-
-    if importance_type == "gini":
-        feature_importance = rf.feature_importances_
-        perm_res = None
-    elif importance_type == "permutation":
-        perm_res = permutation_importance(
-            rf, X_test, y_test, n_repeats=10, random_state=sklearn_random_state
-        )
-        feature_importance = perm_res.importances_mean
-    else:
-        raise ValueError("importance_type must be either gini or permutation.")
+    feature_importance, perm_res = _rf_importance(
+        rf, X_test, y_test, importance_type, sklearn_random_state
+    )
 
     score_train = rf.score(X_train, y_train)
     score_test = rf.score(X_test, y_test)
@@ -188,6 +203,52 @@ def get_correlation_coefficients(x: Any, y: Any) -> dict[str, Any]:
         "pearsonr": pearsonr(x, y),
         "kendalltau": kendalltau(x, y),
     }
+
+
+def _quantile_transform(
+    x: np.ndarray,
+    y: np.ndarray,
+    x_qt_kwargs: dict[str, Any] | None,
+    y_qt_kwargs: dict[str, Any] | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Fit a QuantileTransformer on x and on y separately (kwargs configure
+    each) and return the transformed samples."""
+    x_qt_kwargs = {} if x_qt_kwargs is None else x_qt_kwargs
+    y_qt_kwargs = {} if y_qt_kwargs is None else y_qt_kwargs
+    return QuantileTransformer(**x_qt_kwargs).fit_transform(x), QuantileTransformer(
+        **y_qt_kwargs
+    ).fit_transform(y)
+
+
+def _robust_mi(
+    x: np.ndarray,
+    y: np.ndarray,
+    k: int,
+    *,
+    x_scaler_bounds: list[tuple[float, float]] | None,
+    y_scaler_bounds: list[tuple[float, float]] | None,
+    da_kwargs: dict[str, Any] | None,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Optimize per-feature scalers of x and y with differential evolution to
+    maximize the KSG mutual information; returns (x_scaler, y_scaler, MI)."""
+    n_x = x.shape[1]
+    n_y = y.shape[1]
+
+    def target(scaler: np.ndarray) -> float:
+        """Negative MI of the scaled inputs; the objective minimized by differential evolution."""
+        x_scaler = scaler[:n_x]
+        y_scaler = scaler[n_x:]
+        return -kraskov_mi(x_scaler * x, y_scaler * y, k=k)
+
+    x_scaler_bounds = [(0.5, 2)] * n_x if x_scaler_bounds is None else x_scaler_bounds
+    y_scaler_bounds = [(0.5, 2)] * n_y if y_scaler_bounds is None else y_scaler_bounds
+    da_kwargs = {} if da_kwargs is None else da_kwargs
+
+    res = differential_evolution(target, x_scaler_bounds + y_scaler_bounds, **da_kwargs)
+
+    x_scaler = res.x[:n_x]
+    y_scaler = res.x[n_x:]
+    return x_scaler, y_scaler, kraskov_mi(x_scaler * x, y_scaler * y, k=k)
 
 
 # x and y are Any, not ndarray: remove_bad rebinds them from
@@ -230,45 +291,20 @@ def get_MI(
     # TODO: other preprocessing
     # seems qt is not good
     if is_qt:
-        if x_qt_kwargs is None:
-            x_qt_kwargs = {}
-        if y_qt_kwargs is None:
-            y_qt_kwargs = {}
-        x_qt = QuantileTransformer(**x_qt_kwargs)
-        y_qt = QuantileTransformer(**y_qt_kwargs)
-        _x = x_qt.fit_transform(x)
-        _y = y_qt.fit_transform(y)
+        _x, _y = _quantile_transform(x, y, x_qt_kwargs, y_qt_kwargs)
     else:
         _x = x
         _y = y
 
-    # here we use DE to optimize the scaler, we choose the max MI
     if robust:
-        n_x = x.shape[1]
-        n_y = y.shape[1]
-
-        def target(scaler: np.ndarray) -> float:
-            """Negative MI of the scaled inputs; the objective minimized by differential evolution."""
-            x_scaler = scaler[:n_x]
-            y_scaler = scaler[n_x:]
-            return -kraskov_mi(x_scaler * _x, y_scaler * _y, k=k)
-
-        if x_scaler_bounds is None:
-            x_scaler_bounds = [(0.5, 2)] * n_x
-        if y_scaler_bounds is None:
-            y_scaler_bounds = [(0.5, 2)] * n_y
-
-        bounds = x_scaler_bounds + y_scaler_bounds
-
-        if da_kwargs is None:
-            da_kwargs = {}
-
-        res = differential_evolution(target, bounds, **da_kwargs)
-
-        x_scaler = res.x[:n_x]
-        y_scaler = res.x[n_x:]
-
-        return x_scaler, y_scaler, kraskov_mi(x_scaler * _x, y_scaler * _y, k=k)
+        return _robust_mi(
+            _x,
+            _y,
+            k,
+            x_scaler_bounds=x_scaler_bounds,
+            y_scaler_bounds=y_scaler_bounds,
+            da_kwargs=da_kwargs,
+        )
 
     return kraskov_mi(_x, _y, k=k)
 
