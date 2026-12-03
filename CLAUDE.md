@@ -47,12 +47,7 @@ Committing without `nbstripout` installed will cause git to error.
 
 Detailed architecture documentation is in [docs/architecture.md](docs/architecture.md). Read that file to understand the data layer, linear regression, plotting, core statistical utilities, ML/feature selection modules, and key coding conventions used throughout the codebase.
 
-<!-- agent-skill:asa-usage/consult-asa-usage-skill -->
-When writing analysis, statistics, or plotting code with the asa
-library, consult the asa-usage skill first (module map, usage
-recipes, verified pitfalls) instead of hand-rolling equivalent
-numpy/pandas logic.
-<!-- /agent-skill:asa-usage/consult-asa-usage-skill -->
+The `asa-usage` skill under `src/asa/skills/` ships with the package for the library's users and is kept in sync with the code; it is not deployed into this repository's `.claude/skills/` — this is the library's own development, where the source and tests are the reference.
 
 ## Autonomous-run byproducts
 
