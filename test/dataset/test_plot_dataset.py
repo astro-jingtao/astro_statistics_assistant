@@ -180,14 +180,24 @@ class TestCornerFacade:
         assert fig is not None
 
     def test_corner_more_names(self, ds):
-        # all-varying columns work; Bcorner rejects constant columns,
-        # so x0_err (all 0.1) is excluded
         fig = ds.corner(["x0", "x1", "y0"])
-        assert fig is not None
+        assert len(fig.axes) == 9
+
+    def test_corner_constant_column_warns_and_plots(self, ds, caplog):
+        # x0_err has no dynamic range: a warning is logged and the
+        # dimension gets the default range instead of raising
+        with caplog.at_level("WARNING", logger="asa.plot_methods.plot_methods"):
+            fig = ds.corner(["x0", "x0_err"])
+        assert len(fig.axes) == 4
+        assert any("no dynamic range" in record.getMessage() for record in caplog.records)
+
+    def test_corner_all_names_by_default(self, ds):
+        fig = ds.corner()
+        assert len(fig.axes) == 36
 
     def test_corner_with_existing_axes(self, ds):
-        # the fig/axes parameter is Bcorner's overplot path: reuse a
-        # figure that already carries a corner layout of the same shape
+        # the axes parameter is the overplot path: reuse a figure that
+        # already carries a corner layout of the same shape
         fig = ds.corner(["x0", "x1"])
         out = ds.corner(["x0", "x1"], axes=fig.axes[0])
         assert out is not None
