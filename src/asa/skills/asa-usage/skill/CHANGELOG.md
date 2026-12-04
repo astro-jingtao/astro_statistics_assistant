@@ -62,6 +62,43 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   arguments stay positional even when defaulted (`ds.corner([...])`,
   `Labels({...})`), and the sklearn protocol `fit(X, y)` keeps `y`
   positional.
+- `asa.weighted_statistic`: every parameter after `x` is keyword-only —
+  `quantile(x, *, w=, q=0.5, N_min=2, axis=None)`; the former positional
+  order `quantile(x, w, q)` is gone. Every function takes `axis=` (None =
+  the whole array, an int reduces along it). `quantile` returns an
+  ndarray shaped like `q` (a scalar `q` gives a 0-d array), accepts a
+  sequence of levels, drops samples with a non-finite value or weight and
+  gives NaN to a slice with fewer than `N_min` clean samples. The
+  callables returned by `asa.binning_methods.get_stat_method` take `w` by
+  keyword.
+- `std_std` is `s / 2 * sqrt(2 / (N_eff - ddof))` (delta method on the
+  variance); the former factor `sqrt((N**2 - 1) / (N - ddof)**2 - 1)` was
+  NaN at ddof=0. The default `ddof` is back to 0, consistent with `std`
+  and `std_mean`.
+- `std_median` (and the `'std_median'` statistic of `bin_1d` /
+  `plot_trend`): the kernel-density bandwidths `'silverman'` (default)
+  and `'scott'` are computed from the data's own scale. Before, the
+  bandwidth ignored the scale of the data and gave wrong standard errors
+  for data not of order unity (`std_median(3 + 1e6 * x)` returned NaN;
+  it is now `1e6 * std_median(x)`). On a standard-normal sample of 200
+  the estimate is about 6 % above the Monte-Carlo standard error.
+- `plot_contour` is built on `asa.binning_methods.density_2d` /
+  `contour_levels` and loses its `quiet` parameter: the "too few points
+  to create valid contours" notice is a logged warning (logger
+  `asa.plot_methods.plot_methods`).
+- `plot_corner` is the package's own corner plot with the same options
+  (weights, truths, quantile lines, titles, `range`, per-dimension
+  `bins`, smoothing, `reverse`, ticks, overplot through `fig=`, the
+  `plot_add` / `plot_add_1d` hooks). A column without dynamic range no
+  longer raises: a warning is logged and the dimension gets the default
+  range of +/- 0.5. `verbose` / `quiet` are gone, `extents` is `range`,
+  and the input validation raises `ValueError`.
+- `plot_trend(y_method=None)` with a std-based `fbetween_method` raises
+  `ValueError` up front (it used to fail with a `TypeError` deep inside).
+- `bin_2d` and `plot_heatmap` default to `min_data=1` like `bin_1d`.
+- `find_contour_outliers(x, y, level, *, return_checker=True, **kwargs)`
+  takes `return_checker` by keyword and logs its messages instead of
+  printing.
 
 ### Added
 
@@ -71,6 +108,32 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
 - `SphericalCoordinatesTransformer.jacobian(r, angles)`: the analytic
   per-sample Jacobian of the spherical-to-Cartesian map, before an
   identity-matrix placeholder.
+- `asa.binning_methods.density_2d(x, y, *, bins=20, range='auto',
+  auto_p=None, weights=None, kde_smooth=False, smooth=None)` returns
+  `(H, x_edges, y_edges)`: the 2-D density behind `plot_contour` — the
+  (weighted) histogram, a gaussian_kde evaluated at the bin centers or a
+  Gaussian-smoothed histogram; non-finite samples and weights are dropped.
+- `asa.binning_methods.contour_mass_fractions(levels)` and
+  `contour_levels(H, *, levels=5)`: the mass fractions `1 -
+  exp(-0.5 sigma**2)` of a sigma ladder (or the given fractions) and the
+  density thresholds whose contours enclose them.
+- `asa.plot_methods.get_subplots`, `split_ax`, the `Jitter` family,
+  `jitter_data`, `resolve_cmap`, `xy2ij_imshow` and `get_color_cycle()`
+  are exported from `asa.plot_methods` (its declared public API).
+- A second test type `probe` (numerical experiments on the statistical
+  estimators, `test/probe/`), deselected by default through `pytest.ini`;
+  run it with `pytest -m probe`.
+
+### Removed
+
+- `asa.Bcorner` (the vendored corner.py): `corner` is `plot_corner` (or
+  `ds.corner`), `hist2d` is `plot_contour`, `quantile` is
+  `asa.weighted_statistic.quantile`.
+- `asa.plot_methods` no longer re-exports `ColorCycler`,
+  `trend_color_cycle`, `scatter_color_cycle`, `prepare_data` (now
+  `asa.utils.prepare_data`) or `loess_2d_map` (it lives in
+  `asa.loess2d`); the import-time constant `COLOR_CYCLE` is replaced by
+  `get_color_cycle()`, which follows a later `plt.style.use(...)`.
 
 ## 2026-12-03
 

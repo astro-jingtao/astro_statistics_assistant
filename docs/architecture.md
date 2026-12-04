@@ -30,18 +30,19 @@ Functions accept `ax=` (defaults to `plt.gca()`), `range=`/`auto_p=` for axis li
 - `plot_trend(x, y, bins=20, ...)` — binned trend with errorbars and fill-between
 - `plot_scatter(x, y, z=..., ...)` — scatter with optional color-coding, KDE coloring, LOESS smoothing, error bars
 - `plot_heatmap(x, y, z, ...)` — 2D binned heatmap (pcolor or contour)
-- `plot_corner(xs, ...)` — wrapper around `asa.Bcorner.corner`
-- `plot_contour(x, y, ...)` — wrapper around `asa.Bcorner.hist2d`
+- `plot_corner(xs, ...)` — the package's own corner plot on `get_subplots`: a 1-D histogram per dimension on the diagonal (`_corner_diagonal`), the `plot_contour` density of every pair below it (`_corner_panel`), the per-figure settings in a `_CornerStyle` NamedTuple, the argument validation in `_corner_samples` / `_corner_weights` / `_corner_range` / `_corner_per_dimension`; messages go through the logger `asa.plot_methods.plot_methods`
+- `plot_contour(x, y, ...)` — layers over `asa.binning_methods.density_2d` / `contour_levels`: data points, white base fill, filled contours or density pcolor, contour lines (`_plot_density_field`, the bin-center field padded by two cells on each side in `_pad_density`); a dimension without dynamic range gets the default range with a logged warning instead of raising
 
 `trend_color_cycle` / `scatter_color_cycle` are module-level `ColorCycler` instances (internal, not exported) that auto-advance colors per axes; `get_color_cycle()` reads the current rcParams color cycle at call time. `asa.plot_methods.__init__` is the public API of the plotting layer on purpose (the plot functions plus the `plot_utils` helpers); internal building blocks stay in their defining modules.
 
 ## Core statistical utilities
 
-- `asa.binning_methods` — `bin_1d()` and `bin_2d()` support arbitrary x/y statistics (`mean`, `median`, `std`, `std_mean`, `std_median`, `q:0.XX` for quantiles). Use `bin_1d(x, y, x_statistic=['mean'], y_statistic=['median', 'q:0.16', 'q:0.84'])` to get everything in one pass. Also `get_epdf()` for empirical PDF with Poisson confidence intervals.
+- `asa.binning_methods` — `bin_1d()` and `bin_2d()` support arbitrary x/y statistics (`mean`, `median`, `std`, `std_mean`, `std_median`, `q:0.XX` for quantiles). Use `bin_1d(x, y, x_statistic=['mean'], y_statistic=['median', 'q:0.16', 'q:0.84'])` to get everything in one pass. Also `get_epdf()` for empirical PDF with Poisson confidence intervals, and the 2-D density stack shared by `plot_contour` and `find_contour_outliers`: `density_2d()` (histogram, gaussian_kde at the bin centers, Gaussian-smoothed histogram), `contour_mass_fractions()` and `contour_levels()` (the thresholds enclosing given mass fractions of a density). `bin_1d` and `bin_2d` both default to `min_data=1`.
 - `asa.robust_statistic.sigma_clip()` — iterative sigma clipping with optional weights and quantile-based std.
-- `asa.weighted_statistic` — weighted `mean`, `median`, `std`, `std_mean`, `std_median`, `std_std`, `quantile`.
+- `asa.weighted_statistic` — weighted `mean`, `median`, `std`, `std_mean`, `std_median`, `std_std`, `quantile`; every parameter after `x` is keyword-only, every function reduces the whole array (`axis=None`) or one axis. Weights are reliability weights for the moments (effective sample size `(sum w)**2 / sum(w**2)`); `quantile` sorts the samples against their cumulative weight (numpy's linear percentile for equal weights), drops non-finite samples and weights, and NaNs slices under `N_min`. `std_median` fits one kernel density per slice with a Silverman bandwidth scaled to the data.
 - `asa.control.control_1d()` — distribution matching between two samples (match by count or probability in bins); `match_N_nd()` draws prescribed per-cell counts from an N-dimensional sample.
-- `asa.outlier_finder` — contour-based outlier detection using 2D histogram density levels.
+- `asa.outlier_finder` — contour-based outlier detection: `find_contour_outliers` takes its contour value from `contour_levels`; `ContourChecker` logs (logger `asa.outlier_finder`) when no contour exists at a level.
+- `asa.Bcorner` is removed: no vendored code remains; the 2-D density and the corner plot are the package's own implementations.
 - `asa.empirical_bayes.shrink` — empirical Bayes shrinkage estimators.
 
 ## ML & feature selection
@@ -52,10 +53,12 @@ Functions accept `ax=` (defaults to `plt.gca()`), `range=`/`auto_p=` for axis li
 
 ## Key conventions
 
-- **Signatures**: functions take their data arguments (samples, names, axes) positionally and everything from the first optional parameter on keyword-only (the dataset constructors also keep `names` and `labels` positional). The plot functions were already built this way; the statistical, regression, ML and utility functions with more than five parameters follow the same rule.
+- **Signatures**: functions take their data arguments (samples, names, axes) positionally — a leading data argument stays positional even when it has a default (`ds.corner([...])`, `auto_subplots(n1, n2)`) — and everything from the first optional parameter on keyword-only; the sklearn protocol methods `fit(X, y)` / `fit_transform(X, y)` keep `y` positional. The dataset constructors also keep `names` and `labels` positional.
 - **NaN/Inf handling**: The regression fitters and the plot functions clean their inputs through `utils.prepare_data(*args, arg_names=, to_transpose=)` — `np.asarray`, joint removal of bad samples (`remove_bad`), and a `ValueError` when an argument is left empty; binning goes through `binned_statistic_robust()` which assigns binnumber `-1` to bad values.
 - **String-to-list normalization**: `string_to_list(x)` wraps a single string in a list but leaves lists/arrays alone — used pervasively for multi-name APIs.
 - **Type predicates**: `is_float` / `is_int` / `is_bool` / `is_real_number(x, kind=None)` share one base check (`_is_of_scalar_type`); `kind='scalar'` accepts only a single value, `kind='array-like'` only an array-like (anything `np.asarray` reads), judged by its values. A bool is neither an int nor a real number.
 - **Kwargs defaults**: `set_default_kwargs(kwargs, **defaults)` shallow-copies and fills defaults — never mutates the caller's dict.
 - **`range` / `auto_p` pattern**: Range can be `None` (min/max), `'auto'` (percentile-based), a `[min, max]` pair, or a list of per-dimension specs. `auto_set_range(*args, _range, auto_p)` normalizes all forms.
 - **Return dicts**: Statistical functions return dicts with descriptive string keys rather than tuples, making results self-documenting.
+- **Docstrings and comments**: numpy style (summary on the opening line, `Parameters` / `Returns` / `Raises` sections, one `name : type` entry per parameter — ruff D417 checks it); comments are English.
+- **Tests**: two types — the default suite, and the `probe` marker (`pytest -m probe test/probe`, deselected by default through `pytest.ini`): numerical experiments that check whether the statistical estimators are reasonable (Monte-Carlo standard errors, weight semantics, equivariance).
