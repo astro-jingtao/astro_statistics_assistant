@@ -107,7 +107,9 @@ select = [
     # Function-size and interface-complexity checks.
     "PLR0911",  # too many return statements
     "PLR0912",  # too many branches
-    "PLR0913",  # too many arguments
+    # PLR0913 (too many arguments) is deliberately not selected: long
+    # keyword-only signatures are a property of this package's plotting and
+    # statistics APIs, and PLR0917 already guards the positional part.
     # PLR0914 (too many local variables) is preview-gated in current ruff: with
     # preview = false it emits a no-effect warning on every run. Commented out,
     # not removed — re-enable by uncommenting once the rule leaves preview.
@@ -264,12 +266,12 @@ convention = "numpy"
 # docstring requirements and some signature/annotation limits.
 "test/**" = [
     "D100", "D101", "D102", "D103", "D104", "D107", "D417",
-    "PLR0913", "PLR0917",
+    "PLR0917",
     "ANN001", "ANN201", "ANN202",
 ]
 "**/test_*.py" = [
     "D100", "D101", "D102", "D103", "D104", "D107", "D417",
-    "PLR0913", "PLR0917",
+    "PLR0917",
     "ANN001", "ANN201", "ANN202",
 ]
 
@@ -279,7 +281,7 @@ convention = "numpy"
 # Vendored third-party code (corner.py, BSD-licensed, minimally adapted):
 # kept as is until the corner/density plotting is replaced by the project's
 # own implementation, so it is exempt from the complexity/arity family.
-"src/asa/Bcorner.py" = ["C901", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
+"src/asa/Bcorner.py" = ["C901", "PLR0912", "PLR0915", "PLR0917"]
 
 # pytest infrastructure often contains fixtures that do not benefit from the same
 # public API documentation and annotation requirements as library code.
