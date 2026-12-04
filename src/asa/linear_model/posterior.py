@@ -14,24 +14,25 @@ from asa.utils import prepare_data
 def get_ans_posterior(
     X: np.ndarray, y: np.ndarray, *, y_err: np.ndarray | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Analytic Gaussian posterior of linear coefficients: beta = pinv(X^T X) X^T y.
+    """Compute the analytic Gaussian posterior of the linear coefficients: beta = pinv(X^T X) X^T y.
 
     Parameters
     ----------
-    X: ndarray with shape (N, p)
-        design matrix (add a constant column for an intercept)
-    y: ndarray with shape (N, )
-        response vector fitted by the linear model
-    y_err: ndarray with shape (N, ), optional
-        if given, both X and y are divided by it (equivalent to 1/sigma^2 weights)
+    X : ndarray
+        Design matrix, shape (N, p); add a constant column for an intercept.
+    y : ndarray
+        Response vector fitted by the linear model, shape (N,).
+    y_err : ndarray or None, optional
+        Measurement errors of y, shape (N,). If given, both X and y are
+        divided by it (equivalent to 1 / sigma^2 weights). Default is None.
 
     Returns
     -------
-    beta: ndarray with shape (p, )
-        posterior mean of the coefficients
-    Sigma: ndarray with shape (p, p)
-        posterior covariance pinv(X^T X)
+    ndarray
+        beta, shape (p,): the posterior mean of the coefficients.
+    ndarray
+        Sigma, shape (p, p): the posterior covariance pinv(X^T X), computed
+        on the scaled design matrix when y_err is given.
     """
 
     if y_err is not None:
@@ -65,21 +66,35 @@ def maximum_likelihood(
     b0: float = 0,
     sig_int0: float = 0,
 ) -> Any:
-    """
-    Maximum-likelihood fit of y = k * x + b with an intrinsic scatter
-    sig_int: total sigma^2 = (k x_err)^2 + y_err^2 + sig_int^2.
+    """Fit y = k * x + b with an intrinsic scatter sig_int by maximum likelihood.
+
+    The likelihood is Gaussian with the total scatter
+    sigma^2 = (k x_err)^2 + y_err^2 + sig_int^2; scipy.optimize.minimize
+    minimizes the negative log likelihood from the starting point
+    (k0, b0, sig_int0). Non-finite samples are removed first.
 
     Parameters
     ----------
-    x, y, x_err, y_err: ndarray with shape (N, )
-        values and their measurement errors; the likelihood scatter is
-        (k x_err)^2 + y_err^2 + sig_int^2
-    k0, b0, sig_int0: float
-        starting point of the optimizer
+    x : array_like
+        Values of the independent variable, shape (N,).
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    x_err : array_like
+        Measurement errors of x, shape (N,).
+    y_err : array_like
+        Measurement errors of y, shape (N,); the likelihood scatter is
+        (k x_err)^2 + y_err^2 + sig_int^2.
+    k0 : float, optional
+        Starting slope of the optimizer. Default is 1.
+    b0 : float, optional
+        Starting intercept of the optimizer. Default is 0.
+    sig_int0 : float, optional
+        Starting intrinsic scatter of the optimizer. Default is 0.
 
     Returns
     -------
-    scipy OptimizeResult; soln.x is (k, b, sig_int)
+    scipy.optimize.OptimizeResult
+        The result of the minimization; soln.x is (k, b, sig_int).
     """
     x, y, x_err, y_err = prepare_data(x, y, x_err, y_err)
 
@@ -105,29 +120,46 @@ def mcmc_posterior(
     emcee_kwargs: dict[str, Any] | None = None,
     random_state: int | np.random.Generator | None = None,
 ) -> emcee.EnsembleSampler:
-    """
-    emcee posterior sampling of the maximum_likelihood model
-    (y = k * x + b with intrinsic scatter; uniform priors over the ranges).
+    """Sample the posterior of the maximum_likelihood model with emcee.
+
+    The model is y = k * x + b with an intrinsic scatter (likelihood as in
+    maximum_likelihood), with uniform priors over the ranges. Non-finite
+    samples are removed first.
 
     Parameters
     ----------
-    x, y, x_err, y_err: ndarray with shape (N, )
-        values and their measurement errors; the likelihood scatter is
-        (k x_err)^2 + y_err^2 + sig_int^2
-    k_range, b_range, sig_int_range: tuple (low, high)
-        uniform prior bounds; walker start points are drawn from them
-    emcee_kwargs: dict, optional
-        passed to the sampler; recognized keys 'nwalkers' (default 8),
-        'steps' (default 5000), 'progress' (default True)
-    random_state: None, int or np.random.Generator
-        seed for the walker start points; the global np.random stream is
-        never consumed nor seeded
+    x : array_like
+        Values of the independent variable, shape (N,).
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    x_err : array_like
+        Measurement errors of x, shape (N,).
+    y_err : array_like
+        Measurement errors of y, shape (N,); the likelihood scatter is
+        (k x_err)^2 + y_err^2 + sig_int^2.
+    k_range : tuple, optional
+        (low, high) bounds of the uniform prior on the slope; the walker
+        start points are drawn from them. Default is (-1e10, 1e10).
+    b_range : tuple, optional
+        (low, high) bounds of the uniform prior on the intercept; the walker
+        start points are drawn from them. Default is (-1e10, 1e10).
+    sig_int_range : tuple, optional
+        (low, high) bounds of the uniform prior on the intrinsic scatter;
+        the walker start points are drawn from them. Default is (0, 1e10).
+    emcee_kwargs : dict or None, optional
+        Passed to the sampler run; the recognized keys are 'nwalkers' (8
+        when absent), 'steps' (5000 when absent) and 'progress' (True when
+        absent). Default is None.
+    random_state : int or np.random.Generator or None, optional
+        Seed for the walker start points; the global np.random stream is
+        never consumed nor seeded. Default is None.
 
     Returns
     -------
-    emcee EnsembleSampler after run_mcmc (read the chain with
-    sampler.get_chain(flat=True), the per-walker chains with
-    sampler.get_chain())
+    emcee.EnsembleSampler
+        The sampler after run_mcmc; read the chain with
+        sampler.get_chain(flat=True) and the per-walker chains with
+        sampler.get_chain().
     """
 
     def log_prior(theta: np.ndarray) -> float:

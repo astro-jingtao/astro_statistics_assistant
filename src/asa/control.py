@@ -1,4 +1,9 @@
-"""Distribution control: subsample 1D samples so that their binned distribution matches a target."""
+"""Distribution control: subsample samples so that their binned distribution matches a target.
+
+control_1d matches two 1D samples to a common target distribution;
+match_P_1d, match_N_1d and match_N_nd subsample one sample to a target
+probability distribution or to given per-bin counts.
+"""
 
 from __future__ import annotations
 
@@ -13,10 +18,39 @@ def _auto_target(
     bins: int,
     _range: tuple[float, float] | list[float] | None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Derive (dist_target, edges) from the samples themselves: the per-bin
-    minimum of the two histograms ('intersection'), or the histogram of x_A
-    or x_B, over `bins` equal-width bins spanning _range (default: the union
-    or the sample's own extent)."""
+    """Derive (dist_target, edges) from the samples themselves.
+
+    The target is the per-bin minimum of the two histograms ('intersection'),
+    or the histogram of x_A or x_B, over `bins` equal-width bins spanning
+    _range (default: the union of the two samples for 'intersection', the
+    sample's own extent otherwise).
+
+    Parameters
+    ----------
+    x_A : array_like
+        The first sample.
+    x_B : array_like
+        The second sample.
+    auto_method : str
+        'intersection', 'x_A' or 'x_B'.
+    bins : int
+        The number of equal-width bins.
+    _range : tuple of float or list of float or None
+        The [min, max] range spanned by the bins; None uses the default
+        extent.
+
+    Returns
+    -------
+    ndarray
+        dist_target: the target distribution, as per-bin counts.
+    ndarray
+        edges: the edges of the bins.
+
+    Raises
+    ------
+    ValueError
+        If auto_method is not 'intersection', 'x_A' or 'x_B'.
+    """
     if auto_method == "intersection":
         if _range is None:
             _range = (np.min(np.concatenate([x_A, x_B])), np.max(np.concatenate([x_A, x_B])))
@@ -45,19 +79,21 @@ def control_1d(
     P_rtol: float = 0,
     random_state: int | np.random.Generator | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Control the distribution of x_A and x_B to be the same.
+    """Control the distribution of x_A and x_B to be the same.
 
     Parameters
     ----------
-    x_A, x_B : array_like
-        1D arrays whose distributions are to be matched.
+    x_A : array_like
+        1D array whose distribution is to be matched.
+    x_B : array_like
+        1D array whose distribution is to be matched.
     mode : str, optional
         The matching mode. Can be 'match_P' or 'match_N'. Default is 'match_P'.
-    dist_target : array_like, optional
-        1D array representing the target distribution.
+    dist_target : array_like or None, optional
+        1D array representing the target distribution: the bin probabilities in
+        'match_P' mode, the per-bin counts in 'match_N' mode.
         If None, the target distribution will be computed based on `auto_method`. Default is None.
-    edges : array_like, optional
+    edges : array_like or None, optional
         1D array representing the edges of bins.
         If None, the edges will be computed based on `auto_method`. Default is None.
     auto_method : str, optional
@@ -65,33 +101,37 @@ def control_1d(
         Can be 'intersection', 'x_A', or 'x_B'. Default is 'intersection'.
     bins : int, optional
         Number of bins, only used when both `dist_target` and `edges` are None. Default is 10.
-    _range : list of 2 elements, optional
+    _range : tuple of float or list of float or None, optional
         Range for computing `dist_target` and `edges`, only used when both `dist_target`
         and `edges` are None.
-        If None, the range will be computed based on the minimum and maximum of the union
-        set of `x_A` and `x_B`. Default is None.
+        If None, the range will be the minimum and maximum of the union of `x_A` and `x_B`
+        for 'intersection', or of the sample itself for 'x_A' / 'x_B'. Default is None.
     P_atol : float, optional
         Absolute tolerance for 'match_P' mode, default is 1e-3, only used when mode is 'match_P'.
     P_rtol : float, optional
         Relative tolerance for 'match_P' mode, default is 0, only used when mode is 'match_P'.
-    random_state : None, int or np.random.Generator, optional
+    random_state : int or np.random.Generator or None, optional
         Seed forwarded to the per-bin index draws; the global np.random
-        stream is never consumed nor seeded.
+        stream is never consumed nor seeded. Default is None.
 
     Returns
     -------
-    A_index, B_index : array_like
-        Indices of `x_A` and `x_B` after matching.
-    dist_target : array_like
-        Target distribution.
-    edges : array_like
-        Edges of bins.
+    ndarray
+        A_index, the indices of `x_A` after matching.
+    ndarray
+        B_index, the indices of `x_B` after matching.
+    ndarray
+        dist_target, the target distribution.
+    ndarray
+        edges, the edges of the bins.
 
     Raises
     ------
     ValueError
-        If `dist_target` and `edges` are not both None or not None,
-        or if `mode` is not 'match_N' or 'match_P'.
+        If exactly one of `dist_target` and `edges` is None,
+        or if `mode` is not 'match_N' or 'match_P'; the errors of
+        match_P_1d and match_N_1d (and of an unknown `auto_method`) are
+        propagated.
 
     Notes
     -----
@@ -137,11 +177,7 @@ def match_P_1d(
     P_rtol: float = 0,
     random_state: int | np.random.Generator | None = None,
 ) -> np.ndarray:
-    """
-    Subsample x_parent so that its binned distribution matches a target probability distribution.
-
-    P_atol / P_rtol are the absolute / relative bin-probability tolerances of
-    the match (defaults as in control_1d).
+    """Subsample x_parent so that its binned distribution matches a target probability distribution.
 
     P_target (bin probabilities, normalized internally to sum to 1) is
     matched by searching for the largest total sample count whose per-bin
@@ -149,10 +185,29 @@ def match_P_1d(
     given tolerances; the actual index selection is delegated to
     match_N_1d.
 
-    random_state (None, int or np.random.Generator) seeds the per-bin index
-    draws; the global np.random stream is never consumed nor seeded.
+    Parameters
+    ----------
+    x_parent : array_like
+        The samples to subsample.
+    P_target : array_like
+        The target probability of every bin; normalized internally to sum
+        to 1.
+    edges : array_like
+        The bin edges.
+    P_atol : float, optional
+        The absolute tolerance of the match on the bin probabilities (the
+        defaults are those of control_1d). Default is 1e-3.
+    P_rtol : float, optional
+        The relative tolerance of the match on the bin probabilities. Default
+        is 0.
+    random_state : int or np.random.Generator or None, optional
+        Seed of the per-bin index draws; the global np.random stream is
+        never consumed nor seeded. Default is None.
 
-    Returns the indices of the selected samples.
+    Returns
+    -------
+    ndarray
+        The indices of the selected samples.
 
     Raises
     ------
@@ -194,16 +249,29 @@ def match_N_1d(
     *,
     random_state: int | np.random.Generator | None = None,
 ) -> np.ndarray:
-    """
-    Randomly subsample x_parent to given per-bin counts.
+    """Randomly subsample x_parent to given per-bin counts.
 
     Within each bin (the last bin includes its right edge), exactly
     N_target[i - 1] samples are drawn without replacement from a
     np.random.Generator seeded by random_state; the per-bin selections are
-    combined into one index array. The global np.random stream is never
-    consumed nor seeded.
+    combined into one index array. Samples outside the edges are ignored.
+    The global np.random stream is never consumed nor seeded.
 
-    Returns the indices of the selected samples.
+    Parameters
+    ----------
+    x_parent : array_like
+        The samples to subsample.
+    N_target : array_like
+        The number of samples to draw from every bin.
+    edges : array_like
+        The bin edges.
+    random_state : int or np.random.Generator or None, optional
+        Seed of the per-bin draws. Default is None.
+
+    Returns
+    -------
+    ndarray
+        The indices of the selected samples, bin by bin.
 
     Raises
     ------
@@ -247,12 +315,24 @@ def match_N_1d(
 
 
 def _nd_bin_indices(x_parent: np.ndarray, edges: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
-    """Per-sample bin indices of x_parent in the product grid of edges.
+    """Compute the per-sample bin indices of x_parent in the product grid of edges.
 
-    Returns (index, inside): index has the shape of x_parent and holds, per
-    sample, the 0-based bin in every dimension (the last bin of a dimension
-    includes its right edge, as in match_N_1d); inside marks the samples
-    that fall into the grid (NaN and out-of-range samples are outside).
+    Parameters
+    ----------
+    x_parent : ndarray
+        The samples, shape (n_samples, n_dim).
+    edges : list of ndarray
+        One increasing 1-D edge array per dimension.
+
+    Returns
+    -------
+    ndarray
+        index: has the shape of x_parent and holds, per sample, the 0-based
+        bin in every dimension (the last bin of a dimension includes its
+        right edge, as in match_N_1d).
+    ndarray
+        inside: marks the samples that fall into the grid (NaN and
+        out-of-range samples are outside).
     """
     index = np.empty(x_parent.shape, dtype=int)
     inside = np.ones(x_parent.shape[0], dtype=bool)
@@ -290,8 +370,8 @@ def match_N_nd(
         The per-cell counts, an integer array of shape (n_bins_0, ..., n_bins_{n_dim-1}).
     edges : sequence of array_like
         One 1-D array of bin edges per dimension.
-    random_state : None, int or np.random.Generator, optional
-        Seed of the per-cell draws.
+    random_state : int or np.random.Generator or None, optional
+        Seed of the per-cell draws. Default is None.
 
     Returns
     -------
@@ -301,9 +381,9 @@ def match_N_nd(
     Raises
     ------
     ValueError
-        If N_target is not an integer array of the grid's shape, if the
-        edges do not fit N_target, or if a cell holds fewer samples than
-        N_target requires.
+        If N_target is not an integer array of the grid's shape, if
+        x_parent is not 2D, if the edges do not fit N_target, or if a cell
+        holds fewer samples than N_target requires.
     """
 
     x_parent = np.asarray(x_parent)

@@ -14,20 +14,26 @@ from asa.utils import prepare_data
 
 
 def get_OLS(x: np.ndarray, y: np.ndarray, *, return_res: bool = False) -> dict[str, Any] | Any:
-    """
-    Ordinary least squares of y = k * x + b with HC1 robust errors.
+    """Fit y = k * x + b with ordinary least squares (HC1 robust errors).
 
     Parameters
     ----------
-    x, y: ndarray with shape (N, )
-        non-finite points are removed first
-    return_res: bool
-        if True, return the statsmodels results object instead of the dict
+    x : array_like
+        Values of the independent variable, shape (N,); non-finite points
+        are removed first.
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    return_res : bool, optional
+        If True, return the statsmodels results object instead of the dict.
+        Default is False.
 
     Returns
     -------
-    dict with 'k' and 'b' as (value, error) tuples (HC1 standard errors),
-    residual 'std', and the fitted 'func'
+    dict or statsmodels results object
+        By default a dict with 'k' and 'b' as (value, error) tuples (HC1
+        standard errors), the residual 'std' and the fitted 'func' (the
+        model callable); with return_res, the statsmodels OLS results
+        object.
     """
     # y = kx + b
     x, y = prepare_data(x, y)
@@ -43,21 +49,22 @@ def get_OLS(x: np.ndarray, y: np.ndarray, *, return_res: bool = False) -> dict[s
 
 
 def get_OLS_nd(X: np.ndarray, y: np.ndarray) -> tuple[Any, Callable[[np.ndarray], Any]]:
-    """
-    Multivariate OLS on a design matrix (constant added internally).
+    """Fit a multivariate OLS on a design matrix (constant added internally).
 
     Parameters
     ----------
-    X: ndarray with shape (N, p)
-        design matrix; a constant column is added internally
-    y: ndarray with shape (N, )
-        response vector paired with the rows of X
+    X : array_like
+        Design matrix, shape (N, p); a constant column is added internally.
+        Non-finite samples are removed first.
+    y : array_like
+        Response vector paired with the rows of X, shape (N,).
 
     Returns
     -------
-    results: statsmodels results object
-    func: callable
-        predicts on new (N, p) data with the fitted coefficients
+    statsmodels results object
+        The fitted OLS model (results).
+    callable
+        func, predicting on new (N, p) data with the fitted coefficients.
     """
     X, y = prepare_data(X, y)
     X = sm.add_constant(X)
@@ -74,20 +81,27 @@ def get_OLS_nd(X: np.ndarray, y: np.ndarray) -> tuple[Any, Callable[[np.ndarray]
 def get_WLS(
     x: np.ndarray, y: np.ndarray, y_err: np.ndarray, *, return_res: bool = False
 ) -> dict[str, Any] | Any:
-    """
-    Weighted least squares of y = k * x + b (weights 1 / y_err^2, HC1 errors).
+    """Fit y = k * x + b with weighted least squares (weights 1 / y_err^2, HC1 errors).
 
     Parameters
     ----------
-    x, y, y_err: ndarray with shape (N, )
-        non-finite points are removed first
-    return_res: bool
-        if True, return the statsmodels results object instead of the dict
+    x : array_like
+        Values of the independent variable, shape (N,); non-finite points
+        are removed first.
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    y_err : array_like
+        Measurement errors of y setting the weights 1 / y_err^2, shape (N,).
+    return_res : bool, optional
+        If True, return the statsmodels results object instead of the dict.
+        Default is False.
 
     Returns
     -------
-    dict with 'k' and 'b' as (value, error) tuples, residual 'std',
-    and the fitted 'func' — same shape as get_OLS
+    dict or statsmodels results object
+        By default a dict with 'k' and 'b' as (value, error) tuples, the
+        residual 'std' and the fitted 'func' - the same shape as get_OLS;
+        with return_res, the statsmodels WLS results object.
     """
     # y = kx + b
     x, y, y_err = prepare_data(x, y, y_err)
@@ -119,26 +133,28 @@ def _line_fit_results(results: Any, x: np.ndarray, y: np.ndarray) -> dict[str, A
 def get_WLS_nd(
     X: np.ndarray, y: np.ndarray, y_err: np.ndarray, *, return_res: bool = False
 ) -> tuple[Any, Callable[[np.ndarray], Any]] | Any:
-    """Multivariate weighted least squares (weights 1 / y_err^2).
+    """Fit a multivariate weighted least squares (weights 1 / y_err^2, constant added internally).
 
     Parameters
     ----------
-    X : ndarray with shape (N, p)
-        Design matrix; a constant column is added internally.
-    y : ndarray with shape (N, )
-        Response vector paired with the rows of X.
-    y_err : ndarray with shape (N, )
-        Measurement errors of y setting the weights 1 / y_err^2.
+    X : array_like
+        Design matrix, shape (N, p); a constant column is added internally.
+        Non-finite samples are removed first.
+    y : array_like
+        Response vector paired with the rows of X, shape (N,).
+    y_err : array_like
+        Measurement errors of y setting the weights 1 / y_err^2, shape (N,).
     return_res : bool, optional
         If True, return the statsmodels results object instead of the
-        (results, func) tuple.
+        (results, func) tuple. Default is False.
 
     Returns
     -------
-    results : statsmodels results object
-        The fitted WLS model.
-    func : callable
-        Predicts on new (N, p) samples with the fitted coefficients.
+    tuple or statsmodels results object
+        By default the tuple (results, func): results is the fitted WLS
+        model (a statsmodels results object) and func predicts on new
+        (N, p) samples with the fitted coefficients; with return_res,
+        results alone.
     """
     X, y, y_err = prepare_data(X, y, y_err)
 
@@ -168,25 +184,37 @@ def get_ODR(
     y_err: np.ndarray | None = None,
     return_res: bool = False,
 ) -> dict[str, Any] | Any:
-    """
-    Orthogonal distance regression of y = k * x + b — handles errors in
-    both axes (scipy ODR; missing errors default to unit weights).
+    """Fit y = k * x + b with orthogonal distance regression (scipy ODR).
+
+    Errors in both axes are handled; missing errors default to unit weights
+    (a small eps keeps a zero error from becoming an infinite weight).
 
     Parameters
     ----------
-    x, y: ndarray with shape (N, )
-        data pairs fitted by the orthogonal regression
-    x_err, y_err: ndarray with shape (N, ), optional
-        measurement errors setting the per-axis weights 1 / err^2
-    return_res: bool
-        if True, return the scipy ODR output instead of the dict
+    x : array_like
+        Values of the independent variable, shape (N,); non-finite samples
+        are removed first.
+    y : array_like
+        Values of the dependent variable, shape (N,); the data pairs (x, y)
+        are fitted by the orthogonal regression.
+    x_err : array_like or None, optional
+        Measurement errors of x setting the per-axis weights 1 / err^2,
+        shape (N,). Default is None (unit errors).
+    y_err : array_like or None, optional
+        Measurement errors of y setting the per-axis weights 1 / err^2,
+        shape (N,). Default is None (unit errors).
+    return_res : bool, optional
+        If True, return the scipy ODR output instead of the dict. Default is
+        False.
 
     Returns
     -------
-    dict with 'k' and 'b' as (value, error) tuples, the residual stds
-    'x_std' (in x units) and 'y_std' (in y units), the orthogonal
-    'd_std', the models 'func_xy' (y from x) and 'func_yx' (x from y),
-    and the scipy ODR output as 'results' (as get_ODR_nd does)
+    dict or scipy ODR output
+        By default a dict with 'k' and 'b' as (value, error) tuples, the
+        residual stds 'x_std' (in x units) and 'y_std' (in y units), the
+        orthogonal 'd_std', the models 'func_xy' (y from x) and 'func_yx'
+        (x from y), and the scipy ODR output as 'results' (as get_ODR_nd
+        does); with return_res, the scipy ODR output alone.
     """
 
     # https://docs.scipy.org/doc/scipy/reference/odr.html
@@ -307,31 +335,44 @@ def get_ODR_nd(
     input_mode: str = "samples_features",  # "samples_features" or "features_samples"
     return_res: bool = False,
 ) -> dict[str, Any] | Any:
-    """Multivariate orthogonal distance regression (ODR) with errors in X and y.
+    """Fit a multivariate orthogonal distance regression (ODR) with errors in X and y.
+
+    The model is y = X @ coeffs + intercept; errors in X and y are handled,
+    with unit weights where not given.
 
     Parameters
     ----------
-    X : array-like
+    X : array_like
         Design matrix, shape (n_samples, n_features) by default, or
         (n_features, n_samples) when input_mode is "features_samples".
-    y : array-like
+    y : array_like
         Response vector, shape (n_samples,).
-    X_err : array-like or None, optional
-        Measurement errors of X, same shape as X; unit errors when None.
-    y_err : array-like or None, optional
-        Measurement errors of y, same shape as y; unit errors when None.
+    X_err : array_like or None, optional
+        Measurement errors of X, same shape as X. Default is None (unit
+        errors).
+    y_err : array_like or None, optional
+        Measurement errors of y, same shape as y. Default is None (unit
+        errors).
     input_mode : str, optional
-        "samples_features" (default) or "features_samples", the layout of
-        the X argument.
+        "samples_features" or "features_samples", the layout of the X
+        argument. Default is "samples_features".
     return_res : bool, optional
-        If True, return the scipy ODR output instead of the dict.
+        If True, return the scipy ODR output instead of the dict. Default is
+        False.
 
     Returns
     -------
-    dict
-        'coeffs' and 'intercept' as (value, error) entries, the residual
-        'y_std', the orthogonal 'd_std', the predictor 'func_xy' and the
-        scipy ODR output 'results'.
+    dict or scipy ODR output
+        By default a dict with 'coeffs' and 'intercept' as (value, error)
+        entries, the residual 'y_std', the orthogonal 'd_std', the predictor
+        'func_xy' and the scipy ODR output 'results'; with return_res, the
+        scipy ODR output alone.
+
+    Raises
+    ------
+    ValueError
+        If X is not 2D, input_mode is invalid, or y does not have the same
+        number of samples as X.
     """
 
     # 1. arrange the inputs
@@ -401,29 +442,42 @@ def get_OLS_bs(
     alpha: float = 0.32,
     random_state: int | np.random.Generator | None = None,
 ) -> list[Any] | dict[str, Any]:
-    """
-    Bootstrap-resampled OLS: fit get_OLS on random subsamples and summarize.
+    """Fit y = k * x + b on bootstrap resamples with OLS and summarize.
+
+    Each resample draws a common index subset of x and y (without
+    replacement) and fits get_OLS on it.
 
     Parameters
     ----------
-    x, y: ndarray with shape (N, )
-        data pairs; each resample draws a common index subset of both
-    bs_N: float or int
-        if < 1, the fraction of points per resample; if >= 1, the per-resample point count
-    bs_times: int
-        number of bootstrap resamples
-    return_res: bool
-        if True, return the list of raw get_OLS results instead of the summary
-    alpha: float
-        percentile level for the confidence intervals
-    random_state: None, int or np.random.Generator
-        seed for the resample index draws; the global np.random stream is
-        never consumed nor seeded
+    x : array_like
+        Values of the independent variable, shape (N,); the data pairs of
+        each resample are a common index subset of x and y (non-finite
+        points are removed inside each resample by get_OLS).
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    bs_N : float or int, optional
+        If < 1, the fraction of points per resample; if >= 1, the
+        per-resample point count. Default is 0.8.
+    bs_times : int, optional
+        Number of bootstrap resamples. Default is 1000.
+    return_res : bool, optional
+        If True, return the list of raw get_OLS results instead of the
+        summary. Default is False.
+    alpha : float, optional
+        Percentile level for the confidence intervals, which span the
+        [alpha / 2, 1 - alpha / 2] percentiles. Default is 0.32.
+    random_state : int or np.random.Generator or None, optional
+        Seed for the resample index draws; the global np.random stream is
+        never consumed nor seeded. Default is None.
 
     Returns
     -------
-    dict with 'k', 'b', 'std' as (median, lower, upper) percentile tuples,
-    'func' the median model, and 'func_interval' the pointwise envelope
+    dict or list
+        By default a dict with 'k', 'b', 'std' as (median, lower, upper)
+        percentile tuples, 'func' the median model, and 'func_interval' the
+        pointwise envelope (see get_linear_model_interval_bs); with
+        return_res, the list of the raw get_OLS results of every resample
+        (statsmodels results objects).
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -470,14 +524,29 @@ def get_OLS_bs(
 def get_linear_regression(
     x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray
 ) -> dict[str, Any]:
-    """
-    Run the 1D regression suite at once: OLS (both directions), WLS
-    (both directions), and unweighted plus weighted ODR.
+    """Run the 1D regression suite at once.
+
+    OLS (both directions), WLS (both directions), and unweighted plus
+    weighted ODR.
+
+    Parameters
+    ----------
+    x : array_like
+        Values of the independent variable, shape (N,).
+    y : array_like
+        Values of the dependent variable, shape (N,).
+    x_err : array_like
+        Measurement errors of x, shape (N,).
+    y_err : array_like
+        Measurement errors of y, shape (N,).
 
     Returns
     -------
-    dict with keys 'OLS_xy', 'OLS_yx', 'WLS_xy', 'WLS_yx', 'ODR_nw',
-    'ODR_w' — each the result dict of the corresponding method
+    dict
+        With the keys 'OLS_xy', 'OLS_yx', 'WLS_xy', 'WLS_yx', 'ODR_nw' and
+        'ODR_w', each the result dict of the corresponding method: OLS of y
+        on x and of x on y, WLS of y on x (weights from y_err) and of x on
+        y (weights from x_err), ODR without and with the errors.
     """
     return {
         "OLS_xy": get_OLS(x, y),
@@ -497,21 +566,35 @@ def xy2logxy(
     *,
     no_invalid_value_warning: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Convert x, y, x_err, y_err to logx, logy, logx_err, logy_err; log means log10.
+    """Convert x, y, x_err, y_err to logx, logy, logx_err, logy_err (log means log10).
 
     Parameters
     ----------
-    x, y, x_err, y_err : array_like
-        values and their measurement errors; each error propagates as
-        err / (value * ln(10))
+    x : array_like
+        Values of the independent variable.
+    y : array_like
+        Values of the dependent variable.
+    x_err : array_like
+        Measurement errors of x; each error propagates as err / (value *
+        ln(10)).
+    y_err : array_like
+        Measurement errors of y; each error propagates as err / (value *
+        ln(10)).
 
     no_invalid_value_warning : bool, optional
-        If True, suppress RuntimeWarning: invalid value encountered in log10.
+        If True, suppress the RuntimeWarning "invalid value encountered in
+        log10" (raised for non-positive values). Default is False.
 
     Returns
     -------
-    logx, logy, logx_err, logy_err : array_like
+    ndarray
+        logx = log10(x).
+    ndarray
+        logy = log10(y).
+    ndarray
+        logx_err = x_err / (x * ln(10)).
+    ndarray
+        logy_err = y_err / (y * ln(10)).
     """
 
     # Save the current error handling settings

@@ -38,62 +38,95 @@ def plot_hist(
     ecolor: Any = None,
     **kwargs,
 ) -> tuple[Any, ...]:
-    """
-    Plot the histogram of x with optional color-coding by z variable.
+    """Plot the histogram of x with optional color-coding by a z variable.
+
+    The bin edges are computed once with `np.histogram_bin_edges`, so the bin
+    counts and the per-bin statistic of `z` share the same bins. The error bars
+    span the interval that `get_epdf` derives from the bin counts.
 
     Parameters
     ----------
     x : array_like
-        Input data for histogram.
+        Input data for the histogram; non-finite samples are removed.
     bins : int or array_like, optional
         Number of bins or bin edges. Default is 10.
-    range : tuple, optional
-        Lower and upper range of bins.
+    range : tuple of float, optional
+        Lower and upper range of the bins. Default is None, i.e. the full data
+        range.
     weights : array_like, optional
-        Weights for each data point.
-    ax : Axes, optional
-        Matplotlib axes object.
+        Weights for each data point, used for the bin counts and for the
+        per-bin statistic of `z`. Default is None.
+    ax : matplotlib.axes.Axes, optional
+        The axes to draw on; uses the current axes if None.
     density : bool, optional
-        If True, normalize histogram. Default is False.
+        If True, normalize the histogram: the counts, the error bars and the
+        returned `lower` and `upper` are scaled so that the histogram
+        integrates to 1 over the bins. Default is False.
     interval : str, optional
-        Confidence interval type. Default is "frequentist-confidence".
+        Confidence interval type, passed to `astropy.stats.poisson_conf_interval`
+        through `get_epdf`. Default is "frequentist-confidence".
     sigma : float, optional
         Sigma level for error bars. Default is 1.
     background : float, optional
-        Background for Poisson confidence interval. Default is 0.
+        Background for the Poisson confidence interval. Default is 0.
     confidence_level : float, optional
-        Confidence level for interval.
+        Confidence level for the interval. Default is None.
     return_data : bool, optional
-        If True, return data dict. Default is False.
+        If True, return the data dict as a third element (see Returns).
+        Default is False.
     hide_zero_errorbar : bool, optional
-        Hide error bars that are zero. Default is False.
+        If True, error bars of length zero are replaced by NaN and therefore
+        not drawn. Default is False.
     z : array_like, optional
-        Variable for color-coding bars via cmap.
+        Variable for color-coding the bars via `cmap`, through its per-bin
+        statistic `z_statistic`. Default is None (no color-coding).
     z_statistic : str, optional
-        Statistic to compute for z in each bin. Default is 'mean'.
-    cmap : str or Colormap, optional
-        Colormap for z-based coloring.
-    vmin, vmax : float, optional
-        Min/max values for colormap normalization.
+        Statistic to compute for z in each bin: 'mean', 'median', 'std',
+        'std_mean', 'std_median', 'std_std' or 'q:<p>' (the quantile at p).
+        Default is 'mean'.
+    cmap : str or matplotlib.colors.Colormap, optional
+        Colormap for the z-based coloring. Default is None, which uses the
+        rcParams default colormap (`image.cmap`).
+    vmin : float, optional
+        Minimum value for the colormap normalization. Default is None, i.e.
+        the minimum of the per-bin statistic of `z`.
+    vmax : float, optional
+        Maximum value for the colormap normalization. Default is None, i.e.
+        the maximum of the per-bin statistic of `z`.
     color : color or None, optional
-        Bar color. If None and z/cmap provided, uses cmap-mapped colors.
+        Bar color, passed as `color` to `ax.bar` (any matplotlib color
+        specification, or an array-like with one color per bar). If None and
+        `z` is given, the cmap-mapped colors are used. Default is None.
     facecolor : color or None, optional
-        Bar face color. If None and z/cmap provided, uses cmap-mapped colors.
+        Bar face color; when given, it replaces `color`. If None, `color` is
+        used, hence the cmap-mapped colors when `color` is None as well and
+        `z` is given. Default is None.
     edgecolor : color or None, optional
-        Bar edge color. If None and z/cmap provided, uses cmap-mapped colors.
+        Bar edge color, passed as `edgecolor` to `ax.bar`. Default is None
+        (left to matplotlib).
     ecolor : color or None, optional
-        Error bar color. If None and z/cmap provided, uses cmap-mapped colors.
+        Error bar color, passed as `ecolor` to `ax.bar`. Default is None (left
+        to matplotlib).
     **kwargs : dict
-        Additional arguments passed to ax.bar().
+        Additional keyword arguments passed to `ax.bar`.
 
     Returns
     -------
-    ax : Axes
-        The axes object.
-    sm : ScalarMappable or None
-        ScalarMappable for colorbar (when z and cmap are used).
-    data : dict, optional
-        If return_data=True, returns dict with N, edges, centers, lower, upper.
+    matplotlib.axes.Axes
+        The axes holding the histogram.
+    matplotlib.cm.ScalarMappable or None
+        The mappable the bar colors were drawn from, meant for a colorbar;
+        None when `z` is not given.
+    dict
+        Present only when `return_data` is True, with the keys `N` (the bin
+        counts, or the densities when `density` is True), `edges` (the bin
+        edges), `centers` (the bin centers), `lower` and `upper` (the bounds of
+        the interval).
+
+    Raises
+    ------
+    ValueError
+        If `x` is empty after removing non-finite values.
     """
     if ax is None:
         ax = plt.gca()

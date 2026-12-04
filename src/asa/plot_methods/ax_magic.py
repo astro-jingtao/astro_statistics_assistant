@@ -12,8 +12,7 @@ import numpy as np
 def ax_fill_between(
     y1: float, y2: float, *, ax: matplotlib.axes.Axes | None = None, **kwargs
 ) -> None:
-    """
-    Fill a horizontal band between y1 and y2 spanning the axes' current x-limits.
+    """Fill a horizontal band between y1 and y2 spanning the axes' current x-limits.
 
     The x-limits are read before and restored afterwards so that the fill
     does not move them.
@@ -40,8 +39,7 @@ def ax_fill_between(
 def ax_fill_betweenx(
     x1: float, x2: float, *, ax: matplotlib.axes.Axes | None = None, **kwargs
 ) -> None:
-    """
-    Fill a vertical band between x1 and x2 spanning the axes' current y-limits.
+    """Fill a vertical band between x1 and x2 spanning the axes' current y-limits.
 
     The y-limits are read before and restored afterwards so that the fill
     does not move them.
@@ -76,23 +74,26 @@ def plot_line(
     ax: matplotlib.axes.Axes | None = None,
     **kwargs,
 ) -> None:
-    """
-    Plot a line on the given axes.
+    """Plot a straight reference line on the given axes.
+
+    Exactly one line is drawn. A vertical line at `x` or a horizontal line at
+    `y` takes precedence over the oblique forms, which need one of the
+    combinations (p1, p2), (p1, k), (p1, b) or (k, b).
 
     Parameters
     ----------
     x : float, optional
-        The x-coordinate where the vertical line should be plotted.
+        The x-coordinate of the vertical line (`ax.axvline`). Default is None.
     y : float, optional
-        The y-coordinate where the horizontal line should be plotted.
-    p1 : tuple, optional
-        The coordinates of the first point on the line.
-    p2 : tuple, optional
-        The coordinates of the second point on the line.
+        The y-coordinate of the horizontal line (`ax.axhline`). Default is None.
+    p1 : tuple of float, optional
+        The (x, y) coordinates of the first point on the line. Default is None.
+    p2 : tuple of float, optional
+        The (x, y) coordinates of the second point on the line. Default is None.
     k : float, optional
-        The slope of the line.
+        The slope of the line. Default is None.
     b : float, optional
-        The y-intercept of the line.
+        The y-intercept of the line. Default is None.
     ax : matplotlib.axes.Axes, optional
         The axes on which to plot the line; uses the current axes if None.
     **kwargs : dict
@@ -102,7 +103,8 @@ def plot_line(
     Raises
     ------
     ValueError
-        If the input is invalid.
+        If the given arguments match none of the combinations `x`, `y`,
+        (p1, p2), (p1, k), (p1, b) or (k, b).
     """
     if ax is None:
         ax = plt.gca()
@@ -145,8 +147,7 @@ def plot_log_line(
     is_input_log: bool = True,
     **kwargs,
 ) -> None:
-    """
-    Plot a power-law reference line y = 10**b * x**k on the given axes.
+    """Plot a power-law reference line y = 10**b * x**k on the given axes.
 
     The line is defined in log10-log10 space by log10(y) = k * log10(x) + b,
     specified either by two points (p1, p2), by one point plus `k` or `b`,
@@ -155,25 +156,25 @@ def plot_log_line(
 
     Parameters
     ----------
-    p1 : tuple, optional
-        The first point on the line, as (x, y).
-    p2 : tuple, optional
-        The second point on the line, as (x, y).
+    p1 : tuple of float, optional
+        The first point on the line, as (x, y). Default is None.
+    p2 : tuple of float, optional
+        The second point on the line, as (x, y). Default is None.
     k : float, optional
-        The slope in log10-log10 space.
+        The slope in log10-log10 space. Default is None.
     b : float, optional
-        The intercept in log10-log10 space.
+        The intercept in log10-log10 space. Default is None.
     ax : matplotlib.axes.Axes, optional
         The axes to plot on; uses the current axes if None.
-    range : tuple, optional
-        The x range (data coordinates) over which to draw the line; defaults
-        to the axes' current x-limits.
-    N : int
+    range : tuple of float, optional
+        The x range (data coordinates) over which to draw the line. Default is
+        None, i.e. the axes' current x-limits.
+    N : int, optional
         Number of x samples used to draw the line. Default is 1000.
-    is_input_log : bool
+    is_input_log : bool, optional
         Whether the coordinates of p1 and p2 are already log10 values; if
-        False (not default), they are taken as raw data values and converted
-        with np.log10. Default is True.
+        False, they are taken as raw data values and converted with np.log10.
+        Default is True.
     **kwargs : dict
         Additional keyword arguments passed to `ax.plot`.
 

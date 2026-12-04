@@ -1,6 +1,11 @@
 """Plotting subpackage of asa.
 
-This __init__ re-exports on purpose: it is the public API of the plotting layer, and users, the examples, the tests and the packaged skill import the plot functions and their helpers from `asa.plot_methods`. Only public API lives here; internal building blocks (ColorCycler, the per-function color cycles `trend_color_cycle` / `scatter_color_cycle`) stay in their defining modules.
+This __init__ re-exports on purpose: it is the public API of the plotting
+layer, and users, the examples, the tests and the packaged skill import the
+plot functions and their helpers from `asa.plot_methods`. Only public API
+lives here; internal building blocks (ColorCycler, the per-function color
+cycles `trend_color_cycle` / `scatter_color_cycle`) stay in their defining
+modules.
 """
 
 from asa.plot_methods.ax_magic import (

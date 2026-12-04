@@ -62,28 +62,47 @@ def search_combination_OLS(
 ) -> tuple:
     """Search for the best combination of features using OLS.
 
-    Args:
-        X (np.ndarray): The features to use for training.
-        y (np.ndarray): The labels to use for training.
-        n_components (int, optional): The number of features to use.
-            Defaults to 2.
-        allow_small_n (bool, optional): Whether to allow the number of
-            features to be less than n_components. Defaults to False.
-        return_more (bool, optional): Whether to return all the results. Defaults
-            to False.
-        metric (str, optional): The metric to use for selecting the best
-            combination: 'mse_resid', 'r2' or 'bic'. Defaults to
-            'mse_resid'.
-        is_sigma_clip (bool, optional): Whether to use sigma clipping to
-            remove outliers. Defaults to False.
-        sigma (float, optional): The sigma value to use for sigma clipping.
-            Defaults to 3.0.
+    Every candidate combination of feature columns of X is fitted with
+    get_OLS_nd and ranked by the chosen metric.
 
-    Returns:
-        tuple: (best_combination, best_results), where best_results is the
-            OLS result (as returned by get_OLS_nd) of the best combination;
-            with return_more, also the dict of every combination's results,
-            the rank array and the metric values of all combinations.
+    Parameters
+    ----------
+    X : array_like
+        The features to use for training, shape (N, n_features).
+    y : array_like
+        The labels to use for training, shape (N,).
+    n_components : int, optional
+        The number of features to use. Default is 2.
+    allow_small_n : bool, optional
+        Whether to allow the number of features to be less than n_components
+        (combinations of every size from 1 to n_components are then
+        searched). Default is False.
+    return_more : bool, optional
+        Whether to return all the results. Default is False.
+    metric : str, optional
+        The metric to use for selecting the best combination: 'mse_resid',
+        'r2' or 'bic'. Default is 'mse_resid'.
+    is_sigma_clip : bool, optional
+        Whether to use sigma clipping of the residuals of a first fit to
+        remove outliers before refitting. Default is False.
+    sigma : float, optional
+        The sigma value to use for sigma clipping. Default is 3.0.
+
+    Returns
+    -------
+    tuple
+        (best_combination, best_results) by default: best_combination is
+        the tuple of feature indices of the best combination and
+        best_results its OLS fit, i.e. the (results, func) tuple returned by
+        get_OLS_nd. With return_more, (best_combination, best_results,
+        results, rank, res_metric), adding the dict of every combination's
+        results, the rank array and the metric values of all combinations.
+
+    Raises
+    ------
+    ValueError
+        If n_components exceeds the number of features, or metric is
+        unknown.
     """
 
     def get_metric(results: Any, *, metric: str = "mse_resid") -> Any:
@@ -165,34 +184,55 @@ def search_combination_RF_cls(
     search (get_RF_CVS with problem_type 'classification'); the result of
     each combination is kept as a CVBest wrapper.
 
-    Args:
-        X (np.ndarray): The features to use for training.
-        y (np.ndarray): The labels to use for training.
-        n_components (int, optional): The number of features to use.
-            Defaults to 2.
-        allow_small_n (bool, optional): Whether to allow the number of
-            features to be less than n_components. Defaults to False.
-        return_more (bool, optional): Whether to return all the results. Defaults
-            to False.
-        metric (str, optional): The metric to use for selecting the best
-            combination: 'balanced_accuracy' or 'accuracy'. Defaults to
-            'balanced_accuracy'.
-        CVS_method (str): Hyperparameter-search method ('grid' or 'random')
-            forwarded to get_RF_CVS.
-        param_grid: Parameter grid for the grid search; 'basic' selects a
-            predefined grid. Forwarded to get_RF_CVS.
-        param_distributions: Parameter distributions for the random search.
-            Forwarded to get_RF_CVS.
-        drop_estimator (bool, optional): Whether to drop the fitted best
-            estimator from the CVBest results. Defaults to False.
-        CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
-            forwarded to the search in get_RF_CVS.
+    Parameters
+    ----------
+    X : array_like
+        The features to use for training, shape (N, n_features).
+    y : array_like
+        The labels to use for training, shape (N,).
+    n_components : int, optional
+        The number of features to use. Default is 2.
+    allow_small_n : bool, optional
+        Whether to allow the number of features to be less than n_components
+        (combinations of every size from 1 to n_components are then
+        searched). Default is False.
+    return_more : bool, optional
+        Whether to return all the results. Default is False.
+    metric : str, optional
+        The metric to use for selecting the best combination:
+        'balanced_accuracy' or 'accuracy' (passed to the search as its
+        'scoring'). Default is 'balanced_accuracy'.
+    CVS_method : str, optional
+        Hyperparameter-search method ('grid' or 'random') forwarded to
+        get_RF_CVS. Default is 'grid'.
+    param_grid : dict or list of dict or str or None, optional
+        Parameter grid for the grid search; 'basic' selects a predefined
+        grid. Forwarded to get_RF_CVS. Default is 'basic'.
+    param_distributions : dict or None, optional
+        Parameter distributions for the random search. Forwarded to
+        get_RF_CVS. Default is None.
+    drop_estimator : bool, optional
+        Whether to drop the fitted best estimator from the CVBest results.
+        Default is False.
+    CVS_kwargs : dict or None, optional
+        Extra keyword arguments (e.g. cv) forwarded to the search in
+        get_RF_CVS; the 'scoring' entry is set from metric. Default is None.
 
-    Returns:
-        tuple: (best_combination, best_results), where best_results is the
-            CVBest of the best combination; with return_more, also the dict
-            of every combination's results, the rank array and the metric
-            values of all combinations.
+    Returns
+    -------
+    tuple
+        (best_combination, best_results) by default: best_combination is
+        the tuple of feature indices of the best combination and
+        best_results its CVBest wrapper. With return_more, (best_combination,
+        best_results, results, rank, res_metric), adding the dict of every
+        combination's CVBest results, the rank array and the CV score
+        (best_score_, the chosen metric) of all combinations.
+
+    Raises
+    ------
+    ValueError
+        If n_components exceeds the number of features, metric is unknown,
+        or the search parameters are invalid (see get_RF_CVS).
     """
 
     if CVS_kwargs is None:
@@ -247,34 +287,55 @@ def search_combination_RF_reg(
     search (get_RF_CVS with problem_type 'regression'); the result of each
     combination is kept as a CVBest wrapper.
 
-    Args:
-        X (np.ndarray): The features to use for training.
-        y (np.ndarray): The labels to use for training.
-        n_components (int, optional): The number of features to use.
-            Defaults to 2.
-        allow_small_n (bool, optional): Whether to allow the number of
-            features to be less than n_components. Defaults to False.
-        return_more (bool, optional): Whether to return all the results. Defaults
-            to False.
-        metric (str, optional): The metric to use for selecting the best
-            combination: 'mse_resid' (scored as neg_mean_squared_error) or
-            'r2'. Defaults to 'mse_resid'.
-        CVS_method (str): Hyperparameter-search method ('grid' or 'random')
-            forwarded to get_RF_CVS.
-        param_grid: Parameter grid for the grid search; 'basic' selects a
-            predefined grid. Forwarded to get_RF_CVS.
-        param_distributions: Parameter distributions for the random search.
-            Forwarded to get_RF_CVS.
-        drop_estimator (bool, optional): Whether to drop the fitted best
-            estimator from the CVBest results. Defaults to False.
-        CVS_kwargs (dict): Extra keyword arguments (e.g. scoring, cv)
-            forwarded to the search in get_RF_CVS.
+    Parameters
+    ----------
+    X : array_like
+        The features to use for training, shape (N, n_features).
+    y : array_like
+        The labels to use for training, shape (N,).
+    n_components : int, optional
+        The number of features to use. Default is 2.
+    allow_small_n : bool, optional
+        Whether to allow the number of features to be less than n_components
+        (combinations of every size from 1 to n_components are then
+        searched). Default is False.
+    return_more : bool, optional
+        Whether to return all the results. Default is False.
+    metric : str, optional
+        The metric to use for selecting the best combination: 'mse_resid'
+        (scored as neg_mean_squared_error) or 'r2'. Default is 'mse_resid'.
+    CVS_method : str, optional
+        Hyperparameter-search method ('grid' or 'random') forwarded to
+        get_RF_CVS. Default is 'grid'.
+    param_grid : dict or list of dict or str or None, optional
+        Parameter grid for the grid search; 'basic' selects a predefined
+        grid. Forwarded to get_RF_CVS. Default is 'basic'.
+    param_distributions : dict or None, optional
+        Parameter distributions for the random search. Forwarded to
+        get_RF_CVS. Default is None.
+    drop_estimator : bool, optional
+        Whether to drop the fitted best estimator from the CVBest results.
+        Default is False.
+    CVS_kwargs : dict or None, optional
+        Extra keyword arguments (e.g. cv) forwarded to the search in
+        get_RF_CVS; the 'scoring' entry is set from metric. Default is None.
 
-    Returns:
-        tuple: (best_combination, best_results), where best_results is the
-            CVBest of the best combination; with return_more, also the dict
-            of every combination's results, the rank array and the metric
-            values of all combinations.
+    Returns
+    -------
+    tuple
+        (best_combination, best_results) by default: best_combination is
+        the tuple of feature indices of the best combination and
+        best_results its CVBest wrapper. With return_more, (best_combination,
+        best_results, results, rank, res_metric), adding the dict of every
+        combination's CVBest results, the rank array and the metric value of
+        all combinations (the CV best_score_ for 'r2', minus best_score_,
+        i.e. the mean squared error, for 'mse_resid').
+
+    Raises
+    ------
+    ValueError
+        If n_components exceeds the number of features, metric is unknown,
+        or the search parameters are invalid (see get_RF_CVS).
     """
 
     if CVS_kwargs is None:
@@ -321,13 +382,31 @@ class CVBest:
     Keeps only the best CV score (best_score_) and, unless drop_estimator
     was set, the best estimator refit on the whole dataset
     (best_estimator_).
+
+    Attributes
+    ----------
+    best_score_ : float
+        Best cross-validation score of the fitted search.
+    best_estimator_ : Any or None
+        Best estimator of the search, refit on the whole dataset; None when
+        drop_estimator is True.
     """
 
     def __init__(self, cvs: Any, *, drop_estimator: bool = False) -> None:
-        """Store the best score of the fitted search; keep its best estimator unless drop_estimator is True."""
+        """Store the best score of the fitted search and its best estimator (unless dropped).
+
+        Parameters
+        ----------
+        cvs : Any
+            Fitted search object exposing best_score_ and best_estimator_
+            (e.g. a sklearn GridSearchCV or RandomizedSearchCV).
+        drop_estimator : bool, optional
+            If True, do not keep the best estimator (best_estimator_ is
+            None). Default is False.
+        """
         self.best_score_: float = cvs.best_score_
         self.best_estimator_: Any = None if drop_estimator else cvs.best_estimator_
 
     def __repr__(self) -> str:
-        """Show the stored best score and best estimator."""
+        """Return a string with the stored best score and best estimator."""
         return f"CVBest(\n    best_score={self.best_score_}, \n    best_estimator={self.best_estimator_}\n)"

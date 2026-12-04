@@ -1,7 +1,7 @@
-"""
-Analytic (first-order) error propagation for elementary operations, plus a Monte-Carlo alternative.
+"""First-order error propagation for elementary operations, plus a Monte-Carlo alternative.
 
-https://en.wikipedia.org/wiki/Propagation_of_uncertainty
+The analytic formulas follow
+https://en.wikipedia.org/wiki/Propagation_of_uncertainty.
 """
 
 # TODO: test cover all
@@ -25,18 +25,50 @@ def sample_based_propagation(
     n_samples: int = 100,
     random_state: int | np.random.Generator | None = None,
 ) -> Any:
-    """
-    Propagate uncertainties through func by Monte Carlo sampling.
+    """Propagate uncertainties through func by Monte Carlo sampling.
 
     Each positional index in args_pos and each key in kwargs_key must
     reference a (value, error) pair within args/kwargs; every such value is
     replaced by n_samples Gaussian draws of shape (n_samples,) + value.shape
     and func is called once with the sampled arguments, so func must
-    broadcast over the leading sample axis.
+    broadcast over the leading sample axis. args and the given kwargs dict
+    are modified in place: the (value, error) pairs are replaced by the
+    draws.
 
-    random_state: None, int or np.random.Generator
-        seed for the Gaussian draws; the global np.random stream is never
-        consumed nor seeded.
+    Parameters
+    ----------
+    func : callable
+        The function to propagate through.
+    args : list
+        The positional arguments of func; the entries listed in args_pos
+        are (value, error) pairs.
+    kwargs : dict or None, optional
+        The keyword arguments of func; the entries listed in kwargs_key are
+        (value, error) pairs. Default is None.
+    args_pos : list of int or None, optional
+        The positions in args of the (value, error) pairs. Default is None
+        (none).
+    kwargs_key : dict or None, optional
+        The keys in kwargs of the (value, error) pairs; only the keys are
+        used. Default is None (none).
+    n_samples : int, optional
+        The number of Monte Carlo draws. Default is 100.
+    random_state : int or np.random.Generator or None, optional
+        Seed for the Gaussian draws; the global np.random stream is never
+        consumed nor seeded. Default is None.
+
+    Returns
+    -------
+    Any
+        The result of func, evaluated once with the sampled arguments (a
+        leading sample axis of length n_samples for every propagated
+        argument).
+
+    Raises
+    ------
+    ValueError
+        If the value and the error of a (value, error) pair have different
+        dimensions.
     """
 
     if args_pos is None:
@@ -78,9 +110,23 @@ def log(
     x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
-    """
-    calculate the error of log(x)
-    |x_err/x|
+    """Calculate the error of log(x).
+
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_err : array_like
+        The error(s) of x.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of log(x), ``|x_err / x|``.
+    tuple of ndarray
+        ``(error, log(x))`` instead, when with_value is True.
     """
     if with_value:
         return np.abs(x_err / x), np.log(x)
@@ -91,9 +137,23 @@ def log10(
     x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
-    """
-    calculate the error of log10(x)
-    |x_err/(log(10) * x)|
+    """Calculate the error of log10(x).
+
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_err : array_like
+        The error(s) of x.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of log10(x), ``|x_err / (log(10) * x)|``.
+    tuple of ndarray
+        ``(error, log10(x))`` instead, when with_value is True.
     """
     if with_value:
         return np.abs(x_err / x / np.log(10)), np.log10(x)
@@ -101,10 +161,19 @@ def log10(
 
 
 def log10_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
-    """
-    calculate the snr of log10(x)
+    """Calculate the SNR of log10(x).
 
-    |log10(x) * x_snr * log(10)|
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_snr : array_like
+        The SNR of x.
+
+    Returns
+    -------
+    ndarray
+        The SNR of log10(x), ``log10(x) * x_snr * log(10)``.
     """
     return np.log10(x) * (x_snr * np.log(10))
 
@@ -112,10 +181,23 @@ def log10_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
 def exp(
     x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """
-    calculate the error of exp(x)
+    """Calculate the error of exp(x).
 
-    |x_err * exp(x)|
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_err : array_like
+        The error(s) of x.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of exp(x), ``|x_err * exp(x)|``.
+    tuple of ndarray
+        ``(error, exp(x))`` instead, when with_value is True.
     """
     # sourcery skip: assign-if-exp, reintroduce-else
     value = np.exp(x)
@@ -127,10 +209,25 @@ def exp(
 def power(
     x: np.ndarray, x_err: np.ndarray, *, a: float = 1, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """
-    calculate the error of x**a
+    """Calculate the error of x**a.
 
-    |a * x**(a-1) * x_err|
+    Parameters
+    ----------
+    x : array_like
+        The input value(s); converted to float when a < 0.
+    x_err : array_like
+        The error(s) of x.
+    a : float, optional
+        The exponent. Default is 1.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of x**a, ``|a * x**(a - 1) * x_err|``.
+    tuple of ndarray
+        ``(error, x**a)`` instead, when with_value is True.
     """
     if a < 0:
         # convert x to float
@@ -143,10 +240,21 @@ def power(
 
 
 def power_snr(x: np.ndarray, x_snr: np.ndarray, *, a: float = 1) -> np.ndarray:
-    """
-    calculate the snr of x**a
+    """Calculate the SNR of x**a.
 
-    |x_snr/a|
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_snr : array_like
+        The SNR of x.
+    a : float, optional
+        The exponent. Default is 1.
+
+    Returns
+    -------
+    ndarray
+        The SNR of x**a, ``|x_snr / a|``.
     """
     return np.abs(x_snr / a)
 
@@ -154,12 +262,42 @@ def power_snr(x: np.ndarray, x_snr: np.ndarray, *, a: float = 1) -> np.ndarray:
 def square(
     x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """Error of x**2, as a special case of power."""
+    """Return the error of x**2, as a special case of power.
+
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_err : array_like
+        The error(s) of x.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of x**2.
+    tuple of ndarray
+        ``(error, x**2)`` instead, when with_value is True.
+    """
     return power(x, x_err, a=2, with_value=with_value)
 
 
 def square_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
-    """SNR of x**2, as a special case of power_snr."""
+    """Return the SNR of x**2, as a special case of power_snr.
+
+    Parameters
+    ----------
+    x : array_like
+        The input value(s).
+    x_snr : array_like
+        The SNR of x.
+
+    Returns
+    -------
+    ndarray
+        The SNR of x**2, ``|x_snr / 2|``.
+    """
     return power_snr(x, x_snr, a=2)
 
 
@@ -170,11 +308,30 @@ def ratio(
     x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
-    """
-    The error of x/y
-    |x/y| * ((x_err/x)**2 + (y_err/y)**2)**0.5
-    or
-    ((x_err/y)**2 + (y_err * x/y**2)**2)**0.5
+    """Calculate the error of x / y.
+
+    The error is ``|x/y| * ((x_err/x)**2 + (y_err/y)**2)**0.5``, which equals
+    ``((x_err/y)**2 + (y_err * x/y**2)**2)**0.5``.
+
+    Parameters
+    ----------
+    x : array_like
+        The numerator.
+    y : array_like
+        The denominator.
+    x_err : array_like
+        The error(s) of x.
+    y_err : array_like
+        The error(s) of y.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of x / y.
+    tuple of ndarray
+        ``(error, x / y)`` instead, when with_value is True.
     """
     err = np.sqrt(np.square(x_err / y) + np.square((x * y_err) / np.square(y)))
     if with_value:
@@ -186,9 +343,29 @@ def multiply(
     x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
-    """
-    calculate the error of xy
-    sqrt(x**2 * y_err**2 + y**2 * x_err**2)
+    """Calculate the error of x*y.
+
+    The error is ``sqrt(x**2 * y_err**2 + y**2 * x_err**2)``.
+
+    Parameters
+    ----------
+    x : array_like
+        The first factor.
+    y : array_like
+        The second factor.
+    x_err : array_like
+        The error(s) of x.
+    y_err : array_like
+        The error(s) of y.
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of x*y.
+    tuple of ndarray
+        ``(error, x * y)`` instead, when with_value is True.
     """
     err = np.sqrt(np.square(x_err * y) + np.square(x * y_err))
     if with_value:
@@ -208,10 +385,31 @@ def sum(
     with_value: bool = False,
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
-    """
-    return the error of
-    sum(x_i * w_i/sum(w_i) * a_i)
-    = sum((x_err_i * w_i/sum(w_i) * a_i)**2)**0.5
+    """Return the error of sum(x_i * w_i / sum(w) * a_i).
+
+    The error is ``sum((x_err_i * w_i / sum(w) * a_i)**2)**0.5``, the sum
+    running along axis 0.
+
+    Parameters
+    ----------
+    xs : array_like
+        The values to sum, along axis 0.
+    x_errs : array_like
+        The errors of xs.
+    w : array_like or None, optional
+        The weights: each weight enters as ``w_i / sum(w)``. Default is None
+        (no weighting).
+    a : array_like or None, optional
+        The coefficients a_i. Default is None (all ones).
+    with_value : bool, optional
+        If True, return the value together with the error. Default is False.
+
+    Returns
+    -------
+    ndarray
+        The error of the weighted sum.
+    tuple of ndarray
+        ``(error, the weighted sum)`` instead, when with_value is True.
     """
     x_errs = np.asarray(x_errs)
     if a is None:

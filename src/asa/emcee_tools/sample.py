@@ -28,7 +28,7 @@ def sample_until_convergence(
 
     Parameters
     ----------
-    p0 : array_like or State
+    p0 : array_like or emcee.State
         The initial state of the walkers.
     sampler : emcee.EnsembleSampler
         The sampler to run.
@@ -38,7 +38,8 @@ def sample_until_convergence(
         Maximum number of rounds.
     verbose : bool, optional
         Passed as run_mcmc's progress and enables the failure prints.
-    **kwargs
+        Default is False.
+    **kwargs : dict
         Forwarded to run_mcmc.
 
     Returns

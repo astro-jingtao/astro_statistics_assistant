@@ -7,6 +7,10 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
 
 ### Changed
 
+- Docstrings follow the numpy style package-wide (summary on the opening
+  line, `Parameters` / `Returns` / `Raises` sections, one `name : type`
+  entry per parameter) and every comment is English. Docstrings that
+  disagreed with the code now describe the code.
 - "Same unit" for a list of Quantity scalars added under a new,
   undeclared name is now judged as written (by the unit's hash):
   `kg` and `1000 g` are different units and raise ValueError;

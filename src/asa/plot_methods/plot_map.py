@@ -17,21 +17,26 @@ def imshow(
     pmax: float | None = None,
     **kwargs,
 ) -> matplotlib.image.AxesImage:
-    """
-    imshow wrapper with masking and percentile-based color scaling.
+    """Display an image with optional masking and percentile-based color scaling.
 
     Parameters
     ----------
-    X : array-like
+    X : array_like
         The image data passed to `ax.imshow`.
     ax : matplotlib.axes.Axes, optional
         The axes to draw on; uses the current axes if None.
-    mask : array-like of bool, optional
-        Boolean mask of the same shape as X; entries where it is False are set to NaN before plotting.
+    mask : array_like of bool, optional
+        Boolean mask of the same shape as X; entries where it is False are set
+        to NaN before plotting, on a float copy of X (X itself is not
+        modified). Default is None (no masking).
     pmin : float, optional
-        Percentile used to set `vmin` via `np.nanpercentile`; ignored (with a printed notice) if `vmin` is already provided in kwargs.
+        Percentile used to set `vmin` via `np.nanpercentile`; ignored (with a
+        printed notice) if `vmin` is already provided in kwargs. Default is
+        None.
     pmax : float, optional
-        Percentile used to set `vmax` via `np.nanpercentile`; ignored (with a printed notice) if `vmax` is already provided in kwargs.
+        Percentile used to set `vmax` via `np.nanpercentile`; ignored (with a
+        printed notice) if `vmax` is already provided in kwargs. Default is
+        None.
     **kwargs : dict
         Additional keyword arguments passed to `ax.imshow`.
 

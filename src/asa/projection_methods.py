@@ -20,19 +20,32 @@ def get_LDA_projection(
 ) -> np.ndarray | tuple[np.ndarray, LinearDiscriminantAnalysis]:
     """Project data onto the leading LDA components.
 
-    Args:
-        x (np.ndarray): The data to project.
-        y (np.ndarray): The labels to use for training the LDA.
-        n_components (int): The number of components to project onto.
-        use_transform (bool): If True (default), project with lda.transform;
-            otherwise project with the full lda.scalings_ matrix.
-        return_more (bool): Whether to also return the fitted LDA object.
-        LDA_kwargs (dict): Extra keyword arguments for
-            sklearn.discriminant_analysis.LinearDiscriminantAnalysis.
+    Parameters
+    ----------
+    x : array_like
+        The data to project, shape (N, n_features).
+    y : array_like
+        The labels to use for training the LDA, shape (N,).
+    n_components : int, optional
+        The number of components to project onto. Default is 1.
+    use_transform : bool, optional
+        If True, project with lda.transform (the first n_components
+        components); otherwise project with the full lda.scalings_ matrix
+        (every direction the LDA found). Default is True.
+    return_more : bool, optional
+        Whether to also return the fitted LDA object. Default is False.
+    LDA_kwargs : dict or None, optional
+        Extra keyword arguments for
+        sklearn.discriminant_analysis.LinearDiscriminantAnalysis. Default is
+        None.
 
-    Returns:
-        np.ndarray: The projection of the data onto the first n_components of
-            LDA; with return_more, (x_projected, lda).
+    Returns
+    -------
+    ndarray or tuple
+        x_projected, the projection of the data onto the first n_components
+        LDA components (shape (N, n_components)); onto every column of
+        lda.scalings_ when use_transform is False. With return_more, the
+        tuple (x_projected, lda) with the fitted LinearDiscriminantAnalysis.
     """
     if LDA_kwargs is None:
         LDA_kwargs = {}
@@ -57,9 +70,23 @@ def lda_loop(X: np.ndarray, y: np.ndarray, *, n_loop: int = 2) -> tuple[np.ndarr
     space of the directions found so far, making the extracted directions
     orthogonal in the original feature space.
 
-    Returns (basics_proj, basics_null): the (n_features, n_loop) matrix of
-    directions expressed in the original coordinates, and the orthonormal
-    basis of the remaining null space.
+    Parameters
+    ----------
+    X : ndarray
+        The data to fit the LDAs on, shape (N, n_features).
+    y : array_like
+        The class labels, shape (N,).
+    n_loop : int, optional
+        The number of directions to extract. Default is 2.
+
+    Returns
+    -------
+    ndarray
+        basics_proj, shape (n_features, n_loop): the directions expressed in
+        the original coordinates.
+    ndarray
+        basics_null, shape (n_features, n_features - n_loop): the
+        orthonormal basis of the remaining null space.
     """
     basics_proj = np.zeros((X.shape[1], n_loop))
     X_proj = X.copy()

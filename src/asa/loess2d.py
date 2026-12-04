@@ -1,7 +1,7 @@
-"""
-2D LOESS (locally weighted regression) smoothing of scattered samples and maps.
+"""2D LOESS (locally weighted regression) smoothing of scattered samples and maps.
 
-Modified from the original implementation of Kai Wang (王凯, https://www.kosmoswalker.com/).
+Modified from the original implementation of Kai Wang
+(https://www.kosmoswalker.com/).
 """
 
 from __future__ import annotations
@@ -25,7 +25,68 @@ class LOESS2D:
     scaled by their quantile spreads (the median shift of the
     normalization is dropped so the coordinates stay in [0, boxsize); x
     is additionally scaled by xy_ratio) and the box is scaled the same
-    way. See __init__ for the parameters.
+    way.
+
+    Parameters
+    ----------
+    x : array_like
+        The x coordinates of the samples, shape (N,).
+    y : array_like
+        The y coordinates of the samples, shape (N,).
+    val : array_like
+        The values of the samples, shape (N,).
+    n_nbr : float
+        The number of neighbours for smoothing, or the fraction of the
+        total population: ``int(n_nbr)`` when ``n_nbr >= 1``, else
+        ``int(n_nbr * N)``.
+    w : array_like or None, optional
+        The weight for each point, shape (N,). Default is None (all
+        weights 1).
+    boxsize : float or array_like or None, optional
+        If assigned a value, the distance is calculated in a periodic box;
+        coordinates must lie in [0, boxsize) as scipy requires, and in
+        this mode quantile normalization keeps only its scale part
+        (each axis is divided by its q84 - q17 spread, x additionally
+        scaled by xy_ratio; the median shift is dropped because it
+        would move ~half the data below zero). The boxsize of each
+        axis is scaled identically, so the wrap-around semantics are
+        unchanged, and the two axes get the same automatic relative
+        weighting as in the non-periodic mode. Default is None (no
+        periodic box).
+    xy_ratio : float, optional
+        The weight of x in the calculation of the distance: after the
+        quantile normalization, x is multiplied by xy_ratio, so
+        ``d = sqrt((xy_ratio * (x_1 - x_2))**2 + (y_1 - y_2)**2)`` in
+        normalized coordinates. Default is 1.
+    verbose : bool, optional
+        If True, print the resolved number of neighbors. Default is False.
+    quiet : bool, optional
+        If True, suppress the warning printed for a degenerate
+        coordinate axis (q84 == q17). Default is False.
+
+    Attributes
+    ----------
+    _xnorm : callable
+        The transform normalizing the x coordinates.
+    _ynorm : callable
+        The transform normalizing the y coordinates.
+    _xn : ndarray
+        The normalized x coordinates of the samples.
+    _yn : ndarray
+        The normalized y coordinates of the samples.
+    _val : ndarray
+        The sample values.
+    _w : ndarray
+        The per-point weights.
+    _tree : scipy.spatial.KDTree
+        The neighbor search tree built on the normalized coordinates.
+    _n_nbr : int
+        The resolved number of neighbors.
+
+    Raises
+    ------
+    ValueError
+        If the resolved number of neighbors exceeds the number of points.
     """
 
     def __init__(
@@ -41,29 +102,18 @@ class LOESS2D:
         verbose: bool = False,
         quiet: bool = False,
     ) -> None:
-        """
-        x, y, val: ndarray with shape (N, )
-            input coordinate and values
-        n_nbr: number of neighbours for smoothing, or fraction w.r.t. to the total population
-            # of neighbors = (n_nbr >= 1) ? int(n_nbr) : int(n_nbr * N)
-        w: ndarray with shape (N, )
-            weight for each point
-        boxsize: optional
-            if assigned a value, the distance is calculated in a periodic box;
-            coordinates must lie in [0, boxsize) as scipy requires, and in
-            this mode quantile normalization keeps only its scale part
-            (each axis is divided by its q84 - q17 spread, x additionally
-            scaled by xy_ratio; the median shift is dropped because it
-            would move ~half the data below zero). The boxsize of each
-            axis is scaled identically, so the wrap-around semantics are
-            unchanged, and the two axes get the same automatic relative
-            weighting as in the non-periodic mode.
-        xy_ratio:
-            weight in the calculation of distance
-            d = sqrt(xy_ratio * (x_1 - x_2)^2 + (y_1 - y_2)^2)^2
-        quiet: bool
-            if True, suppress the warning printed for a degenerate
-            coordinate axis (q84 == q17)
+        """Build the smoother: normalize the coordinates, build the KDTree, resolve n_nbr.
+
+        The parameters are documented in the class docstring. With boxsize,
+        the tree is periodic (the boxsize is scaled like the coordinates);
+        the normalized coordinates of the samples are cached and n_nbr is
+        resolved to an integer count.
+
+        Raises
+        ------
+        ValueError
+            If the resolved number of neighbors exceeds the total number of
+            points.
         """
         # Record the transformation for x and y coordinates
         if boxsize is None:
@@ -95,13 +145,24 @@ class LOESS2D:
             print(f"# of neighbors for smoothing: {self._n_nbr}")
 
     def __call__(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-        """
-        Evaluate the smoothed value at each query point (x, y).
+        """Evaluate the smoothed value at each query point (x, y).
 
         The neighbours are looked up in normalized coordinates and their
         values are averaged with tricube weights of the normalized
         distances, further multiplied by the per-point weights w. x and y
         must be 1D arrays of equal length.
+
+        Parameters
+        ----------
+        x : array_like
+            The x coordinates of the query points, shape (n,).
+        y : array_like
+            The y coordinates of the query points, shape (n,).
+
+        Returns
+        -------
+        ndarray
+            The smoothed values at the query points, shape (n,).
         """
         x_norm = self._xnorm(x)
         y_norm = self._ynorm(y)
@@ -119,15 +180,41 @@ class LOESS2D:
         quiet: bool = False,
         shift: bool = True,
     ) -> tuple[Callable[[np.ndarray], np.ndarray], float]:
-        """
-        Normalize the coordinate using quantiles rather than the standard deviation
-        to avoid the impact of outliners.
+        """Normalize a coordinate using quantiles rather than the standard deviation.
 
-        With shift=False only the scaling is applied (no median shift),
-        for the periodic mode where coordinates must stay in [0, boxsize).
-        Returns the transform together with the multiplicative scale it
-        applies, so the caller can scale the boxsize identically; a
-        degenerate axis (q84 == q17) maps to zero and reports a scale of 1.
+        Quantiles avoid the impact of outliers. With shift=False only the
+        scaling is applied (no median shift), for the periodic mode where
+        coordinates must stay in [0, boxsize). Returns the transform
+        together with the multiplicative scale it applies, so the caller
+        can scale the boxsize identically; a degenerate axis (q84 == q17)
+        maps to zero and reports a scale of 1.
+
+        Parameters
+        ----------
+        arr : array_like
+            The coordinate to normalize.
+        ratio : float, optional
+            The factor applied after the scaling (xy_ratio for the x axis).
+            Default is 1.
+        axis : str, optional
+            The name of the axis, used in the degenerate-axis warning.
+            Default is "".
+        quiet : bool, optional
+            If True, suppress the degenerate-axis warning. Default is False.
+        shift : bool, optional
+            If True (the default), also subtract the median; otherwise only
+            scale.
+
+        Returns
+        -------
+        callable
+            The transform mapping the coordinate to its normalized form,
+            ``(arr - median) / (q84 - q17) * ratio`` (without the median
+            shift when shift is False).
+        float
+            The multiplicative scale the transform applies,
+            ``ratio / (q84 - q17)``, so the caller can scale the boxsize
+            identically.
         """
         xl, x_med, xu = np.quantile(arr, [0.17, 0.5, 0.84])
         if xu == xl:
@@ -155,9 +242,28 @@ def loess_smooth(
     """Smooth a 2D map by LOESS over the pixels selected by mask.
 
     The pixels where mask is True (default: all) provide the sample
-    coordinates (their row and column indices), values Z and weights W of
-    the LOESS2D fit, which is then evaluated at every pixel of the map,
-    returning an array with the shape of Z.
+    coordinates (their column index as x and row index as y), values Z and
+    weights W of the LOESS2D fit, which is then evaluated at every pixel of
+    the map, returning an array with the shape of Z.
+
+    Parameters
+    ----------
+    Z : array_like
+        The 2D map to smooth.
+    W : array_like or None, optional
+        The weight of each pixel, same shape as Z. Default is None (all
+        weights 1).
+    n_nbr : float, optional
+        The number of neighbours for smoothing, or the fraction w.r.t. the
+        number of selected pixels (see LOESS2D). Default is 0.5.
+    mask : array_like or None, optional
+        The boolean mask of the pixels that enter the fit, same shape as Z.
+        Default is None (all pixels).
+
+    Returns
+    -------
+    ndarray
+        The smoothed map, with the shape of Z.
     """
 
     if W is None:
@@ -180,30 +286,37 @@ def loess_2d_map(
     w: np.ndarray | None = None,
     n_nbr: float = 0.5,
 ) -> np.ndarray:
-    """It takes the x, y, and z values of the original data, the xnew and ynew values of the new position, and the
-    number of neighbors to use in the LOESS fit, and returns the z values of the new grid
+    """Interpolate scattered data (x, y, z) onto the grid points (xnew, ynew) by LOESS.
+
+    It takes the x, y, and z values of the original data, the xnew and ynew
+    values of the new positions, and the number of neighbors to use in the
+    LOESS fit, and returns the z values of the new grid.
 
     Parameters
     ----------
-    x
-        the x-coordinates of the data points
-    y
-        the y-coordinates of the data points
-    z
-        the data to be smoothed
-    xnew
-        the x-coordinates of the points at which to interpolate
-    ynew
-        The y-coordinates of the points at which to interpolate
-    w
-        The weight for each data point. If None, all points are weighted equally.
-    n_nbr
-        The number of neighbors to use for the LOESS fit.
-        number of neighbors = (n_nbr >= 1) ? int(n_nbr) : int(n_nbr * N)
+    x : array_like
+        The x-coordinates of the data points, shape (N,).
+    y : array_like
+        The y-coordinates of the data points, shape (N,).
+    z : array_like
+        The data to be smoothed, shape (N,).
+    xnew : array_like
+        The x-coordinates of the points at which to interpolate.
+    ynew : array_like
+        The y-coordinates of the points at which to interpolate, same shape
+        as xnew.
+    w : array_like or None, optional
+        The weight for each data point. If None, all points are weighted
+        equally. Default is None.
+    n_nbr : float, optional
+        The number of neighbors to use for the LOESS fit: ``int(n_nbr)``
+        when ``n_nbr >= 1``, else ``int(n_nbr * N)`` with N the number of
+        data points. Default is 0.5.
 
     Returns
     -------
-        the value at (xnew, ynew)
+    ndarray
+        The smoothed value at each (xnew, ynew), with the shape of xnew.
 
     """
     shape = xnew.shape

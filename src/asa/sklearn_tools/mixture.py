@@ -21,8 +21,17 @@ class GaussianMixture(SK_GaussianMixture):
 
     When fix_weights (fix_means) is True, the mixing weights (component
     means) are not re-estimated in the M step; the corresponding weights_init
-    (means_init) must then be provided. The remaining parameters are those of
-    sklearn.mixture.GaussianMixture.
+    (means_init) must then be provided. The remaining parameters and
+    attributes are those of sklearn.mixture.GaussianMixture.
+
+    Attributes
+    ----------
+    fix_weights : bool
+        Whether the mixing weights are frozen (not re-estimated in the M
+        step).
+    fix_means : bool
+        Whether the component means are frozen (not re-estimated in the M
+        step).
     """
 
     # fitted by the sklearn parent, annotated for the read in _m_step
@@ -48,7 +57,61 @@ class GaussianMixture(SK_GaussianMixture):
         verbose: int = 0,
         verbose_interval: int = 10,
     ) -> None:
-        """Validate the fix_weights/fix_means pairing and defer to sklearn (see class docstring)."""
+        """Validate the fix_weights/fix_means pairing and defer to sklearn.
+
+        Parameters
+        ----------
+        n_components : int, optional
+            Number of mixture components. Default is 1.
+        covariance_type : str, optional
+            'full', 'tied', 'diag' or 'spherical'. Default is 'full'.
+        tol : float, optional
+            Convergence threshold on the lower bound average gain of the EM
+            iterations. Default is 1e-3.
+        reg_covar : float, optional
+            Non-negative regularization added to the diagonal of the
+            covariance matrices. Default is 1e-6.
+        max_iter : int, optional
+            Number of EM iterations to perform. Default is 100.
+        n_init : int, optional
+            Number of initializations to perform; the best result is kept.
+            Default is 1.
+        init_params : str, optional
+            Method used to initialize the weights, means and precisions
+            ('kmeans', 'random', 'k-means++' or 'random_from_data').
+            Default is 'kmeans'.
+        fix_weights : bool, optional
+            If True, the mixing weights are not re-estimated in the M step.
+            Default is False.
+        weights_init : ndarray or None, optional
+            Initial mixing weights, shape (n_components,); required when
+            fix_weights is True. Default is None.
+        fix_means : bool, optional
+            If True, the component means are not re-estimated in the M
+            step. Default is False.
+        means_init : ndarray or None, optional
+            Initial means, shape (n_components, n_features); required when
+            fix_means is True. Default is None.
+        precisions_init : ndarray or None, optional
+            Initial precisions (inverse covariance matrices); the shape
+            depends on covariance_type. Default is None.
+        random_state : int or np.random.RandomState or None, optional
+            Seed given to the initialization method and to the generation of
+            random samples from the fitted distribution. Default is None.
+        warm_start : bool, optional
+            If True, the solution of the last fit is used as the
+            initialization of the next one. Default is False.
+        verbose : int, optional
+            Verbosity level (0 is silent). Default is 0.
+        verbose_interval : int, optional
+            Number of iterations between verbose outputs. Default is 10.
+
+        Raises
+        ------
+        ValueError
+            If fix_weights is True without weights_init, or fix_means is
+            True without means_init.
+        """
         if fix_weights and weights_init is None:
             raise ValueError("weights_init must be provided when fix_weights is True")
         self.fix_weights = fix_weights
@@ -75,16 +138,21 @@ class GaussianMixture(SK_GaussianMixture):
         )
 
     def _m_step(self, X: np.ndarray, log_resp: np.ndarray) -> None:
-        """M step.
+        """M step: update the weights, means, covariances and precisions.
+
+        The weights_ (means_) are left unchanged when fix_weights
+        (fix_means) is True.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            The input samples weighted by the responsibilities.
+        X : array_like
+            Shape (n_samples, n_features). The input samples weighted by the
+            responsibilities.
 
-        log_resp : array-like of shape (n_samples, n_components)
-            Logarithm of the posterior probabilities (or responsibilities) of
-            the point of each sample in X.
+        log_resp : array_like
+            Shape (n_samples, n_components). Logarithm of the posterior
+            probabilities (or responsibilities) of the point of each sample
+            in X.
         """
         weights_, self.means_, self.covariances_ = _estimate_gaussian_parameters(
             X,
@@ -101,7 +169,7 @@ class GaussianMixture(SK_GaussianMixture):
         )
 
     def _n_parameters(self) -> int:
-        """Return the number of free parameters in the model."""
+        """Return the number of free parameters (frozen weights or means are not counted)."""
         _, n_features = self.means_.shape
         if self.covariance_type == "full":
             cov_params = self.n_components * n_features * (n_features + 1) / 2.0
@@ -125,13 +193,10 @@ class GaussianMixture(SK_GaussianMixture):
         Sigma_obs: np.ndarray,
         A: np.ndarray,
     ) -> list[FrozenEstimator]:
-        """
-        Compute the posterior P(Z|X_obs) of the mixture for Gaussian observations.
+        """Compute the posterior P(Z | X_obs) of the mixture for Gaussian observations.
 
-        P(X_obs|Z) ~ N(A @ Z, Sigma_obs)
-        P(Z) = GMM(Z)
-
-        P(Z|X_obs) = P(X_obs|Z) * P(Z) / P(X_obs)
+        The prior is P(Z) = GMM(Z) and the likelihood P(X_obs | Z) ~ N(A @ Z, Sigma_obs),
+        so P(Z | X_obs) = P(X_obs | Z) * P(Z) / P(X_obs).
 
         For each observation, every component's Gaussian prior is combined
         with the Gaussian likelihood of X_obs (precision-weighted
@@ -139,8 +204,27 @@ class GaussianMixture(SK_GaussianMixture):
         mixture over the posterior means/covariances is built. Only the
         'full' covariance type is supported.
 
-        Returns a list with one FrozenEstimator-wrapped posterior GMM per
-        sample of X_obs.
+        Parameters
+        ----------
+        X_obs : ndarray
+            Observed values, shape (n_samples, n_obs); each row is one
+            observation of A @ Z plus Gaussian noise.
+        Sigma_obs : ndarray
+            Covariance matrix of the noise of each observation, shape
+            (n_samples, n_obs, n_obs).
+        A : ndarray
+            Matrix relating Z to the observations, shape (n_obs, n_features).
+
+        Returns
+        -------
+        list of FrozenEstimator
+            One FrozenEstimator-wrapped posterior GMM per sample of X_obs
+            (built with new_GMM from the posterior means and covariances).
+
+        Raises
+        ------
+        NotImplementedError
+            If covariance_type is not 'full'.
         """
         # TODO: other type
         if self.covariance_type != "full":
@@ -177,7 +261,28 @@ class GaussianMixture(SK_GaussianMixture):
         post_means_: np.ndarray,
     ) -> GaussianMixture:
         # pylint: disable=attribute-defined-outside-init
-        """Build a new GaussianMixture with the given covariances and means, inheriting the weights and constructor parameters of this estimator."""
+        """Build a new GaussianMixture with the given covariances and means.
+
+        The new mixture inherits the weights and the constructor parameters
+        of this estimator.
+
+        Parameters
+        ----------
+        post_covariances_ : ndarray
+            Covariance matrices of the new components, with the shape
+            required by covariance_type ((n_components, n_features,
+            n_features) for 'full').
+        post_means_ : ndarray
+            Means of the new components, shape (n_components, n_features).
+
+        Returns
+        -------
+        GaussianMixture
+            A new, already fitted mixture (no fit call needed) with
+            covariances_ set to post_covariances_, means_ to post_means_ and
+            weights_ copied from this estimator; the precisions are
+            recomputed from the covariances.
+        """
         GMM_post = GaussianMixture(**self.get_params())
         GMM_post.covariances_ = post_covariances_
         GMM_post.means_ = post_means_
@@ -202,36 +307,39 @@ def _estimate_gaussian_parameters(
 
     Parameters
     ----------
-    X : array-like of shape (n_samples, n_features)
-        The input data array.
+    X : array_like
+        Shape (n_samples, n_features). The input data array.
 
-    resp : array-like of shape (n_samples, n_components)
-        The responsibilities for each data sample in X.
+    resp : array_like
+        Shape (n_samples, n_components). The responsibilities for each data
+        sample in X.
 
     reg_covar : float
         The regularization added to the diagonal of the covariance matrices.
 
-    covariance_type : {'full', 'tied', 'diag', 'spherical'}
-        The type of precision matrices.
+    covariance_type : str
+        {'full', 'tied', 'diag', 'spherical'}. The type of precision
+        matrices.
 
-    means : array-like of shape (n_components, n_features)
-        Pre-set means; returned unchanged when fix_means is True.
+    means : array_like
+        Shape (n_components, n_features). Pre-set means; returned unchanged
+        when fix_means is True.
 
-    fix_means : bool, default=False
+    fix_means : bool, optional
         If True, keep the provided means instead of re-estimating them from
-        the responsibilities.
+        the responsibilities. Default is False.
 
     Returns
     -------
-    nk : array-like of shape (n_components,)
-        The numbers of data samples in the current components.
-
-    means : array-like of shape (n_components, n_features)
-        The centers of the current components.
-
-    covariances : array-like
-        The covariance matrix of the current components.
-        The shape depends of the covariance_type.
+    ndarray
+        nk, shape (n_components,): the numbers of data samples in the
+        current components.
+    ndarray
+        means, shape (n_components, n_features): the centers of the current
+        components.
+    ndarray
+        covariances: the covariance matrices of the current components; the
+        shape depends on covariance_type.
     """
     nk = resp.sum(axis=0) + 10 * np.finfo(resp.dtype).eps
     if not fix_means:

@@ -23,8 +23,19 @@ def _sklearn_random_state(random_state: int | np.random.Generator | None) -> int
 
     np.random.Generator is accepted by estimator parameters but rejected by
     train_test_split's check_random_state (sklearn 1.6.1), so a Generator
-    is folded into a 32-bit int seed derived from its stream — a
+    is folded into a 32-bit int seed derived from its stream, a
     deterministic function of the generator's state.
+
+    Parameters
+    ----------
+    random_state : int or np.random.Generator or None
+        Seed to map; an int or None is returned unchanged.
+
+    Returns
+    -------
+    int or None
+        random_state itself when it is an int or None; for a Generator, the
+        32-bit int seed drawn from its stream.
     """
     if isinstance(random_state, np.random.Generator):
         return int.from_bytes(random_state.bytes(4), "little")
@@ -86,43 +97,61 @@ def get_RF_importance(
     used when available (and USE_EX is True), otherwise the plain sklearn
     ones.
 
-    Args:
-        x (np.ndarray): The data to use for training the random forest.
-        y (np.ndarray): The labels to use for training the random forest.
-        problem_type (str): The type of problem to solve. Either 'classification'
-            or 'regression'.
-        importance_type (str): The type of importance to calculate. Either
-            'gini' or 'permutation'.
-        test_size (float): Fraction of the data kept as the test set.
-        return_more (bool): If True, also return the fitted random forest
-            and the train/test splits. Defaults to False.
-        add_random (bool): If True, append n_random permuted copies of y as
-            extra columns of x, serving as random-feature control columns.
-            Defaults to False.
-        n_random (int): Number of permuted y columns to append when
-            add_random is True. Defaults to 1.
-        RF_kwargs (dict): Extra keyword arguments for the random forest
-            estimator.
-        random_state (None, int or np.random.Generator): Seed for every
-            random draw of the call — the add_random permutations, the
-            train/test split, the forest itself (injected into RF_kwargs
-            when not given) and the permutation importances. None draws
-            from fresh entropy like before; the global np.random stream is
-            never consumed nor seeded.
+    Parameters
+    ----------
+    x : array_like
+        The data to use for training the random forest, shape (N, n_features)
+        (2D, one column per feature).
+    y : array_like
+        The labels to use for training the random forest, shape (N,).
+    problem_type : str
+        The type of problem to solve. Either 'classification' or 'regression'.
+    importance_type : str, optional
+        The type of importance to calculate. Either 'gini' or 'permutation'.
+        Default is 'gini'.
+    test_size : float, optional
+        Fraction of the data kept as the test set. Default is 0.2.
+    return_more : bool, optional
+        If True, also return the fitted random forest and the train/test
+        splits. Default is False.
+    add_random : bool, optional
+        If True, append n_random permuted copies of y as extra columns of x,
+        serving as random-feature control columns. Default is False.
+    n_random : int, optional
+        Number of permuted y columns to append when add_random is True. Default
+        is 1.
+    RF_kwargs : dict or None, optional
+        Extra keyword arguments for the random forest estimator. Default is
+        None (no extra arguments).
+    random_state : int or np.random.Generator or None, optional
+        Seed for every random draw of the call: the add_random permutations,
+        the train/test split, the forest itself (injected into RF_kwargs when
+        not given) and the permutation importances. None draws from fresh
+        entropy; the global np.random stream is never consumed nor seeded.
+        Default is None.
 
-    Returns:
-        tuple: (feature_importance, score_test) by default, or
-            (feature_importance, score_test, score_train, rf, X_train,
-            X_test, y_train, y_test, perm_res) when return_more is True.
+    Returns
+    -------
+    tuple
+        (feature_importance, score_test) by default, or (feature_importance,
+        score_test, score_train, rf, X_train, X_test, y_train, y_test,
+        perm_res) when return_more is True.
 
         feature_importance is an ndarray of shape (n_features,) for both
         importance types: rf.feature_importances_ for 'gini', and
-        importances_mean for 'permutation' (computed on the test set with
-        10 repeats). perm_res (the trailing return_more element) is the
-        full Bunch produced by permutation_importance (importances_mean,
-        importances_std, importances) for 'permutation', and None for
-        'gini', which has no such counterpart. When add_random is True,
-        the importance arrays include the trailing random control columns.
+        importances_mean for 'permutation' (computed on the test set with 10
+        repeats). score_test and score_train are the rf.score values on the
+        test and train sets. perm_res (the trailing return_more element) is
+        the full Bunch produced by permutation_importance (importances_mean,
+        importances_std, importances) for 'permutation', and None for 'gini',
+        which has no such counterpart. When add_random is True, the
+        importance arrays include the trailing random control columns.
+
+    Raises
+    ------
+    ValueError
+        If problem_type is neither 'classification' nor 'regression', or
+        importance_type is neither 'gini' nor 'permutation'.
     """
 
     if RF_kwargs is None:
@@ -169,11 +198,22 @@ def get_RF_importance(
 # list[np.ndarray | None], whose item type is not assignable to ndarray.
 def get_correlation_coefficients(x: Any, y: Any) -> dict[str, Any]:
     # TODO: kwargs
-    """Spearman, Pearson and Kendall correlation coefficients of x and y.
+    """Compute the Spearman, Pearson and Kendall correlation coefficients of x and y.
 
-    Non-finite samples are removed first. Returns a dict keyed by
-    'spearmanr', 'pearsonr' and 'kendalltau' with the corresponding scipy
-    result objects.
+    Non-finite samples are removed first.
+
+    Parameters
+    ----------
+    x : array_like
+        First sample array, shape (N,).
+    y : array_like
+        Second sample array, shape (N,), paired with x.
+
+    Returns
+    -------
+    dict
+        Keyed by 'spearmanr', 'pearsonr' and 'kendalltau', with the
+        corresponding scipy result objects as values.
     """
     x, y = all_asarray([x, y])
     x, y = remove_bad([x, y])  # pylint: disable=unbalanced-tuple-unpacking
@@ -256,6 +296,44 @@ def get_MI(
     per feature; x_scaler_bounds / y_scaler_bounds and da_kwargs configure
     the optimization), and (x_scaler, y_scaler, MI) is returned. Otherwise
     the plain MI value is returned.
+
+    Parameters
+    ----------
+    x : array_like
+        First sample array, shape (N,) or (N, d_x).
+    y : array_like
+        Second sample array, shape (N,) or (N, d_y), paired with x.
+    k : int, optional
+        Number of nearest neighbors of the KSG estimator. Default is 5.
+    is_qt : bool, optional
+        If True, pass x and y through QuantileTransformers before the
+        estimation. Default is False.
+    x_qt_kwargs : dict or None, optional
+        Keyword arguments of the QuantileTransformer fitted on x (used when
+        is_qt is True). Default is None (sklearn defaults).
+    y_qt_kwargs : dict or None, optional
+        Keyword arguments of the QuantileTransformer fitted on y (used when
+        is_qt is True). Default is None (sklearn defaults).
+    robust : bool, optional
+        If True, optimize per-feature scalers of x and y with differential
+        evolution to maximize the MI. Default is False.
+    x_scaler_bounds : list of tuple or None, optional
+        (min, max) bounds of the scaler of each feature of x for the
+        differential evolution (used when robust is True). Default is None,
+        i.e. (0.5, 2) per feature.
+    y_scaler_bounds : list of tuple or None, optional
+        (min, max) bounds of the scaler of each feature of y (used when
+        robust is True). Default is None, i.e. (0.5, 2) per feature.
+    da_kwargs : dict or None, optional
+        Extra keyword arguments for scipy.optimize.differential_evolution
+        (used when robust is True). Default is None.
+
+    Returns
+    -------
+    float or tuple
+        The estimated mutual information when robust is False; otherwise the
+        tuple (x_scaler, y_scaler, MI) with the optimized per-feature scalers
+        (ndarrays of shape (d_x,) and (d_y,)) and the MI they achieve.
     """
     # remove bad
     x, y = all_asarray([x, y])
@@ -289,15 +367,30 @@ def get_MI(
 
 
 def kraskov_mi(x: np.ndarray, y: np.ndarray, *, k: int = 5) -> float:
-    """
-    Estimate the mutual information I(X;Y) of X and Y from samples {x_i, y_i}_{i=1}^N
-    Using KSG mutual information estimator
+    """Estimate the mutual information I(X; Y) of X and Y with the KSG estimator.
 
-    Input: x: 2D list of size N*d_x
-    y: 2D list of size N*d_y
-    k: k-nearest neighbor parameter
+    The estimate uses the k-nearest-neighbor distances in the joint space
+    and in each marginal space.
 
-    Output: one number of I(X;Y)
+    Parameters
+    ----------
+    x : array_like
+        Samples of X, 2D array of shape (N, d_x).
+    y : array_like
+        Samples of Y, 2D array of shape (N, d_y), paired with x.
+    k : int, optional
+        k-nearest neighbor parameter of the estimator. Default is 5.
+
+    Returns
+    -------
+    float
+        The estimated mutual information I(X; Y), in nats.
+
+    Raises
+    ------
+    AssertionError
+        If x and y do not have the same length, or k is larger than the
+        number of samples minus one.
     """
 
     assert len(x) == len(y), "Lists should have same length"
