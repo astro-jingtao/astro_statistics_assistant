@@ -3,6 +3,15 @@
 All notable changes to this skill are documented here.
 Format follows [keep-a-changelog](https://keepachangelog.com/);
 
+## 2026-12-05
+
+### Changed
+
+- "Same unit" for a list of Quantity scalars added under a new,
+  undeclared name is now judged as written (by the unit's hash):
+  `kg` and `1000 g` are different units and raise ValueError;
+  previously astropy's `==` accepted them as one unit.
+
 ## 2026-12-03
 
 ### Changed

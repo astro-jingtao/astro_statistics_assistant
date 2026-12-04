@@ -139,8 +139,9 @@ class BasicDataset:
         A DataFrame built as pd.DataFrame({'m': [1 * u.kg, 2 * u.kg]})
         keeps its column as Quantity scalars. Each such column goes through
         the add-column rule (see add_col): converted to the declared unit
-        when there is one, otherwise its elements must carry one and the same
-        unit, which is registered in self.units. Plain values are stored.
+        when there is one, otherwise its elements must carry the same unit
+        (as written), which is registered in self.units. Plain values are
+        stored.
         """
         if self.data.shape[0] == 0:
             return
@@ -274,9 +275,11 @@ class BasicDataset:
         of _update_col, add_col and _normalize_quantity_columns).
 
         When the unit of name is declared, every element is converted to it.
-        Otherwise all elements must carry one and the same unit, which becomes
-        the unit of the result: a column of mixed units raises ValueError
-        instead of being merged into a common unit.
+        Otherwise all elements must carry the same unit, which becomes the
+        unit of the result. Units are told apart by their hash, i.e. by the
+        unit as written: `kg` and `1000 g` are two different units, so a
+        column mixing them raises ValueError instead of being merged into a
+        common unit.
         """
         elements = list(values)
         if not all(isinstance(v, u.Quantity) for v in elements):
@@ -284,7 +287,7 @@ class BasicDataset:
         unit = self.units.get(name)
         if unit is None:
             unit = elements[0].unit
-            if not all(v.unit == unit for v in elements):
+            if len({v.unit for v in elements}) > 1:
                 units = ", ".join(dict.fromkeys(str(v.unit) for v in elements))
                 raise ValueError(
                     f"The elements of column {name} have different units ({units}); convert them to one unit, or declare the unit of {name} in the dataset first."
@@ -410,9 +413,10 @@ class BasicDataset:
         converted to it; otherwise the Quantity's own unit is registered in
         self.units for that name. Either way plain values are stored. The
         same rules apply to a sequence of Quantity scalars (a list, a tuple
-        or an object ndarray), whose elements must then carry one and the
-        same unit unless the target unit is declared; a mixed column raises
-        ValueError instead of being merged into a common unit.
+        or an object ndarray), whose elements must then carry the same unit
+        (compared as written: `kg` and `1000 g` differ) unless the target
+        unit is declared; a mixed column raises ValueError instead of being
+        merged into a common unit.
         """
 
         new_names = string_to_list(new_names)

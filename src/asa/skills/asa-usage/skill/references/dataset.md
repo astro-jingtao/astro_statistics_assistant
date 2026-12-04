@@ -62,8 +62,8 @@ Index helpers: `index_to_bool_subsample`, `string_to_subsample`,
   new undeclared name its unit is registered in `.units` automatically.
   A list of Quantity scalars is never merged into a common unit: under
   a declared name every element is converted to it, and under a new
-  undeclared name all elements must carry the same unit (otherwise
-  ValueError). Multi-name Quantity arrays are rejected — pass a list of
+  undeclared name all elements must carry the same unit as written
+  (otherwise ValueError) — `kg` and `1000 g` count as two units. Multi-name Quantity arrays are rejected — pass a list of
   single columns instead.
 - `ds['name'] = value` — a new name routes through `add_col`; an
   existing name converts a `Quantity` (or a list of Quantity scalars)

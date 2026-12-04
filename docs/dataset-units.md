@@ -33,12 +33,12 @@ Two adjacent metadata channels are easy to confuse with `self.units`:
 | declared unit | Quantity | converted to the declared unit, plain values stored |
 | declared unit | sequence of Quantity scalars | every element converted to the declared unit (an element the unit cannot absorb raises `ValueError`) |
 | new, undeclared | Quantity | the Quantity's unit is registered, plain values stored |
-| new, undeclared | sequence of Quantity scalars | all elements must carry **one and the same** unit (compared with `==`): that unit is registered; a mix raises `ValueError` |
+| new, undeclared | sequence of Quantity scalars | all elements must carry **the same unit, as written** (compared by hash: `kg` and `1000 g` are different units): that unit is registered; a mix raises `ValueError` |
 
 1. A Quantity can be added as a **single column** (`new_names` of length 1), or inside a list/tuple of columns added one name at a time. A 2D Quantity array spanning several columns is rejected.
 2. If the target column's unit is **already declared** in `self.units`, a Quantity whose unit is convertible (`u.Unit.is_equivalent`) is converted with `.to(declared unit)` and only the numeric `.value` is stored.
 3. If the target name is **new and undeclared**, the Quantity's own unit is **registered** in `self.units` for that name and the values are stored — `ds['mass'] = u.Quantity(v, u.kg)` on a fresh name gives a column declared in kg. The declared unit can still be changed afterwards with `update_units`.
-4. A sequence (list, tuple, or object ndarray) of Quantity scalars is **never merged into a common unit**: without a declared unit, `[1 * u.kg, 2000 * u.g]` raises `ValueError` instead of silently becoming kg or g — convert the elements to one unit first (or declare the unit of the name); with a declared unit every element is converted to it. Units are compared with `==`, so an equal unit under another scale (`kg` and `1000 g`) counts as the same unit.
+4. A sequence (list, tuple, or object ndarray) of Quantity scalars is **never merged into a common unit**: without a declared unit, `[1 * u.kg, 2000 * u.g]` raises `ValueError` instead of silently becoming kg or g — convert the elements to one unit first (or declare the unit of the name); with a declared unit every element is converted to it. Units are compared as written (astropy hashes the unit's scale), so `kg` and `1000 g` count as two different units although `u.kg == 1000 * u.g`; the same written form built twice (`u.km / u.s` and `u.Unit("km/s")`) is one unit.
 5. Plain arrays and scalars are stored without any inspection: the caller is responsible for supplying values already expressed in the declared unit.
 
 Example: with `units={'mass': u.Msun}` declared, `add_col(u.Quantity([1e33, 2e33], u.kg), 'mass')` stores `[502.9, 1005.8]` — kilograms converted to solar masses at the door. Without any declaration, `add_col(u.Quantity([1e33, 2e33], u.kg), 'mass')` stores `[1e33, 2e33]` and registers `units['mass'] = u.kg`.
@@ -80,7 +80,7 @@ Column assignment has exactly two canonical paths, and every entry point uses th
 | `add_col(Quantity, name)` with declared unit | Converts to declared unit, stores plain values |
 | `add_col(Quantity, name)` with new undeclared name | Registers the Quantity's unit, stores plain values |
 | `add_col([Q1, Q2, ...], name)`, declared unit | Every element converted to the declared unit |
-| `add_col([Q1, Q2, ...], name)`, new undeclared name | Registered only if all elements carry the same unit; otherwise `ValueError` (never merged into a common unit) |
+| `add_col([Q1, Q2, ...], name)`, new undeclared name | Registered only if all elements carry the same unit as written (`kg` ≠ `1000 g`); otherwise `ValueError` (never merged into a common unit) |
 | `add_col(plain array, name)` | Stored as is, unit not checked |
 | `ds[name] = Quantity`, new name | Routed through `add_col` (same rules) |
 | `ds[name] = Quantity` or sequence of Quantity scalars, existing name | Converted to the declared unit; `ValueError` if undeclared |

@@ -913,12 +913,20 @@ class TestUnits:
         assert dataset.units["m"] == u.kg
         np.testing.assert_array_equal(dataset.gdn("m"), np.arange(10))
 
-        # units are compared with ==: an equal unit under another scale is
-        # still the same unit
+        # units are told apart as written (by hash): kg and 1000 g are two
+        # units even though astropy's == calls them equal
         dataset, _x, _y, _z = gen_dataset()
-        dataset.add_col([1 * u.kg, (1 * u.kg).to(u.Unit(1000 * u.g))] + [3 * u.kg] * 8, "m")
-        assert dataset.units["m"] == u.kg
-        np.testing.assert_array_equal(dataset.gdn("m"), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3])
+        values = [1 * u.kg, (1 * u.kg).to(u.Unit(1000 * u.g))] + [3 * u.kg] * 8
+        with pytest.raises(ValueError, match=r"different units \(kg, 1000 g\)"):
+            dataset.add_col(values, "m")
+        assert "m" not in dataset.units
+
+        # separately built composite units with the same written form are
+        # still one unit
+        dataset, _x, _y, _z = gen_dataset()
+        dataset.add_col([1 * (u.km / u.s), 2 * u.Unit("km/s")] + [3 * (u.km / u.s)] * 8, "m")
+        assert dataset.units["m"] == u.km / u.s
+        np.testing.assert_array_equal(dataset.gdn("m"), [1, 2] + [3] * 8)
 
     def test_add_col_quantity_sequence_mixed_units_undeclared_raises(self):
         # kg + g would be merged by astropy into a common unit; without a
