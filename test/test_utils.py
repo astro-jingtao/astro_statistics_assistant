@@ -17,6 +17,7 @@ from asa.utils import (
     is_int,
     is_real_number,
     list_reshape,
+    prepare_data,
     remove_bad,
     set_default_kwargs,
     to_little_endian,
@@ -492,3 +493,36 @@ class TestUtilsMore:
             ensure_parameter_spec(f, "c")
         with pytest.raises(ValueError, match="default value"):
             ensure_parameter_spec(f, "b", expected_default=7)
+
+
+class TestPrepareData:
+    def test_single_argument_is_unwrapped(self):
+        out = prepare_data(np.array([1.0, np.nan, 3.0]))
+        assert isinstance(out, np.ndarray)
+        np.testing.assert_array_equal(out, [1.0, 3.0])
+
+    def test_joint_removal_and_none_passthrough(self):
+        x, y, w = prepare_data(np.array([1.0, np.nan, 3.0]), np.array([1.0, 2.0, 3.0]), None)
+        np.testing.assert_array_equal(x, [1.0, 3.0])
+        np.testing.assert_array_equal(y, [1.0, 3.0])
+        assert w is None
+
+    def test_to_transpose(self):
+        # X is given features-by-samples; to_transpose applies the sample mask
+        # along its other axis
+        x, X = prepare_data(
+            np.array([1.0, 2.0, 3.0]),
+            np.array([[1.0, 2.0, 4.0], [np.nan, 3.0, 5.0]]),
+            to_transpose=[1],
+        )
+        np.testing.assert_array_equal(x, [2.0, 3.0])
+        np.testing.assert_array_equal(X, [[2.0, 4.0], [3.0, 5.0]])
+
+    def test_empty_and_arg_names(self):
+        with pytest.raises(ValueError, match="Some data are empty"):
+            prepare_data(np.array([np.nan, np.nan]))
+        with pytest.raises(ValueError, match="does not match the number of data"):
+            prepare_data(np.ones(3), np.ones(3), arg_names=["x"])
+        # the removal is joint, so every named argument is empty together
+        with pytest.raises(ValueError, match=r"are empty after removing bad values: \['x', 'z'\]"):
+            prepare_data(np.ones(3), np.full(3, np.nan), arg_names=["x", "z"])

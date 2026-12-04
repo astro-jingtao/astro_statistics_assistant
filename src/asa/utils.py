@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 import inspect
 import sys
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import numpy as np
 
@@ -27,6 +27,7 @@ def flag_bad(x: np.ndarray) -> np.ndarray:
 def balance_class(
     x: np.ndarray,
     y: np.ndarray,
+    *,
     random_state: int | np.random.Generator | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -356,7 +357,7 @@ def get_kwargs_each(
 
 
 def remove_bad(
-    xs: list[np.ndarray], report: bool = False, to_transpose: list[int] | None = None
+    xs: list[np.ndarray], *, report: bool = False, to_transpose: list[int] | None = None
 ) -> list[np.ndarray | None]:
     """
     Remove samples with non-finite values from a list of arrays.
@@ -406,6 +407,63 @@ def remove_bad(
 def all_asarray(xs: list[np.ndarray | None]) -> list[np.ndarray | None]:
     """Convert every non-None entry of xs with np.asarray, keeping None entries as None."""
     return [np.asarray(x) if x is not None else None for x in xs]
+
+
+def prepare_data(
+    *args: np.ndarray | None,
+    arg_names: list[str] | None = None,
+    to_transpose: list[int] | None = None,
+) -> Any:
+    """Prepare sample arrays together: np.asarray, drop bad samples jointly, check emptiness.
+
+    Every argument is converted with np.asarray; a sample that is NaN or
+    +/-inf in any argument is removed from all of them (see remove_bad);
+    an argument left empty by that raises ValueError. None entries pass
+    through unchanged. One common entry for the regression and plotting
+    layers.
+
+    Parameters
+    ----------
+    *args : array-like or None
+        The sample arrays, sharing the same sample axis.
+    arg_names : list of str, optional
+        Names of the arguments, checked against their number and used in
+        the error messages.
+    to_transpose : list of int, optional
+        Indices of the arguments to transpose around the masking (see
+        remove_bad).
+
+    Returns
+    -------
+    list of ndarray or ndarray
+        The prepared arrays (None entries kept as None); the single array
+        itself when exactly one argument was given.
+
+    Raises
+    ------
+    ValueError
+        If arg_names does not match the number of arguments, or if an
+        argument is empty after removing bad samples.
+    """
+    arrays: list[np.ndarray | None] = all_asarray(list(args))
+    # cast: remove_bad handles None entries but is annotated without them
+    arrays = remove_bad(cast("list[np.ndarray]", arrays), to_transpose=to_transpose)
+
+    if arg_names is None:
+        if any_empty(arrays):
+            raise ValueError("Some data are empty after removing bad values.")
+    elif len(arg_names) != len(args):
+        raise ValueError(f"Number of {arg_names} does not match the number of data.")
+    else:
+        empty_lst = [
+            name for arr, name in zip(arrays, arg_names) if arr is not None and is_empty(arr)
+        ]
+        if empty_lst:
+            raise ValueError(f"Some {arg_names} are empty after removing bad values: {empty_lst}.")
+
+    if len(arrays) == 1:
+        return arrays[0]
+    return arrays
 
 
 def broadcast_arrays(*args: np.ndarray) -> list[np.ndarray]:
@@ -495,7 +553,7 @@ def to_little_endian(x: np.ndarray) -> np.ndarray:
     return x.astype(x.dtype.newbyteorder("<"))
 
 
-def deduplicate(x_o: np.ndarray, max_dx: float = 0.1) -> np.ndarray:
+def deduplicate(x_o: np.ndarray, *, max_dx: float = 0.1) -> np.ndarray:
     """
     Make a sorted 1D array strictly increasing by spreading runs of duplicates.
 
@@ -568,7 +626,7 @@ def set_default_kwargs(kwargs: Mapping[str, Any] | None, **defaults) -> dict[str
 
 
 def ensure_parameter_spec(
-    func: Callable[..., Any], param_name: str, expected_default: Any = inspect.Parameter.empty
+    func: Callable[..., Any], param_name: str, *, expected_default: Any = inspect.Parameter.empty
 ) -> None:
     """
     Validate if the function signature matches the decorator requirements.

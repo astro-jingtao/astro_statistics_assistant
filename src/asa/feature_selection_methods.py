@@ -9,7 +9,7 @@ from typing import Any
 from astropy.stats import sigma_clip
 import numpy as np
 
-from asa.linear_model.linear_model import get_OLS_nd
+from asa.linear_model.regression import get_OLS_nd
 from asa.sklearn_tools.auto_tune import get_RF_CVS
 from asa.utils import get_rank, remove_bad
 
@@ -86,7 +86,7 @@ def search_combination_OLS(
             the rank array and the metric values of all combinations.
     """
 
-    def get_metric(results: Any, metric: str = "mse_resid") -> Any:
+    def get_metric(results: Any, *, metric: str = "mse_resid") -> Any:
         """Extract the comparison metric from an OLS result object."""
         if metric == "mse_resid":
             return results.mse_resid
@@ -323,7 +323,7 @@ class CVBest:
     (best_estimator_).
     """
 
-    def __init__(self, cvs: Any, drop_estimator: bool = False) -> None:
+    def __init__(self, cvs: Any, *, drop_estimator: bool = False) -> None:
         """Store the best score of the fitted search; keep its best estimator unless drop_estimator is True."""
         self.best_score_: float = cvs.best_score_
         self.best_estimator_: Any = None if drop_estimator else cvs.best_estimator_

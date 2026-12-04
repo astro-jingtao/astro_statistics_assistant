@@ -1,21 +1,18 @@
 import numpy as np
 import pytest
 
-from asa.linear_model import (
-    get_ans_posterior,
-    get_err_str,
+import asa.linear_model as lm
+from asa.linear_model.model import get_err_str, get_string, get_with_err_str
+from asa.linear_model.posterior import get_ans_posterior, maximum_likelihood, mcmc_posterior
+from asa.linear_model.regression import (
     get_linear_regression,
     get_ODR,
     get_ODR_nd,
     get_OLS,
     get_OLS_bs,
     get_OLS_nd,
-    get_string,
-    get_with_err_str,
     get_WLS,
     get_WLS_nd,
-    maximum_likelihood,
-    mcmc_posterior,
     xy2logxy,
 )
 
@@ -135,7 +132,7 @@ class TestGetODR:
         x_err = np.full_like(x, 0.5)
         y_err = np.full_like(x, 0.5)
 
-        res = get_ODR(x, y, x_err, y_err)
+        res = get_ODR(x, y, x_err=x_err, y_err=y_err)
         k_xy = get_OLS(x, y)["k"][0]
         k_yx = 1 / get_OLS(y, x)["k"][0]
 
@@ -306,7 +303,7 @@ class TestPosterior:
         y_err = np.full(n, 0.1)
         y = X @ np.array([2.0, 1.0]) + 0.1 * rng.normal(size=n)
 
-        beta, _ = get_ans_posterior(X, y, y_err)
+        beta, _ = get_ans_posterior(X, y, y_err=y_err)
         assert np.allclose(beta, [2.0, 1.0], atol=0.1)
 
     def test_maximum_likelihood(self):
@@ -410,3 +407,38 @@ class TestSeeding:
         )
         np.random.set_state(state)
         np.testing.assert_array_equal(s1.flatchain, s2.flatchain)
+
+
+class TestPackageLayout:
+    def test_init_has_no_reexports(self):
+        public = {name for name in dir(lm) if not name.startswith("_")}
+        assert public <= {"model", "posterior", "regression"}
+        assert not hasattr(lm, "get_ODR")
+
+    def test_optional_parameters_are_keyword_only(self):
+        x, y = make_line(n=20)
+        with pytest.raises(TypeError):
+            get_ODR(x, y, None, None)
+        with pytest.raises(TypeError):
+            get_OLS(x, y, True)
+        with pytest.raises(TypeError):
+            xy2logxy(x, y, x, y, True)
+        with pytest.raises(TypeError):
+            get_err_str(0.1, "bracket")
+        with pytest.raises(TypeError):
+            get_with_err_str(1.0, 0.1, ".1f")
+        with pytest.raises(TypeError):
+            get_ans_posterior(np.ones((20, 2)), y, np.ones(20))
+
+    def test_get_ODR_zero_errors_and_results_key(self):
+        rng = np.random.default_rng(3)
+        x = rng.uniform(0, 10, 50)
+        y = 2 * x + 1 + 0.1 * rng.normal(size=50)
+        res = get_ODR(x, y, x_err=np.zeros(50), y_err=np.zeros(50))
+        assert np.isfinite(res["k"][0])
+        assert np.isfinite(res["k"][1])
+        assert res["results"].beta[0] == res["k"][0]
+
+    def test_empty_after_remove_bad_raises(self):
+        with pytest.raises(ValueError, match="empty after removing bad values"):
+            get_OLS(np.array([np.nan, np.nan, np.nan]), np.arange(3.0))

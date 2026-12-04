@@ -5,21 +5,31 @@ All estimators work on 1D coordinate arrays; the `_nd` variants take
 entries as `(value, error)` tuples), a fitted callable, and residual
 scatter — index by key, never by position.
 
+The package `__init__` exports nothing: import from the concrete module —
+`asa.linear_model.regression` (OLS/WLS/ODR fitting, bootstrap, the 1D
+suite, `xy2logxy`), `asa.linear_model.posterior` (`get_ans_posterior`,
+`maximum_likelihood`, `mcmc_posterior`), `asa.linear_model.model`
+(`get_linear_model`, the bootstrap envelope, `get_string` /
+`get_with_err_str` / `get_err_str`).
+
 ## Choosing an estimator
 
 | Situation | Call |
 | --------- | ---- |
 | Plain least squares, robust (HC1) errors | `get_OLS(x, y)` / `get_OLS_nd(X, y)` |
 | Weights / per-point y errors | `get_WLS(x, y, y_err)` / `get_WLS_nd(X, y, y_err)` |
-| Errors in **both** axes (orthogonal distance) | `get_ODR(x, y, x_err, y_err)` / `get_ODR_nd(X, y, X_err=..., y_err=...)` |
+| Errors in **both** axes (orthogonal distance) | `get_ODR(x, y, x_err=..., y_err=...)` / `get_ODR_nd(X, y, X_err=..., y_err=...)` |
 | Bootstrap confidence intervals for the fit | `get_OLS_bs(...)` — resamples, reports median/percentile intervals |
 | Intrinsic scatter, errors in both axes (MLE) | `maximum_likelihood(x, y, x_err, y_err, ...)` — fits `sig_int` alongside slope/intercept |
 | Full posterior for the same model | `mcmc_posterior(x, y, x_err, y_err, ...)` — emcee sampler; priors via `log_prior` defaults |
 | Everything at once | `get_linear_regression(x, y, x_err, y_err)` — dict of all methods' results |
-| Linear-analytic posterior on coefficients | `get_ans_posterior(X, y, y_err)` |
+| Linear-analytic posterior on coefficients | `get_ans_posterior(X, y, y_err=...)` |
 
 Model convention: slope/intercept form `y = k * x + b`; `k0`, `b0`,
-`sig_int0` name the MLE starting points.
+`sig_int0` name the MLE starting points. `get_ODR` and `get_ODR_nd` also
+return the scipy ODR output under `results`; every fitter cleans its
+input through `asa.utils.prepare_data` (asarray, joint NaN/inf removal,
+ValueError when nothing is left).
 
 ## Reading results
 

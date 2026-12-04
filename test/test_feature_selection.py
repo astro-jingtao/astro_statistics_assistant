@@ -6,7 +6,7 @@ from asa.feature_selection_methods import (
     search_combination_RF_cls,
     search_combination_RF_reg,
 )
-from asa.linear_model import get_OLS_nd
+from asa.linear_model.regression import get_OLS_nd
 
 SMALL_GRID = {"n_estimators": [10], "max_depth": [5]}
 

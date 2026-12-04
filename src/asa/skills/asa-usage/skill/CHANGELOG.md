@@ -29,6 +29,20 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   output under `results` like `get_ODR_nd`.
 - `match_P_1d` default `P_atol` is 1e-3 (as `control_1d`), was 0.
 - `match_N_1d` / `match_N_nd` take `random_state` keyword-only.
+- `asa.linear_model` is a real package: the former single module
+  `linear_model.py` is split into `asa.linear_model.model` (line model,
+  bootstrap envelope, string formatting), `asa.linear_model.regression`
+  (OLS/WLS/ODR, bootstrap OLS, the 1D suite, `xy2logxy`) and
+  `asa.linear_model.posterior` (`get_ans_posterior`, `maximum_likelihood`,
+  `mcmc_posterior`); `asa.linear_model.__init__` exports nothing — import
+  from the concrete module.
+- `linear_model.preprocess` and `plot_utils.prepare_data` are replaced by
+  one entry, `asa.utils.prepare_data(*args, arg_names=, to_transpose=)`
+  (asarray, joint NaN/inf removal, empty check); the regression fitters
+  now raise ValueError when no sample is left.
+- More optional parameters are keyword-only: `get_OLS` / `get_WLS` /
+  `get_WLS_nd` (`return_res`), `get_ODR` (`x_err`, `y_err`, `return_res`),
+  `xy2logxy`, `get_with_err_str`, `get_err_str`, `get_ans_posterior`.
 
 ### Added
 

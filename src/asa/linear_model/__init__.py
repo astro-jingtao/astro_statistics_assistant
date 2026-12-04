@@ -1,43 +1,4 @@
-"""Linear regression subpackage of asa; exposes the public functions of `asa.linear_model.linear_model` (OLS/WLS/ODR fitting, maximum likelihood, MCMC posteriors, and result formatting)."""
+"""Linear regression subpackage of asa: the line model and its formatting (`asa.linear_model.model`), least-squares and orthogonal-distance fitting (`asa.linear_model.regression`), and likelihood-based inference (`asa.linear_model.posterior`).
 
-from asa.linear_model.linear_model import (
-    get_ans_posterior,
-    get_err_str,
-    get_linear_model,
-    get_linear_model_interval_bs,
-    get_linear_regression,
-    get_ODR,
-    get_ODR_nd,
-    get_OLS,
-    get_OLS_bs,
-    get_OLS_nd,
-    get_string,
-    get_with_err_str,
-    get_WLS,
-    get_WLS_nd,
-    maximum_likelihood,
-    mcmc_posterior,
-    preprocess,
-    xy2logxy,
-)
-
-__all__ = [
-    "get_ODR",
-    "get_ODR_nd",
-    "get_OLS",
-    "get_OLS_bs",
-    "get_OLS_nd",
-    "get_WLS",
-    "get_WLS_nd",
-    "get_ans_posterior",
-    "get_err_str",
-    "get_linear_model",
-    "get_linear_model_interval_bs",
-    "get_linear_regression",
-    "get_string",
-    "get_with_err_str",
-    "maximum_likelihood",
-    "mcmc_posterior",
-    "preprocess",
-    "xy2logxy",
-]
+The package imports nothing on purpose: import from the concrete module, e.g. `from asa.linear_model.regression import get_ODR`.
+"""
