@@ -37,8 +37,9 @@ index by key.
 ### R4 — Check the pitfalls file when something misbehaves
 
 [references/pitfalls.md](references/pitfalls.md) lists verified sharp
-edges (return shapes under `return_more`, vendored-code limits,
-keyword-only options, periodic-coordinate requirements). Consult it
+edges (return shapes under `return_more`, keyword-only options,
+periodic-coordinate requirements, contour levels outside the data
+range). Consult it
 before debugging library internals.
 
 ### R5 — Pass optional arguments by keyword
@@ -56,7 +57,7 @@ misbinding.
 | Tabular data + metadata + subsampling | `asa.dataset` (`BasicDataset` → `PlotDataset` → `Dataset`) | Building, filtering, or extending a data table; any `*_by_name` call |
 | Linear/orthogonal regression + result formatting | `asa.linear_model` | Fitting lines/planes, with or without errors in x and y |
 | Error propagation | `asa.uncertainty` | Combining measurements with uncertainties (log/exp/power/ratio/sum) |
-| Binned statistics + empirical PDFs | `asa.binning_methods` | Profiling y against binned x; histogram PDFs with Poisson intervals |
+| Binned statistics + empirical PDFs | `asa.binning_methods` | Profiling y against binned x; histogram PDFs with Poisson intervals; 2-D densities (`density_2d`) and contour levels (`contour_levels`) |
 | Weighted statistics | `asa.weighted_statistic` | Means/medians/stds/quantiles under per-point weights |
 | Robust statistics | `asa.robust_statistic` | Sigma clipping |
 | Correlation + mutual information + RF importance | `asa.correlation_methods` | Scoring feature–target association |
@@ -67,7 +68,6 @@ misbinding.
 | 2D local regression | `asa.loess2d` | Smoothing scattered (x, y, z) data |
 | Feature selection / LDA | `asa.feature_selection_methods`, `asa.projection_methods` | Exhaustive feature-subset search, LDA projection loops |
 | sklearn wrappers | `asa.sklearn_tools` | Quantile-transform PCA, spherical coordinates, GMM, RF tuning |
-| Corner plots (vendored) | `asa.Bcorner` | Posterior corner plots, weighted quantiles |
 | Plotting | `asa.plot_methods` (+ `PlotDataset` facades) | Any figure: trend, scatter, heatmap, contour, corner, volcano, confusion matrix |
 | JSON with numpy types | `asa.saver` | Dumping results containing ndarrays/scalars to disk |
 | Small helpers | `asa.utils` | String/flag/range/kwarg utilities used across the library |
@@ -92,7 +92,7 @@ area (how it behaves) → the module's docstrings (exact signatures).
 | [references/regression.md](references/regression.md) | Choosing OLS/WLS/ODR/bootstrap/MLE/MCMC; reading result dicts; formatting values with errors |
 | [references/statistics.md](references/statistics.md) | Binning, weighted/robust stats, correlation/MI, distribution matching, shrinkage, outlier contours, LOESS, emcee |
 | [references/ml.md](references/ml.md) | RF importance, feature selection, LDA, sklearn_tools wrappers, uncertainty propagation |
-| [references/plotting.md](references/plotting.md) | Every plotting entry point, weights/subsample plumbing, vendored corner plots |
+| [references/plotting.md](references/plotting.md) | Every plotting entry point (incl. corner plots), weights/subsample plumbing |
 | [references/pitfalls.md](references/pitfalls.md) | Before debugging surprising behavior; before relying on an edge-case return type |
 
 ## Out of Scope

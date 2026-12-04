@@ -1,3 +1,5 @@
+import logging
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -438,16 +440,304 @@ class TestPlotScatter:
         assert "c is ignored" in capsys.readouterr().out
 
 
+def make_corner_samples(n=500, ndim=2, seed=0):
+    return np.random.default_rng(seed).normal(size=(n, ndim))
+
+
 class TestPlotCorner:
-    def test_corner(self):
-        rng = np.random.default_rng(8)
+    def test_basic(self):
+        fig = plot_corner(make_corner_samples())
+        assert isinstance(fig, plt.Figure)
+        assert len(fig.axes) == 4
+
+    def test_1d(self):
+        fig = plot_corner(make_corner_samples(ndim=1))
+        assert len(fig.axes) == 1
+
+    def test_1d_on_provided_fig(self):
+        # K == 1 with a provided figure: the axes array is normalized to
+        # (1, 1) and the histogram lands in the provided axes
+        fig, _ = plt.subplots()
+        out = plot_corner(make_corner_samples(ndim=1, seed=7), fig=fig)
+        assert out is fig
+        ax = fig.axes[0]
+        # the step histogram (histtype='step') lands in ax.patches
+        assert len(ax.patches) > 0
+        assert ax.get_xlim() != (0.0, 1.0)
+
+    def test_3d_with_all_the_trimmings(self):
         fig = plot_corner(
-            rng.normal(size=(500, 3)),
+            make_corner_samples(ndim=3, seed=1),
+            bins=15,
+            range=[(-3, 3), 0.999, (-3, 3)],
+            weights=None,
+            color="C0",
+            smooth=1.0,
+            smooth1d=1.0,
             labels=["a", "b", "c"],
+            label_kwargs={"fontsize": 8},
             show_titles=True,
+            title_fmt=".3f",
+            title_kwargs={"fontsize": 8},
+            truths=[0.1, None, -0.2],
+            truth_color="C1",
+            scale_hist=True,
             quantiles=[0.16, 0.5, 0.84],
+            max_n_ticks=4,
+            top_ticks=True,
+            use_math_text=True,
+            reverse=True,
+            hist_bin_factor=2,
+            hist_kwargs={"lw": 1.5},
         )
-        assert fig is not None
+        assert len(fig.axes) == 9
+        # reversed layout: the upper-right panel is dimension 2 against
+        # dimension 0, with its x label above the panel
+        ax_a = fig.axes[2]
+        assert ax_a.get_title() == ""
+        assert ax_a.get_xlabel() == "a"
+        assert ax_a.get_ylabel() == "c"
+        assert ax_a.xaxis.get_ticks_position() == "top"
+
+    def test_panel_structure(self):
+        fig = plot_corner(
+            make_corner_samples(ndim=3, seed=20),
+            labels=["p", "q", "r"],
+            truths=[0.0, 0.0, 0.0],
+            quantiles=[0.16, 0.84],
+            show_titles=True,
+        )
+        axes = np.array(fig.axes).reshape((3, 3))
+        # the diagonal holds the step histogram, the quantile dashed lines
+        # and the truth line
+        diag = axes[0, 0]
+        assert len(diag.patches) == 1
+        dashed = [line for line in diag.lines if line.get_linestyle() == "--"]
+        assert len(dashed) == 2
+        assert diag.get_title().startswith("p = ")
+        assert diag.get_ylim()[0] == 0
+        # the lower-left panel holds the truth marker and the truth lines
+        panel = axes[1, 0]
+        assert any(line.get_marker() == "s" for line in panel.lines)
+        assert panel.get_ylabel() == "q"
+        assert axes[2, 0].get_xlabel() == "p"
+        assert panel.get_xlabel() == ""
+        # the upper triangle is blank
+        for j in (1, 2):
+            assert not axes[0, j].get_frame_on()
+            assert not axes[0, j].collections
+
+    def test_panel_axes_follow_the_dimensions(self):
+        # horizontal: dimension j, vertical: dimension i, each within its own
+        # range (dimensions of very different scale)
+        samples = make_corner_samples(seed=25)
+        samples[:, 1] = 100 + 0.1 * samples[:, 1]
+        fig = plot_corner(samples, labels=["a", "b"])
+        panel = fig.axes[2]
+        np.testing.assert_allclose(panel.get_xlim(), [samples[:, 0].min(), samples[:, 0].max()])
+        np.testing.assert_allclose(panel.get_ylim(), [samples[:, 1].min(), samples[:, 1].max()])
+        assert panel.get_xlabel() == "a"
+        assert panel.get_ylabel() == "b"
+        points = panel.lines[0].get_xydata()
+        assert points[:, 0].min() >= panel.get_xlim()[0]
+        assert points[:, 0].max() <= panel.get_xlim()[1]
+        assert points[:, 1].min() >= panel.get_ylim()[0]
+        assert points[:, 1].max() <= panel.get_ylim()[1]
+
+    def test_reverse_labels_follow_the_panels(self):
+        samples = make_corner_samples(ndim=3, seed=26)
+        samples[:, 2] = 10 + samples[:, 2]
+        fig = plot_corner(samples, labels=["a", "b", "c"], reverse=True)
+        axes = np.array(fig.axes).reshape((3, 3))
+        # the last dimension's histogram sits at the top left, labelled as a title
+        assert axes[0, 0].get_title() == "c"
+        assert axes[0, 0].get_xlabel() == ""
+        np.testing.assert_allclose(
+            axes[0, 0].get_xlim(), [samples[:, 2].min(), samples[:, 2].max()]
+        )
+        # the top-right panel: dimension 2 against dimension 0
+        top_right = axes[0, 2]
+        assert top_right.get_xlabel() == "a"
+        assert top_right.get_ylabel() == "c"
+        assert top_right.xaxis.get_ticks_position() == "top"
+        assert top_right.yaxis.get_ticks_position() == "right"
+        np.testing.assert_allclose(top_right.get_ylim(), [samples[:, 2].min(), samples[:, 2].max()])
+        points = top_right.lines[0].get_xydata()
+        assert points[:, 1].min() >= 7
+        # the panel below it: dimension 1 against dimension 0
+        assert axes[1, 2].get_ylabel() == "b"
+        assert axes[1, 2].get_xlabel() == ""
+        # the first dimension's histogram sits at the bottom right
+        np.testing.assert_allclose(
+            axes[2, 2].get_xlim(), [samples[:, 0].min(), samples[:, 0].max()]
+        )
+        # the lower triangle is blank
+        assert not axes[2, 1].get_frame_on()
+
+    def test_kde_smoothing(self):
+        fig = plot_corner(
+            make_corner_samples(seed=2),
+            kde_smooth=True,
+            kde_smooth1d=True,
+            plot_datapoints=False,
+            plot_density=False,
+            plot_contours=True,
+        )
+        assert len(fig.axes) == 4
+        # a KDE 1-D density is a step curve, not a histogram patch
+        assert not fig.axes[0].patches
+        assert fig.axes[0].lines
+
+    def test_contour_variants(self):
+        for kwargs in [
+            {"levels": [0.2, 0.6], "fill_contours": True},
+            {"no_fill_contours": True},
+            {"plot_density": False, "plot_contours": False},
+            {
+                "contour_kwargs": {"linestyles": "dashed"},
+                "contourf_kwargs": {"alpha": 0.5},
+                "data_kwargs": {"ms": 1},
+                "pcolor_kwargs": {"rasterized": True},
+            },
+        ]:
+            fig = plot_corner(make_corner_samples(seed=3), **kwargs)
+            assert len(fig.axes) == 4
+
+    def test_overplot_on_existing_corner_figure(self):
+        fig = plot_corner(make_corner_samples(seed=5))
+        fig2 = plot_corner(make_corner_samples(seed=6), fig=fig, color="C2")
+        assert fig2 is fig
+
+    def test_callbacks(self):
+        calls_2d = []
+        calls_1d = []
+        samples = make_corner_samples(seed=21) + np.array([0.0, 10.0])
+
+        def plot_add(x, y, ax, i, j):
+            # x: the samples of dimension j (horizontal), y: those of i
+            calls_2d.append((i, j, len(x), float(np.mean(x)), float(np.mean(y))))
+            ax.plot([0, 1], [0, 1])
+
+        def plot_add_1d(x, ax, i, bins, weights, range):
+            calls_1d.append((i, bins, len(x), range))
+            ax.axvline(0, color="r")
+            return 50.0
+
+        fig = plot_corner(samples, plot_add=plot_add, plot_add_1d=plot_add_1d, hist_bin_factor=2)
+        i, j, n, mean_x, mean_y = calls_2d[0]
+        assert calls_2d == [(1, 0, 500, mean_x, mean_y)]
+        assert (i, j, n) == (1, 0, 500)
+        assert abs(mean_x) < 0.2
+        assert abs(mean_y - 10) < 0.2
+        assert [(c[0], c[1], c[2]) for c in calls_1d] == [(0, 40, 500), (1, 40, 500)]
+        assert calls_1d[1][3] == [samples[:, 1].min(), samples[:, 1].max()]
+        # the numeric return value raised the histogram's y-max
+        assert fig.axes[0].get_ylim()[1] >= 50
+
+    def test_smooth_confict_corner(self):
+        with pytest.raises(
+            ValueError, match=r"^kde_smooth1d and smooth1d cannot be set at the same time$"
+        ):
+            plot_corner(np.random.normal(size=(1000, 2)), smooth1d=1, kde_smooth1d=True)
+
+
+class TestPlotCornerInputValidation:
+    def test_flat_1d_samples(self):
+        fig = plot_corner(np.random.default_rng(9).normal(size=400))
+        assert len(fig.axes) == 1
+
+    def test_more_dimensions_than_samples(self):
+        with pytest.raises(ValueError, match="more dimensions than samples"):
+            plot_corner(np.random.normal(size=(2, 5)))
+
+    def test_3d_samples_rejected(self):
+        with pytest.raises(ValueError, match="1- or 2-D"):
+            plot_corner(np.random.normal(size=(10, 2, 2)))
+
+    def test_weights(self):
+        samples = make_corner_samples(seed=10)
+        w = np.random.default_rng(11).uniform(0.5, 1.5, size=samples.shape[0])
+        fig = plot_corner(samples, weights=w)
+        assert len(fig.axes) == 4
+
+        with pytest.raises(ValueError, match="Weights must be 1-D"):
+            plot_corner(samples, weights=np.ones((len(samples), 2)))
+        with pytest.raises(ValueError, match="weights must match"):
+            plot_corner(samples, weights=np.ones(7))
+
+    def test_extents_rejected(self):
+        with pytest.raises(TypeError, match="extents"):
+            plot_corner(make_corner_samples(seed=12), extents=[(-3, 3), (-3, 3)])
+
+    def test_range_auto(self):
+        samples = make_corner_samples(seed=13)
+        fig = plot_corner(samples, range="auto")
+        np.testing.assert_allclose(fig.axes[0].get_xlim(), np.percentile(samples[:, 0], [1, 99]))
+
+    def test_range_scalar_fraction(self):
+        samples = make_corner_samples(seed=22)
+        fig = plot_corner(samples, range=[None, 0.8])
+        np.testing.assert_allclose(fig.axes[3].get_xlim(), np.percentile(samples[:, 1], [10, 90]))
+
+    def test_constant_column_warns_and_uses_default_range(self, caplog):
+        samples = make_corner_samples(seed=14)
+        samples[:, 1] = 5.0
+        with caplog.at_level(logging.WARNING):
+            fig = plot_corner(samples)
+        assert "no dynamic range" in caplog.text
+        assert fig.axes[3].get_xlim() == (4.5, 5.5)
+        # the 2-D panel uses the same default range on its vertical axis
+        panel = fig.axes[2]
+        assert panel.get_ylim() == (4.5, 5.5)
+        assert panel.lines[0].get_ydata().min() >= 4.5
+        # with an explicit range nothing is warned about
+        caplog.clear()
+        plot_corner(samples, range=[None, (4, 6)])
+        assert "no dynamic range" not in caplog.text
+
+    def test_column_without_finite_samples(self):
+        samples = make_corner_samples(seed=23)
+        samples[:, 0] = np.nan
+        with pytest.raises(ValueError, match="no finite samples"):
+            plot_corner(samples)
+
+    def test_provided_figure_with_wrong_axes_count(self):
+        fig, _ = plt.subplots()
+        with pytest.raises(ValueError, match="axes, but data has dimensions"):
+            plot_corner(make_corner_samples(seed=24), fig=fig)
+
+    def test_range_dimension_mismatch(self):
+        with pytest.raises(ValueError, match="Dimension mismatch"):
+            plot_corner(make_corner_samples(seed=15), range=[(-3, 3), (-3, 3), (-3, 3)])
+
+    def test_bins_and_hist_bin_factor_as_lists(self):
+        fig = plot_corner(make_corner_samples(seed=16), bins=[10, 20], hist_bin_factor=[1, 2])
+        assert len(fig.axes) == 4
+
+        with pytest.raises(ValueError, match="mismatch between bins"):
+            plot_corner(make_corner_samples(seed=17), bins=[10, 20, 30])
+
+        with pytest.raises(ValueError, match="hist_bin_factor"):
+            plot_corner(make_corner_samples(seed=18), hist_bin_factor=[1, 2, 3])
+
+    def test_kde_smooth1d_only(self):
+        fig = plot_corner(make_corner_samples(seed=19), kde_smooth1d=True)
+        assert len(fig.axes) == 4
+
+
+class TestPlotTrendStdFbetweenWithoutYMethod:
+    def test_std_like_fbetween_requires_y_method(self):
+        # N5: y_method=None with a std-like fbetween_method raised a
+        # TypeError deep inside; it is rejected up front like yerr_method
+        x = np.linspace(0, 10, 200)
+        y = 2 * x + np.random.default_rng(30).normal(size=200)
+        for method in ["std", "std_mean", "std_median"]:
+            with pytest.raises(ValueError, match=r"fbetween_method .* is std based"):
+                plot_trend(x, y, bins=10, y_method=None, fbetween_method=method)
+        # the quantile band does not need a trend
+        _fig, ax = plt.subplots()
+        plot_trend(x, y, bins=10, y_method=None, fbetween_method="quantile", ax=ax)
+        assert ax.collections
 
 
 class TestPlotContour:

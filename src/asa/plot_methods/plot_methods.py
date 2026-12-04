@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextlib import suppress
+import logging
 from typing import Any, NamedTuple, cast
 
 import matplotlib.axes
@@ -14,24 +16,35 @@ import matplotlib.container
 import matplotlib.contour
 import matplotlib.figure
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from scipy.stats import gaussian_kde
 from sklearn.metrics import confusion_matrix
 from statsmodels.stats.weightstats import DescrStatsW
 
-from asa.Bcorner import corner
 from asa.binning_methods import bin_1d, bin_2d, contour_levels, contour_mass_fractions, density_2d
 from asa.correlation_methods import get_correlation_coefficients
 from asa.loess2d import loess_2d_map
-from asa.plot_methods.plot_utils import ColorCycler, Jitter, jitter_data, resolve_cmap
-from asa.utils import auto_set_range, flag_bad, prepare_data, set_default_kwargs
+from asa.plot_methods.plot_utils import (
+    ColorCycler,
+    Jitter,
+    get_subplots,
+    jitter_data,
+    resolve_cmap,
+)
+from asa.utils import auto_set_range, flag_bad, prepare_data, set_default_kwargs, set_range_default
 from asa.weighted_statistic import quantile
 
 TREND_QUANTILE_ALIASES = ["q", "quantile", "percentile"]
 TREND_STD_ALIASES = ["s", "sigma", "std"]
 TREND_IQR_ALIASES = ["iqr", "interquartile"]
 TREND_STD_MEAN_ALIASES = ["std_mean"]
-TREMD_STD_MEDIAN_ALIASES = ["std_median"]
+TREND_STD_MEDIAN_ALIASES = ["std_median"]
+# gap between two corner-plot panels, as a fraction of the panel width
+_CORNER_GAP = 0.05
+
+logger = logging.getLogger(__name__)
 
 # canonical interval method -> (accepted aliases, default args)
 _TREND_INTERVAL_METHODS: dict[str, tuple[list[str], Any]] = {
@@ -39,7 +52,7 @@ _TREND_INTERVAL_METHODS: dict[str, tuple[list[str], Any]] = {
     "std": (TREND_STD_ALIASES, 1),
     "iqr": (TREND_IQR_ALIASES, (0.25, 0.75, 1.5)),
     "std_mean": (TREND_STD_MEAN_ALIASES, 1),
-    "std_median": (TREMD_STD_MEDIAN_ALIASES, 1),
+    "std_median": (TREND_STD_MEDIAN_ALIASES, 1),
 }
 _TREND_INTERVAL_BY_ALIAS = {
     alias: (name, default)
@@ -67,12 +80,21 @@ def _trend_x_statistic(x_method: str) -> list[str] | None:
     return x_statistic
 
 
-def _trend_y_statistic(y_method: str | None, yerr_method: str | None) -> list[str]:
+def _trend_y_statistic(
+    y_method: str | None, yerr_method: str | None, fbetween_method: str | None
+) -> list[str]:
     """bin_1d y-statistic keys for y_method (none when y_method is None,
-    which is incompatible with a std-based yerr_method)."""
+    which is incompatible with a std-based yerr_method or fbetween_method,
+    whose half-widths are measured from the missing trend)."""
     if y_method is None:
         if yerr_method in TREND_STD_ALIASES:
             raise ValueError("yerr_method is set as sigma, but y_method is None")
+        if fbetween_method in (
+            TREND_STD_ALIASES + TREND_STD_MEAN_ALIASES + TREND_STD_MEDIAN_ALIASES
+        ):
+            raise ValueError(
+                f"fbetween_method {fbetween_method} is std based, but y_method is None"
+            )
         return []
     y_statistic = {"median": ["median"], "mean": ["mean"]}.get(y_method)
     if y_statistic is None:
@@ -208,7 +230,7 @@ def plot_trend(
         color = trend_color_cycle.next(ax=ax)
 
     x_statistic = _trend_x_statistic(x_method)
-    y_statistic_keys = _trend_y_statistic(y_method, yerr_method)
+    y_statistic_keys = _trend_y_statistic(y_method, yerr_method, fbetween_method)
     y_statistic_err, yerr_args = _trend_get_y_statistic(yerr_method, yerr_args)
     y_statistic_fbetween, fbetween_args = _trend_get_y_statistic(fbetween_method, fbetween_args)
 
@@ -630,197 +652,607 @@ def plot_scatter(
         ax.plot(x, y, linestyle=linestyle, color=color, **line_kwargs)
 
 
+class _CornerStyle(NamedTuple):
+    """The per-figure settings shared by every panel of a corner plot."""
+
+    K: int
+    weights: np.ndarray | None
+    range: list[list[float]]
+    bins: list[int]
+    color: str
+    truths: list | None
+    truth_color: str
+    use_math_text: bool
+    max_n_ticks: int
+    labels: list | None
+    label_kwargs: dict[str, Any]
+    reverse: bool
+    kde_smooth: bool
+    smooth: float | None
+
+
+def _corner_samples(xs: Any, labels: Any) -> tuple[np.ndarray, list | None]:
+    """The (K, n_samples) corner-plot samples: a 1-D input is one dimension,
+    a 2-D input carries the samples on axis 0; a DataFrame's columns become
+    the default labels."""
+    if labels is None:
+        with suppress(AttributeError):
+            labels = list(xs.columns)
+    xs = np.atleast_1d(np.asarray(xs, dtype=float))
+    if xs.ndim == 1:
+        xs = xs.reshape(1, -1)
+    elif xs.ndim == 2:
+        xs = xs.T
+    else:
+        raise ValueError("The input sample array must be 1- or 2-D.")
+    if xs.shape[0] > xs.shape[1]:
+        raise ValueError(
+            "There are more dimensions than samples; pass an (n_samples, n_dim) array."
+        )
+    return xs, labels
+
+
+def _corner_weights(weights: Any, n_samples: int) -> np.ndarray | None:
+    """The validated per-sample weights (None when not given)."""
+    if weights is None:
+        return None
+    weights = np.asarray(weights)
+    if weights.ndim != 1:
+        raise ValueError("Weights must be 1-D")
+    if weights.shape[0] != n_samples:
+        raise ValueError("Lengths of weights must match number of samples")
+    return weights
+
+
+def _corner_range_entry(
+    entry: Any, x: np.ndarray, x_good: np.ndarray, weights: np.ndarray | None, i: int
+) -> list[float]:
+    """One dimension's sorted [min, max]: None is the data extent, 'auto' the
+    1-99 percentiles, a scalar f in (0, 1) the equal-tailed range enclosing f
+    of the (weighted) samples, a pair the range itself. A dimension without
+    dynamic range gets the default +/- 0.5 window and a logged warning."""
+    if entry is None or (isinstance(entry, str) and entry == "auto"):
+        if not x_good.any():
+            raise ValueError(f"Column {i} has no finite samples")
+        if entry is None:
+            lo, hi = x[x_good].min(), x[x_good].max()
+        else:
+            lo, hi = np.percentile(x[x_good], [1, 99])
+    elif np.isscalar(entry):
+        fraction = float(cast(Any, entry))
+        lo, hi = quantile(x, w=weights, q=[0.5 - 0.5 * fraction, 0.5 + 0.5 * fraction])
+    else:
+        lo, hi = entry
+    if lo == hi:
+        logger.warning("Column %d has no dynamic range; using the default range", i)
+        return set_range_default(np.array([lo]))
+    return [float(lo), float(hi)] if lo <= hi else [float(hi), float(lo)]
+
+
+def _corner_range(
+    range: Any, xs: np.ndarray, xs_good: np.ndarray, weights: np.ndarray | None
+) -> list[list[float]]:
+    """The per-dimension ranges of a corner plot from the `range` argument
+    (None, 'auto', or one entry per dimension, see _corner_range_entry)."""
+    if range is None or (isinstance(range, str) and range == "auto"):
+        entries = [range] * xs.shape[0]
+    else:
+        entries = list(range)
+    if len(entries) != xs.shape[0]:
+        raise ValueError("Dimension mismatch between samples and range")
+    return [
+        _corner_range_entry(entry, xs[i], xs_good[i], weights, i) for i, entry in enumerate(entries)
+    ]
+
+
+def _corner_per_dimension(value: Any, K: int, name: str, convert: Callable[[Any], Any]) -> list:
+    """One entry per dimension for `bins` / `hist_bin_factor`: a scalar
+    applies to every dimension, a sequence must have K entries."""
+    try:
+        return [convert(value)] * K
+    except (TypeError, ValueError):
+        pass
+    if len(value) != K:
+        raise ValueError(f"Dimension mismatch between {name} and range")
+    return [convert(v) for v in value]
+
+
+class _CornerLayout(NamedTuple):
+    """The margins (figure fractions) and the size (inches) of a corner plot."""
+
+    left: float
+    bottom: float
+    right: float
+    top: float
+    figsize: tuple[float, float]
+
+
+def _corner_layout(K: int, *, reverse: bool) -> _CornerLayout:
+    """The layout of a (K, K) corner plot: square panels of 2 inches separated
+    by 5 % gaps, with a wide margin on the labelled (bottom-left, or
+    top-right when reversed) side."""
+    wide, narrow = (0.4, 1.0) if reverse else (1.0, 0.4)
+    plotdim = 2.0 * K + 2.0 * (K - 1) * _CORNER_GAP
+    dim = wide + plotdim + narrow
+    return _CornerLayout(
+        left=wide / dim,
+        bottom=wide / dim,
+        right=(wide + plotdim) / dim,
+        top=(wide + plotdim) / dim,
+        figsize=(dim, dim),
+    )
+
+
+def _corner_hist_1d(
+    ax: matplotlib.axes.Axes,
+    x: np.ndarray,
+    x_good: np.ndarray,
+    weights: np.ndarray | None,
+    *,
+    bins: int,
+    n_bins_1d: int,
+    rng: list[float],
+    color: str,
+    hist_kwargs: dict[str, Any] | None,
+    smooth1d: float | None,
+    kde_smooth1d: bool,
+) -> np.ndarray:
+    """Draw the 1-D density of one dimension on its diagonal axes (a step
+    histogram, or a KDE or Gaussian-smoothed density as a step curve);
+    returns the density values."""
+    x_clean = x[x_good]
+    w_clean = None if weights is None else weights[x_good]
+    hist_kwargs = set_default_kwargs(hist_kwargs, color=color)
+    hist_range = (rng[0], rng[1])
+    if smooth1d is None and not kde_smooth1d:
+        n = cast(
+            np.ndarray,
+            ax.hist(
+                x_clean,
+                bins=n_bins_1d,
+                weights=w_clean,
+                range=hist_range,
+                density=True,
+                **set_default_kwargs(hist_kwargs, histtype="step"),
+            )[0],
+        )
+        return n
+    n, edges = np.histogram(x_clean, bins=bins, weights=w_clean, density=True, range=hist_range)
+    if kde_smooth1d:
+        n = gaussian_kde(x_clean, weights=w_clean)((edges[:-1] + edges[1:]) / 2)
+    else:
+        n = gaussian_filter(n, smooth1d)
+    ax.plot(
+        np.column_stack([edges[:-1], edges[1:]]).ravel(),
+        np.column_stack([n, n]).ravel(),
+        **hist_kwargs,
+    )
+    return n
+
+
+def _corner_title(
+    x: np.ndarray, weights: np.ndarray | None, i: int, labels: list | None, title_fmt: str | None
+) -> str | None:
+    """The diagonal title: the label alone when title_fmt is None, otherwise
+    'label = q50_{-qm}^{+qp}' from the 16 / 50 / 84 % (weighted) quantiles."""
+    if title_fmt is None:
+        return None if labels is None else f"{labels[i]}"
+    q_16, q_50, q_84 = quantile(x, w=weights, q=[0.16, 0.5, 0.84])
+    fmt = f"{{0:{title_fmt}}}".format
+    title = rf"${{{fmt(q_50)}}}_{{-{fmt(q_50 - q_16)}}}^{{+{fmt(q_84 - q_50)}}}$"
+    if labels is not None:
+        title = f"{labels[i]} = {title}"
+    return title
+
+
+def _rotate_tick_labels(ax: matplotlib.axes.Axes, axis: str) -> None:
+    """Rotate the current tick labels of one axis by 45 degrees."""
+    labels = ax.get_xticklabels() if axis == "x" else ax.get_yticklabels()
+    for ticklabel in labels:
+        ticklabel.set_rotation(45)
+
+
+def _corner_style_diagonal(
+    ax: matplotlib.axes.Axes, i: int, style: _CornerStyle, *, top_ticks: bool
+) -> None:
+    """Ticks, tick labels and the axis label of one diagonal panel: the last
+    dimension (the top-left panel when reversed) carries the x tick labels
+    and the label."""
+    ax.set_yticklabels([])
+    if style.max_n_ticks == 0:
+        ax.xaxis.set_major_locator(NullLocator())
+        ax.yaxis.set_major_locator(NullLocator())
+    else:
+        ax.xaxis.set_major_locator(MaxNLocator(style.max_n_ticks, prune="lower"))
+        ax.yaxis.set_major_locator(NullLocator())
+    if i < style.K - 1:
+        if top_ticks:
+            ax.xaxis.set_ticks_position("top")
+            _rotate_tick_labels(ax, "x")
+        else:
+            ax.set_xticklabels([])
+        return
+    if style.reverse:
+        ax.xaxis.tick_top()
+    _rotate_tick_labels(ax, "x")
+    if style.labels is not None:
+        if style.reverse:
+            ax.set_title(style.labels[i], y=1.25, **style.label_kwargs)
+        else:
+            ax.set_xlabel(style.labels[i], **style.label_kwargs)
+    ax.xaxis.set_major_formatter(ScalarFormatter(useMathText=style.use_math_text))
+
+
+def _corner_style_panel(ax: matplotlib.axes.Axes, i: int, j: int, style: _CornerStyle) -> None:
+    """Ticks, tick labels and the axis labels of one off-diagonal panel: the
+    bottom row (the top row when reversed) carries the x labels of its
+    column, the first column (the last one when reversed) the y labels of
+    its row."""
+    if style.max_n_ticks == 0:
+        ax.xaxis.set_major_locator(NullLocator())
+        ax.yaxis.set_major_locator(NullLocator())
+    else:
+        ax.xaxis.set_major_locator(MaxNLocator(style.max_n_ticks, prune="lower"))
+        ax.yaxis.set_major_locator(MaxNLocator(style.max_n_ticks, prune="lower"))
+
+    if i < style.K - 1:
+        ax.set_xticklabels([])
+    else:
+        if style.reverse:
+            ax.xaxis.tick_top()
+        _rotate_tick_labels(ax, "x")
+        if style.labels is not None:
+            ax.set_xlabel(style.labels[j], **style.label_kwargs)
+            ax.xaxis.set_label_coords(0.5, 1.4 if style.reverse else -0.3)
+        ax.xaxis.set_major_formatter(ScalarFormatter(useMathText=style.use_math_text))
+
+    if j > 0:
+        ax.set_yticklabels([])
+    else:
+        if style.reverse:
+            ax.yaxis.tick_right()
+        _rotate_tick_labels(ax, "y")
+        if style.labels is not None:
+            if style.reverse:
+                ax.set_ylabel(style.labels[i], rotation=-90, **style.label_kwargs)
+                ax.yaxis.set_label_coords(1.3, 0.5)
+            else:
+                ax.set_ylabel(style.labels[i], **style.label_kwargs)
+                ax.yaxis.set_label_coords(-0.3, 0.5)
+        ax.yaxis.set_major_formatter(ScalarFormatter(useMathText=style.use_math_text))
+
+
+def _corner_diagonal(
+    axes: np.ndarray,
+    i: int,
+    xs: np.ndarray,
+    xs_good: np.ndarray,
+    style: _CornerStyle,
+    *,
+    hist_bin_factor: float,
+    smooth1d: float | None,
+    kde_smooth1d: bool,
+    hist_kwargs: dict[str, Any] | None,
+    show_titles: bool,
+    title_fmt: str | None,
+    title_kwargs: dict[str, Any],
+    scale_hist: bool,
+    quantiles: list[float],
+    top_ticks: bool,
+    plot_add_1d: Callable[..., Any] | None,
+) -> None:
+    """Draw the 1-D panel of dimension i (histogram, truth and quantile
+    lines, title, scaling and ticks)."""
+    ax = axes[style.K - i - 1, style.K - i - 1] if style.reverse else axes[i, i]
+    x = xs[i]
+    bins_1d = int(max(1, np.round(hist_bin_factor * style.bins[i])))
+    rng = style.range[i]
+    maxn_add: Any = None
+    if plot_add_1d is not None:
+        maxn_add = plot_add_1d(x, ax, i=i, bins=bins_1d, weights=style.weights, range=rng)
+    n = _corner_hist_1d(
+        ax,
+        x,
+        xs_good[i],
+        style.weights,
+        bins=style.bins[i],
+        n_bins_1d=bins_1d,
+        rng=rng,
+        color=style.color,
+        hist_kwargs=hist_kwargs,
+        smooth1d=smooth1d,
+        kde_smooth1d=kde_smooth1d,
+    )
+
+    if style.truths is not None and style.truths[i] is not None:
+        ax.axvline(style.truths[i], color=style.truth_color)
+
+    if quantiles:
+        qvalues = quantile(x, w=style.weights, q=quantiles)
+        for q in np.atleast_1d(qvalues):
+            ax.axvline(q, ls="dashed", color=style.color)
+        logger.info(
+            "Quantiles of dimension %d: %s", i, list(zip(quantiles, np.atleast_1d(qvalues)))
+        )
+
+    if show_titles:
+        title = _corner_title(x, style.weights, i, style.labels, title_fmt)
+        if title is not None:
+            if style.reverse:
+                ax.set_xlabel(title, **title_kwargs)
+            else:
+                ax.set_title(title, **title_kwargs)
+
+    ax.set_xlim(rng)
+    maxn = np.max(n) if n.size else 0.0
+    if isinstance(maxn_add, (int, float)) and not isinstance(maxn_add, bool):
+        maxn = max(maxn, maxn_add)
+    ax.set_ylim(-0.1 * maxn, 1.1 * maxn) if scale_hist else ax.set_ylim(0, 1.1 * maxn)
+    _corner_style_diagonal(ax, i, style, top_ticks=top_ticks)
+
+
+def _corner_panel(
+    axes: np.ndarray,
+    i: int,
+    j: int,
+    xs: np.ndarray,
+    style: _CornerStyle,
+    *,
+    plot_add: Callable[..., Any] | None,
+    contour_kwargs: dict[str, Any],
+) -> None:
+    """Draw the 2-D panel of dimensions (i, j): the density plot, the truth
+    markers and the ticks; the upper-triangle panels are blanked."""
+    ax = axes[style.K - i - 1, style.K - j - 1] if style.reverse else axes[i, j]
+    if j > i:
+        ax.set_frame_on(False)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        return
+    x, y = xs[j], xs[i]
+    if plot_add is not None:
+        plot_add(x, y, ax=ax, i=i, j=j)
+    plot_contour(
+        x,
+        y,
+        ax=ax,
+        range=[style.range[j], style.range[i]],
+        weights=style.weights,
+        kde_smooth=style.kde_smooth,
+        color=style.color,
+        smooth=style.smooth,
+        bins=[style.bins[j], style.bins[i]],
+        **contour_kwargs,
+    )
+    if style.truths is not None:
+        if style.truths[i] is not None and style.truths[j] is not None:
+            ax.plot(style.truths[j], style.truths[i], "s", color=style.truth_color)
+        if style.truths[j] is not None:
+            ax.axvline(style.truths[j], color=style.truth_color)
+        if style.truths[i] is not None:
+            ax.axhline(style.truths[i], color=style.truth_color)
+    _corner_style_panel(ax, i, j, style)
+
+
 def plot_corner(
     xs: np.ndarray,
     *,
-    bins: int | np.ndarray = 20,
+    bins: int | Sequence = 20,
     range: Any = None,
     weights: np.ndarray | None = None,
     color: str = "k",
-    hist_bin_factor: float = 1,
+    hist_bin_factor: float | Sequence = 1,
     kde_smooth: bool = False,
     kde_smooth1d: bool = False,
     smooth: float | None = None,
     smooth1d: float | None = None,
-    labels: list[str] | None = None,
+    labels: Sequence[str] | None = None,
     label_kwargs: dict[str, Any] | None = None,
     show_titles: bool = False,
-    title_fmt: str = ".2f",
+    title_fmt: str | None = ".2f",
     title_kwargs: dict[str, Any] | None = None,
-    truths: list | None = None,
+    truths: Sequence | None = None,
     truth_color: str = "#4682b4",
     scale_hist: bool = False,
-    quantiles: list[float] | None = None,
-    verbose: bool = False,
+    quantiles: Sequence[float] | None = None,
     fig: matplotlib.figure.Figure | None = None,
     max_n_ticks: int = 5,
     top_ticks: bool = False,
     use_math_text: bool = False,
     reverse: bool = False,
     hist_kwargs: dict[str, Any] | None = None,
-    plot_add: Any = None,
-    plot_add_1d: Any = None,
+    plot_add: Callable[..., Any] | None = None,
+    plot_add_1d: Callable[..., Any] | None = None,
     dpi: int | None = None,
-    **hist2d_kwargs,
-) -> Any:
-    """
-    The wrapper of ``Bcorner.corner``.
+    **contour_kwargs: Any,
+) -> matplotlib.figure.Figure:
+    """Make a corner plot of the projections of a multi-dimensional sample.
 
-    Make a *sick* corner plot showing the projections of a data set in a
-    multi-dimensional space. kwargs are passed to hist2d() or used for
-    `matplotlib` styling.
+    The layout and the panel design (1-D densities on the diagonal, 2-D
+    density contours below it) follow the idea of corner.py by Dan
+    Foreman-Mackey; the implementation is the package's own, built on
+    plot_contour and get_subplots.
 
     Parameters
     ----------
-    xs : array_like[nsamples, ndim]
-        The samples. This should be a 1- or 2-dimensional array. For a 1-D
-        array this results in a simple histogram. For a 2-D array, the zeroth
-        axis is the list of samples and the next axis are the dimensions of
-        the space.
+    xs : array_like
+        The samples: a 1-D array (one dimension) or an (n_samples, n_dim)
+        array; a DataFrame's columns become the default labels.
+    bins : int or sequence of int, optional
+        The number of bins per dimension, one value for all or one per
+        dimension. Default is 20.
+    range : None, 'auto' or sequence, optional
+        None (default): the extent of every dimension; 'auto': its 1-99
+        percentiles; or one entry per dimension: a `[min, max]` pair or a
+        scalar f in (0, 1) for the equal-tailed range enclosing f of the
+        (weighted) samples. A dimension without dynamic range gets the
+        default range of +/- 0.5 around its value (with a logged warning).
+    weights : array_like, optional
+        The weight of each sample; all equal when None.
+    color : str, optional
+        A matplotlib style color for all histograms. Default is 'k'.
+    hist_bin_factor : float or sequence of float, optional
+        A factor (one for all dimensions, or one per dimension) on the
+        number of bins of the 1-D histograms. Default is 1.
+    kde_smooth : bool, optional
+        Estimate each 2-D panel density with a gaussian_kde on the bin grid
+        instead of the histogram. Default is False.
+    kde_smooth1d : bool, optional
+        Draw each 1-D histogram as a gaussian_kde curve evaluated at the
+        bin centers instead of a stepped histogram. Default is False.
+    smooth : float, optional
+        Standard deviation, in bins, of the Gaussian filter applied to the
+        2-D histograms; None (default) for no smoothing.
+    smooth1d : float, optional
+        The same for the 1-D histograms.
+    labels : sequence of str, optional
+        A name per dimension.
+    label_kwargs : dict, optional
+        Keyword arguments of `set_xlabel` and `set_ylabel`.
+    show_titles : bool, optional
+        Show a title above each 1-D histogram with its median and the
+        16 / 84 % quantile errors. Default is False.
+    title_fmt : str or None, optional
+        The format spec of the title numbers; None shows the labels as
+        titles. Default is '.2f'.
+    title_kwargs : dict, optional
+        Keyword arguments of `set_title`.
+    truths : sequence, optional
+        A reference value per dimension (None entries are skipped).
+    truth_color : str, optional
+        The color of the truth markers. Default is '#4682b4'.
+    scale_hist : bool, optional
+        Scale the 1-D histogram axes so that the zero line is visible.
+        Default is False.
+    quantiles : sequence of float, optional
+        Fractional quantiles to mark on the 1-D histograms with dashed
+        lines (the values are logged).
+    fig : matplotlib.figure.Figure, optional
+        Draw into this figure (e.g. one made by plot_corner, to overplot a
+        second sample); it must already hold K*K axes arranged as a square
+        grid and gets the corner-plot margins. A new figure is created when
+        None.
+    max_n_ticks : int, optional
+        The maximum number of ticks; 0 removes the ticks. Default is 5.
+    top_ticks : bool, optional
+        Label the top ticks of the diagonal axes instead of hiding them.
+        Default is False.
+    use_math_text : bool, optional
+        Show very large or small exponents as powers of ten. Default is
+        False.
+    reverse : bool, optional
+        Start the grid at the upper-right corner instead of the lower-left.
+        Default is False.
+    hist_kwargs : dict, optional
+        Keyword arguments of the 1-D histogram plots.
+    plot_add : callable, optional
+        `plot_add(x, y, ax=ax, i=i, j=j)` before each 2-D panel is drawn, to
+        overplot extra content on that Axes: x the samples of dimension j
+        (the horizontal axis), y those of dimension i (the vertical axis).
+    plot_add_1d : callable, optional
+        `plot_add_1d(x, ax, i=i, bins=, weights=, range=)` before each 1-D
+        histogram; a numeric return value raises the histogram's y-max.
+    dpi : int, optional
+        The dpi of a new figure (ignored when `fig` is given).
+    **contour_kwargs
+        Forwarded to plot_contour for the 2-D panels (`levels`,
+        `fill_contours`, `plot_datapoints`, ...).
 
-    bins : int or array_like[ndim,]
-        The number of bins to use in histograms, either as a fixed value for
-        all dimensions, or as a list of integers for each dimension.
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure holding the K*K panels.
 
-    weights : array_like[nsamples,]
-        The weight of each sample. If `None` (default), samples are given
-        equal weight.
-
-    color : str
-        A ``matplotlib`` style color for all histograms.
-
-    hist_bin_factor : float or array_like[ndim,]
-        This is a factor (or list of factors, one for each dimension) that
-        will multiply the bin specifications when making the 1-D histograms.
-        This is generally used to increase the number of bins in the 1-D plots
-        to provide more resolution.
-
-    smooth, smooth1d : float
-       The standard deviation for Gaussian kernel passed to
-       `scipy.ndimage.gaussian_filter` to smooth the 2-D and 1-D histograms
-       respectively. If `None` (default), no smoothing is applied.
-
-    kde_smooth : bool
-        If True, each 2-D panel density is estimated with `scipy.stats.gaussian_kde` evaluated on the bin grid instead of the binned histogram; cannot be combined with `smooth`.
-
-    kde_smooth1d : bool
-        If True, each 1-D histogram is drawn as a `gaussian_kde` curve evaluated at the bin centers instead of a stepped histogram; cannot be combined with `smooth1d`.
-
-    labels : iterable (ndim,)
-        A list of names for the dimensions. If a ``xs`` is a
-        ``pandas.DataFrame``, labels will default to column names.
-
-    label_kwargs : dict
-        Any extra keyword arguments to send to the `set_xlabel` and
-        `set_ylabel` methods.
-
-    show_titles : bool
-        Displays a title above each 1-D histogram showing the 0.5 quantile
-        with the upper and lower errors supplied by the quantiles argument.
-
-    title_fmt : string
-        The format string for the quantiles given in titles. If you explicitly
-        set ``show_titles=True`` and ``title_fmt=None``, the labels will be
-        shown as the titles. (default: ``.2f``)
-
-    title_kwargs : dict
-        Any extra keyword arguments to send to the `set_title` command.
-
-    range : iterable (ndim,)
-        A list where each element is either a length 2 tuple containing
-        lower and upper bounds or a float in range (0., 1.)
-        giving the fraction of samples to include in bounds, e.g.,
-        [(0.,10.), (1.,5), 0.999, etc.].
-        If a fraction, the bounds are chosen to be equal-tailed.
-
-    truths : iterable (ndim,)
-        A list of reference values to indicate on the plots.  Individual
-        values can be omitted by using ``None``.
-
-    truth_color : str
-        A ``matplotlib`` style color for the ``truths`` makers.
-
-    scale_hist : bool
-        Should the 1-D histograms be scaled in such a way that the zero line
-        is visible?
-
-    quantiles : iterable
-        A list of fractional quantiles to show on the 1-D histograms as
-        vertical dashed lines.
-
-    verbose : bool
-        If true, print the values of the computed quantiles.
-
-    plot_contours : bool
-        Draw contours for dense regions of the plot.
-
-    use_math_text : bool
-        If true, then axis tick labels for very large or small exponents will
-        be displayed as powers of 10 rather than using `e`.
-
-    reverse : bool
-        If true, plot the corner plot starting in the upper-right corner
-        instead of the usual bottom-left corner
-
-    max_n_ticks: int
-        Maximum number of ticks to try to use
-
-    top_ticks : bool
-        If true, label the top ticks of each axis
-
-    fig : matplotlib.Figure
-        Overplot onto the provided figure object.
-
-    hist_kwargs : dict
-        Any extra keyword arguments to send to the 1-D histogram plots.
-
-    dpi : int or None
-        DPI passed to `matplotlib.pyplot.subplots` when creating a new figure; ignored if `fig` is provided.
-
-    plot_add : Callable or None
-        Optional callback `plot_add(y, x, ax=ax, i=i, j=j)` invoked before each off-diagonal panel is drawn, to overplot extra content on that `Axes`.
-
-    plot_add_1d : Callable or None
-        Optional callback `plot_add_1d(x, ax, i=i, bins=bins_1d, weights=weights, range=rng)` invoked before each 1-D histogram; a numeric return value is used as an additional y-max when scaling the diagonal axes.
-
-    **hist2d_kwargs
-        Any remaining keyword arguments are sent to `corner.hist2d` to generate
-        the 2-D histogram plots.
-
+    Raises
+    ------
+    ValueError
+        For a samples array that is neither 1- nor 2-D or has more
+        dimensions than samples, mismatched weights, a `range`, `bins` or
+        `hist_bin_factor` of the wrong length, a dimension without finite
+        samples, a provided figure with the wrong number of axes, or
+        `kde_smooth1d` combined with `smooth1d`.
     """
-    # docstring should be copied from Bcorner.corner
-    return corner(
-        xs,
-        bins=bins,
-        range=range,
+    if kde_smooth1d and smooth1d is not None:
+        raise ValueError("kde_smooth1d and smooth1d cannot be set at the same time")
+
+    xs, labels = _corner_samples(xs, labels)
+    K = xs.shape[0]
+    weights = _corner_weights(weights, xs.shape[1])
+    xs_good = ~flag_bad(xs)
+    style = _CornerStyle(
+        K=K,
         weights=weights,
+        range=_corner_range(range, xs, xs_good, weights),
+        bins=_corner_per_dimension(bins, K, "bins", int),
         color=color,
-        hist_bin_factor=hist_bin_factor,
-        kde_smooth=kde_smooth,
-        kde_smooth1d=kde_smooth1d,
-        smooth=smooth,
-        smooth1d=smooth1d,
-        labels=labels,
-        label_kwargs=label_kwargs,
-        show_titles=show_titles,
-        title_fmt=title_fmt,
-        title_kwargs=title_kwargs,
-        truths=truths,
+        truths=None if truths is None else list(truths),
         truth_color=truth_color,
-        scale_hist=scale_hist,
-        quantiles=quantiles,
-        verbose=verbose,
-        fig=fig,
-        max_n_ticks=max_n_ticks,
-        top_ticks=top_ticks,
         use_math_text=use_math_text,
+        max_n_ticks=max_n_ticks,
+        labels=None if labels is None else list(labels),
+        label_kwargs=set_default_kwargs(label_kwargs),
         reverse=reverse,
-        hist_kwargs=hist_kwargs,
-        plot_add=plot_add,
-        plot_add_1d=plot_add_1d,
-        dpi=dpi,
-        **hist2d_kwargs,
+        kde_smooth=kde_smooth,
+        smooth=smooth,
     )
+    factors = _corner_per_dimension(hist_bin_factor, K, "hist_bin_factor", float)
+
+    layout = _corner_layout(K, reverse=reverse)
+    if fig is None:
+        fig, axes = get_subplots(
+            K,
+            K,
+            squeeze=False,
+            wspaces=_CORNER_GAP,
+            hspaces=_CORNER_GAP,
+            left=layout.left,
+            bottom=layout.bottom,
+            right=layout.right,
+            top=layout.top,
+            figsize=layout.figsize,
+            dpi=dpi,
+        )
+    else:
+        try:
+            axes = np.array(fig.axes).reshape((K, K))
+        except ValueError as err:
+            raise ValueError(
+                f"Provided figure has {len(fig.axes)} axes, but data has dimensions K={K}"
+            ) from err
+        fig.subplots_adjust(
+            left=layout.left,
+            bottom=layout.bottom,
+            right=layout.right,
+            top=layout.top,
+            wspace=_CORNER_GAP,
+            hspace=_CORNER_GAP,
+        )
+
+    for i, _column in enumerate(xs):
+        _corner_diagonal(
+            axes,
+            i,
+            xs,
+            xs_good,
+            style,
+            hist_bin_factor=factors[i],
+            smooth1d=smooth1d,
+            kde_smooth1d=kde_smooth1d,
+            hist_kwargs=hist_kwargs,
+            show_titles=show_titles,
+            title_fmt=title_fmt,
+            title_kwargs=set_default_kwargs(title_kwargs),
+            scale_hist=scale_hist,
+            quantiles=[] if quantiles is None else list(quantiles),
+            top_ticks=top_ticks,
+            plot_add_1d=plot_add_1d,
+        )
+        for j, _other in enumerate(xs):
+            if j != i:
+                _corner_panel(
+                    axes, i, j, xs, style, plot_add=plot_add, contour_kwargs=contour_kwargs
+                )
+    return fig
 
 
 def _pad_density(H: np.ndarray, x_cen: np.ndarray, y_cen: np.ndarray) -> tuple[Any, Any, Any]:

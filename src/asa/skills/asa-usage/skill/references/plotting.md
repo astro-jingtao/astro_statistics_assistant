@@ -13,6 +13,7 @@ sensible axis defaults. When a `Dataset` is in hand, prefer the facade.
 | `plot_scatter(x, y, z=..., ...)` | scatter with optional color-coding, KDE coloring, LOESS smoothing, error bars |
 | `plot_heatmap(x, y, z, ...)` | 2D binned heatmap (pcolor or contour rendering) |
 | `plot_contour(x, y, ...)` | density plot: data points, density colormap and contours enclosing mass fractions (`levels=`: a number of Gaussian sigma contours or the fractions themselves); the density is a histogram, a KDE (`kde_smooth=True`) or a smoothed histogram (`smooth=`) from `asa.binning_methods.density_2d` |
+| `plot_corner(xs, ...)` | corner plot: a 1-D histogram per dimension on the diagonal, the 2-D `plot_contour` density of every pair below it |
 | `plot_errorbar(x, y, ...)` | error-bar plot with the shared styling |
 | `plot_sample_to_point(x, y, ...)` | per-point markers for sampled pairs |
 | `plot_volcano(x_lst, y, method='pearsonr', ...)` | volcano plot of association scores against a response |
@@ -56,17 +57,29 @@ axis properties can be overridden (`xlabel='...'`,
 `ds.heatmap` takes `z_name=None` to plot pure density (z = 1).
 `plot_xygeneral` is the generic broadcast engine underneath.
 
-## Corner plots (`asa.Bcorner`, vendored)
+## Corner plots (`asa.plot_methods.plot_corner`)
 
-`asa.Bcorner.corner(xs, ...)` — corner/pair plot for posterior-style
-samples: 1D hists + 2D density contours, weights, truths, quantile
-markers, KDE or gaussian smoothing, `reverse` layout. Reach it through
-`plot_corner` or `ds.corner` for package styling. `Bcorner.quantile`
-is a weighted-quantile helper used for the contour levels.
-
-Vendored code — behavior follows upstream; do not expect asa-wide
-conventions inside (see [pitfalls.md](pitfalls.md) for the known 1D +
-`fig=` limitation).
+`plot_corner(xs, ...)` (or `ds.corner(names, ...)`) draws the
+projections of an `(n_samples, n_dim)` sample (a 1-D array is one
+dimension): a 1-D histogram per dimension on the diagonal and the 2-D
+density of every pair (`plot_contour`: data points, density colormap,
+contours) below it. Options: `weights=`, `truths=` (markers plus
+reference lines), `quantiles=` (dashed lines; the values are logged at
+INFO), `show_titles=` with `title_fmt=`, `labels=`, `range=` (None: the
+data extent; `'auto'`: the 1-99 % range; or per dimension a `[min, max]`
+pair or a scalar fraction for the equal-tailed (weighted) range),
+per-dimension `bins=` / `hist_bin_factor=`, `kde_smooth` / `smooth`
+(2-D panels) and `kde_smooth1d` / `smooth1d` (1-D), `reverse=`,
+`max_n_ticks=`, `top_ticks=`, `use_math_text=`, `scale_hist=`, and the
+`plot_contour` keywords (`levels=`, `fill_contours=`,
+`plot_datapoints=`, ...) for the panels. Pass a figure made by
+`plot_corner` back as `fig=` to overplot a second sample of the same
+dimensions (its layout is reset to the corner margins); `plot_add=` /
+`plot_add_1d=` hooks draw extra content on each panel. Messages go to
+the logger `asa.plot_methods.plot_methods`: a column without dynamic
+range gets the default range of +/- 0.5 around its value with a warning
+(the former `Bcorner.corner` raised). `quiet` / `verbose` are gone
+(logging) and `extents` is `range`.
 
 ## Testing plots
 
