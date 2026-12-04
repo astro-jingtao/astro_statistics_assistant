@@ -10,6 +10,18 @@ setup(
     description="astro statistic assistant",
     package_dir={"": "src"},
     packages=find_packages(where="src"),
+    python_requires=">=3.9",
+    install_requires=[
+        "numpy",
+        "scipy",
+        "matplotlib",
+        "pandas",
+        "astropy",
+        "statsmodels",
+        "scikit-learn>=1.6",
+        "emcee",
+        "numpyencoder",
+    ],
     package_data={
         "asa.skills": [
             "SKILL-DEPLOY.md",

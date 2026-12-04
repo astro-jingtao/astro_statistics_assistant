@@ -1,13 +1,22 @@
 # astro_statistics_assistant
 
-Install dependence
-```bash
-conda install numpy scipy matplotlib statsmodels astropy
-```
+[![CI](https://github.com/astro-jingtao/astro_statistics_assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/astro-jingtao/astro_statistics_assistant/actions/workflows/ci.yml)
+
+## Installation
+
+The runtime dependencies are declared in `setup.py` (numpy, scipy, matplotlib, pandas, astropy, statsmodels, `scikit-learn>=1.6`, emcee, numpyencoder):
 
 ```bash
-conda install -c conda-forge scikit-learn
+pip install -e .
 ```
+
+or, with conda:
+
+```bash
+conda install -c conda-forge numpy scipy matplotlib pandas statsmodels astropy scikit-learn emcee numpyencoder
+```
+
+`sklearnex` (Intel) acceleration is optional: it is used automatically when it is importable.
 
 ## Development
 
@@ -17,8 +26,10 @@ The project lints with ruff and type-checks with mypy:
 ruff format .       # format (also the Python code in docstrings and example notebooks)
 ruff check .        # lint (configuration in ruff.toml)
 mypy src/asa/       # type check (configuration in mypy.ini)
-pytest test/        # test suite
+pytest test/        # test suite (the numerical `probe` tests are deselected by default: pytest -m probe)
 ```
+
+The same gates run on GitHub Actions (`.github/workflows/ci.yml`) on every push and pull request, with ruff (0.17.2) and mypy (1.14.1) pinned.
 
 ## 🛠️ Development Setup for Jupyter Notebooks
 

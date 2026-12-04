@@ -34,7 +34,12 @@ The project's linters are ruff (configured in `ruff.toml`; includes TID252 — i
 # Lint
 ruff format .
 ruff check .
+
+# Numerical probe tests (slow, deselected by default through pytest.ini)
+pytest -m probe
 ```
+
+**Continuous integration**: `.github/workflows/ci.yml` runs the three gates above (ruff 0.17.2 and mypy 1.14.1, pinned) and `pytest test/` on Python 3.9 / 3.12 / 3.13 across Linux, Windows and macOS on every push and pull request; the `probe` tests run in a separate informational job.
 
 **Jupyter notebooks**: The repo uses `nbstripout` as a git filter to strip notebook outputs on commit while keeping local outputs intact. After cloning, run the one-time setup:
 ```bash

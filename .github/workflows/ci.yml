@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # the ruff and mypy versions are pinned to the ones of the local gate
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install ruff==0.17.2 mypy==1.14.1
+      - run: python -m pip install .
+      - name: ruff format
+        run: ruff format --check .
+      - name: ruff check
+        run: ruff check .
+      - name: mypy
+        run: python -m mypy src/asa/
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.9", "3.12", "3.13"]
+        exclude:
+          # ubuntu-latest has no 3.9 build; the 3.9 linux cell runs on ubuntu-24.04
+          - os: ubuntu-latest
+            python-version: "3.9"
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.9"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install . pytest
+      - name: pytest
+        run: python -m pytest test/ -q
+
+  # numerical reasonableness probes of the weighted estimators: slow by
+  # design, deselected by default (pytest.ini); informational here
+  probe:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install . pytest
+      - name: pytest -m probe
+        run: python -m pytest test/ -m probe -q
