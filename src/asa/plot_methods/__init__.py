@@ -1,4 +1,7 @@
-"""Plotting subpackage of asa; exposes the plotting functions defined in the plot_methods, ax_magic, plot_1var, and plot_map modules."""
+"""Plotting subpackage of asa.
+
+This __init__ re-exports on purpose: it is the public API of the plotting layer, and users, the examples, the tests and the packaged skill import the plot functions and their helpers from `asa.plot_methods`. Only public API lives here; internal building blocks (ColorCycler, the per-function color cycles `trend_color_cycle` / `scatter_color_cycle`) stay in their defining modules.
+"""
 
 from asa.plot_methods.ax_magic import (
     ax_fill_between,
@@ -9,9 +12,6 @@ from asa.plot_methods.ax_magic import (
 from asa.plot_methods.plot_1var import plot_hist
 from asa.plot_methods.plot_map import imshow
 from asa.plot_methods.plot_methods import (
-    ColorCycler,
-    jitter_data,
-    loess_2d_map,
     plot_confusion_matrix,
     plot_contour,
     plot_corner,
@@ -21,18 +21,31 @@ from asa.plot_methods.plot_methods import (
     plot_scatter,
     plot_trend,
     plot_volcano,
-    prepare_data,
-    scatter_color_cycle,
-    trend_color_cycle,
+)
+from asa.plot_methods.plot_utils import (
+    FixedJitter,
+    GaussianJitter,
+    Jitter,
+    UniformJitter,
+    get_color_cycle,
+    get_subplots,
+    jitter_data,
+    resolve_cmap,
+    split_ax,
+    xy2ij_imshow,
 )
 
 __all__ = [
-    "ColorCycler",
+    "FixedJitter",
+    "GaussianJitter",
+    "Jitter",
+    "UniformJitter",
     "ax_fill_between",
     "ax_fill_betweenx",
+    "get_color_cycle",
+    "get_subplots",
     "imshow",
     "jitter_data",
-    "loess_2d_map",
     "plot_confusion_matrix",
     "plot_contour",
     "plot_corner",
@@ -45,7 +58,7 @@ __all__ = [
     "plot_scatter",
     "plot_trend",
     "plot_volcano",
-    "prepare_data",
-    "scatter_color_cycle",
-    "trend_color_cycle",
+    "resolve_cmap",
+    "split_ax",
+    "xy2ij_imshow",
 ]

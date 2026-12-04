@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Final, cast
+from typing import Any, cast
 
 from matplotlib import gridspec
 import matplotlib.axes
@@ -214,7 +214,14 @@ def split_ax(
     return np.squeeze(np.array(axes).reshape(nrows, ncols))
 
 
-COLOR_CYCLE: Final = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+def get_color_cycle() -> list[str]:
+    """Return the colors of the current rcParams color cycle (`axes.prop_cycle`).
+
+    Read at call time, so the result follows a `plt.style.use(...)` or an
+    rcParams change made after the import (an import-time constant would
+    not).
+    """
+    return plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
 
 class ColorCycler:
@@ -223,13 +230,12 @@ class ColorCycler:
 
     The position in the cycle is tracked separately for each axes, so
     successive calls for the same axes advance the cycle while other axes
-    are unaffected.
+    are unaffected. The cycle itself is read from rcParams on every call
+    (see get_color_cycle).
     """
 
     def __init__(self) -> None:
         """Start with an empty per-axes color-position record."""
-        # self.color_index = 0
-        # self.current_ax = None
         self.record: dict[matplotlib.axes.Axes, int] = {}
 
     def next(self, ax: matplotlib.axes.Axes | None = None) -> Any:
@@ -240,8 +246,9 @@ class ColorCycler:
             ax = plt.gca()
         if ax not in self.record:
             self.record[ax] = 0
-        color = COLOR_CYCLE[self.record[ax]]
-        self.record[ax] = (self.record[ax] + 1) % len(COLOR_CYCLE)
+        cycle = get_color_cycle()
+        color = cycle[self.record[ax]]
+        self.record[ax] = (self.record[ax] + 1) % len(cycle)
         return color
 
 
