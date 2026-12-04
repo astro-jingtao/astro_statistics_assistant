@@ -15,16 +15,16 @@ from asa.utils import get_rank, remove_bad
 
 
 def _prepare_combinations(
-    X: Any, y: Any, n_components: int, allowe_small_n: bool
+    X: Any, y: Any, n_components: int, allow_small_n: bool
 ) -> tuple[np.ndarray, Iterable[tuple[int, ...]]]:
     """Remove bad samples, check n_components against the number of features
     and enumerate the candidate feature-index combinations (every size from 1
-    to n_components when allowe_small_n is True, else exactly n_components)."""
+    to n_components when allow_small_n is True, else exactly n_components)."""
     X, y = remove_bad([X, y])
     if n_components > X.shape[1]:
         raise ValueError("n_components must be less than or equal to the number of features.")
     combinations: Iterable[tuple[int, ...]]
-    if allowe_small_n:
+    if allow_small_n:
         combinations = itertools.chain(
             *[
                 itertools.combinations(range(X.shape[1]), n_components - i)
@@ -54,7 +54,7 @@ def search_combination_OLS(
     y: Any,
     *,
     n_components: int = 2,
-    allowe_small_n: bool = False,
+    allow_small_n: bool = False,
     return_more: bool = False,
     metric: str = "mse_resid",
     is_sigma_clip: bool = False,
@@ -67,7 +67,7 @@ def search_combination_OLS(
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
-        allowe_small_n (bool, optional): Whether to allow the number of
+        allow_small_n (bool, optional): Whether to allow the number of
             features to be less than n_components. Defaults to False.
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
@@ -103,7 +103,7 @@ def search_combination_OLS(
     else:
         raise ValueError("Unknown metric")
 
-    X, all_combinations = _prepare_combinations(X, y, n_components, allowe_small_n)
+    X, all_combinations = _prepare_combinations(X, y, n_components, allow_small_n)
 
     results = {}
     for combination in all_combinations:
@@ -130,12 +130,12 @@ def _search_combination_RF(
     cvs_kwargs: dict[str, Any],
     *,
     n_components: int,
-    allowe_small_n: bool,
+    allow_small_n: bool,
     drop_estimator: bool,
 ) -> dict[tuple[int, ...], CVBest]:
     """Score every candidate combination with get_RF_CVS (problem_type and
     cvs_kwargs select the search) and wrap each result in CVBest."""
-    X, all_combinations = _prepare_combinations(X, y, n_components, allowe_small_n)
+    X, all_combinations = _prepare_combinations(X, y, n_components, allow_small_n)
     results = {}
     for combination in all_combinations:
         results[combination] = CVBest(
@@ -150,7 +150,7 @@ def search_combination_RF_cls(
     y: Any,
     *,
     n_components: int = 2,
-    allowe_small_n: bool = False,
+    allow_small_n: bool = False,
     return_more: bool = False,
     metric: str = "balanced_accuracy",
     CVS_method: str = "grid",
@@ -170,7 +170,7 @@ def search_combination_RF_cls(
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
-        allowe_small_n (bool, optional): Whether to allow the number of
+        allow_small_n (bool, optional): Whether to allow the number of
             features to be less than n_components. Defaults to False.
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
@@ -215,7 +215,7 @@ def search_combination_RF_cls(
             "CVS_kwargs": CVS_kwargs,
         },
         n_components=n_components,
-        allowe_small_n=allowe_small_n,
+        allow_small_n=allow_small_n,
         drop_estimator=drop_estimator,
     )
 
@@ -232,7 +232,7 @@ def search_combination_RF_reg(
     y: Any,
     *,
     n_components: int = 2,
-    allowe_small_n: bool = False,
+    allow_small_n: bool = False,
     return_more: bool = False,
     metric: str = "mse_resid",
     CVS_method: str = "grid",
@@ -252,7 +252,7 @@ def search_combination_RF_reg(
         y (np.ndarray): The labels to use for training.
         n_components (int, optional): The number of features to use.
             Defaults to 2.
-        allowe_small_n (bool, optional): Whether to allow the number of
+        allow_small_n (bool, optional): Whether to allow the number of
             features to be less than n_components. Defaults to False.
         return_more (bool, optional): Whether to return all the results. Defaults
             to False.
@@ -300,7 +300,7 @@ def search_combination_RF_reg(
             "CVS_kwargs": CVS_kwargs,
         },
         n_components=n_components,
-        allowe_small_n=allowe_small_n,
+        allow_small_n=allow_small_n,
         drop_estimator=drop_estimator,
     )
 

@@ -2,33 +2,20 @@
 
 from __future__ import annotations
 
-import numpy as np
-from scipy.stats import kendalltau, pearsonr, spearmanr
-
-try:
-    from sklearnex.ensemble import (
-        RandomForestClassifier as RandomForestClassifier_ex,
-        RandomForestRegressor as RandomForestRegressor_ex,
-    )
-
-    EX_AVAILABLE = True
-except ImportError:
-    EX_AVAILABLE = False
-
 from math import log
 from typing import Any
 
+import numpy as np
 from scipy.optimize import differential_evolution
 import scipy.spatial as ss
 from scipy.special import digamma
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from scipy.stats import kendalltau, pearsonr, spearmanr
 from sklearn.inspection import permutation_importance
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import QuantileTransformer
 
+from asa.sklearn_tools.auto_tune import get_rf_class
 from asa.utils import all_asarray, remove_bad
-
-USE_EX = True
 
 
 def _sklearn_random_state(random_state: int | np.random.Generator | None) -> int | None:
@@ -53,17 +40,9 @@ def _random_control_columns(y: np.ndarray, n_random: int, rng: np.random.Generat
 
 
 def _make_rf(problem_type: str, RF_kwargs: dict[str, Any]) -> Any:
-    """Build the random forest for problem_type: the sklearnex estimator when
-    it is available and USE_EX is True, else the plain sklearn one."""
-    if problem_type == "classification":
-        rf_class = (
-            RandomForestClassifier_ex if (EX_AVAILABLE and USE_EX) else RandomForestClassifier
-        )
-    elif problem_type == "regression":
-        rf_class = RandomForestRegressor_ex if (EX_AVAILABLE and USE_EX) else RandomForestRegressor
-    else:
-        raise ValueError("problem_type must be either classification or regression.")
-    return rf_class(**RF_kwargs)
+    """Build the random forest for problem_type (estimator chosen by
+    asa.sklearn_tools.auto_tune.get_rf_class)."""
+    return get_rf_class(problem_type)(**RF_kwargs)
 
 
 def _rf_importance(

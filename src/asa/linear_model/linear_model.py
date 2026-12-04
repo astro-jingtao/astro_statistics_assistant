@@ -306,7 +306,8 @@ def get_ODR(
     -------
     dict with 'k' and 'b' as (value, error) tuples, the residual stds
     'x_std' (in x units) and 'y_std' (in y units), the orthogonal
-    'd_std', and the models 'func_xy' (y from x) and 'func_yx' (x from y)
+    'd_std', the models 'func_xy' (y from x) and 'func_yx' (x from y),
+    and the scipy ODR output as 'results' (as get_ODR_nd does)
     """
 
     # https://docs.scipy.org/doc/scipy/reference/odr.html
@@ -323,7 +324,9 @@ def get_ODR(
     x, y, x_err, y_err = preprocess([x, y, x_err, y_err])
 
     linear = Model(f)
-    mydata = Data(x, y, wd=1.0 / np.square(x_err), we=1.0 / np.square(y_err))
+    # eps keeps a zero error from becoming an infinite weight (as get_ODR_nd does)
+    eps = 1e-12
+    mydata = Data(x, y, wd=1.0 / (np.square(x_err) + eps), we=1.0 / (np.square(y_err) + eps))
     myodr = ODR(mydata, linear, beta0=[1.0, 0.0])
     results = myodr.run()
 
@@ -350,6 +353,7 @@ def get_ODR(
         "d_std": d_std,
         "func_xy": func_xy,
         "func_yx": func_yx,
+        "results": results,
     }
 
 

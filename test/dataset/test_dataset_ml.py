@@ -264,7 +264,7 @@ class TestDatasetSearchCombinationOLS:
     def test_allow_small_n(self):
         dataset = gen_ml_dataset()
         _best_string, best_combination, _best_results = dataset.search_combination_OLS(
-            ["x0", "x1", "x2"], "y", allowe_small_n=True
+            ["x0", "x1", "x2"], "y", allow_small_n=True
         )
         # includes C(3,2) + C(3,1) = 6 combinations; best uses x0
         assert 0 in best_combination
@@ -386,7 +386,7 @@ class TestRandomStatePassthrough:
     """Dataset RF facades forward random_state; whole calls are reproducible."""
 
     def test_get_RF_importance_random_state(self, monkeypatch):
-        monkeypatch.setattr("asa.correlation_methods.USE_EX", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.USE_EX", False)
         dataset = gen_ml_dataset()
         kwargs = {
             "problem_type": "regression",
@@ -400,7 +400,7 @@ class TestRandomStatePassthrough:
         assert score1 == score2
 
     def test_bootstrap_random_state(self, monkeypatch):
-        monkeypatch.setattr("asa.correlation_methods.USE_EX", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.USE_EX", False)
         dataset = gen_ml_dataset()
         kwargs = {
             "problem_type": "regression",

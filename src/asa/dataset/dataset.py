@@ -288,7 +288,7 @@ class Dataset(PlotDataset):
         y_name: str,
         *,
         n_components: int = 2,
-        allowe_small_n: bool = False,
+        allow_small_n: bool = False,
         subsample: str | np.ndarray | None = None,
         bad_treatment: str = "drop",
         string_format: str = ".2f",
@@ -309,7 +309,7 @@ class Dataset(PlotDataset):
         n_components: int
             Number of features in each candidate combination.
 
-        allowe_small_n: bool
+        allow_small_n: bool
             Passed through to the underlying search.
 
         subsample: str or np.ndarray or None
@@ -353,7 +353,7 @@ class Dataset(PlotDataset):
             is_sigma_clip=is_sigma_clip,
             sigma=sigma,
             metric=metric,
-            allowe_small_n=allowe_small_n,
+            allow_small_n=allow_small_n,
         )
 
         if plot:
@@ -380,7 +380,7 @@ class Dataset(PlotDataset):
         *,
         n_components: int = 2,
         problem_type: str | None = None,
-        allowe_small_n: bool = False,
+        allow_small_n: bool = False,
         subsample: str | np.ndarray | None = None,
         bad_treatment: str = "drop",
         auto_balance: bool = False,
@@ -428,7 +428,7 @@ class Dataset(PlotDataset):
             If True, raises NotImplementedError (plotting is not
             implemented).
 
-        n_components, allowe_small_n, CVS_method, param_grid,
+        n_components, allow_small_n, CVS_method, param_grid,
         param_distributions, drop_estimator, CVS_kwargs:
             Forwarded to the underlying search function.
 
@@ -474,7 +474,7 @@ class Dataset(PlotDataset):
             xs,
             y,
             n_components=n_components,
-            allowe_small_n=allowe_small_n,
+            allow_small_n=allow_small_n,
             return_more=True,
             metric=metric,
             CVS_method=CVS_method,

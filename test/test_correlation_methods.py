@@ -103,7 +103,7 @@ class TestGetRFImportance:
         assert perm_res is None
 
     def test_plain_sklearn_fallback(self, monkeypatch):
-        monkeypatch.setattr("asa.correlation_methods.EX_AVAILABLE", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.EX_AVAILABLE", False)
         x, y = make_regression_data()
         importance, _ = get_RF_importance(
             x, y, "regression", RF_kwargs={"n_estimators": 10, "random_state": 0}
@@ -242,7 +242,7 @@ class TestRFImportanceSeeding:
 
     def test_random_state_reproducible(self, monkeypatch):
         # plain sklearn forests: sklearnex determinism is not guaranteed
-        monkeypatch.setattr("asa.correlation_methods.USE_EX", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.USE_EX", False)
         rng = np.random.default_rng(0)
         x = rng.normal(size=(120, 4))
         y = (x[:, 0] > 0).astype(int)
@@ -258,7 +258,7 @@ class TestRFImportanceSeeding:
 
     def test_random_state_injected_into_forest(self, monkeypatch):
         # the seed also reaches the estimator itself (when RF_kwargs has none)
-        monkeypatch.setattr("asa.correlation_methods.USE_EX", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.USE_EX", False)
         rng = np.random.default_rng(1)
         x = rng.normal(size=(100, 3))
         y = (x[:, 0] > 0).astype(int)
@@ -269,7 +269,7 @@ class TestRFImportanceSeeding:
         assert res[3].random_state == 5
 
     def test_global_stream_untouched(self, monkeypatch):
-        monkeypatch.setattr("asa.correlation_methods.USE_EX", False)
+        monkeypatch.setattr("asa.sklearn_tools.auto_tune.USE_EX", False)
         np.random.seed(123)
         before = np.random.get_state()[1].copy()
 

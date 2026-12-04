@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 
-def parse_inequality(inequaliyt_string: str) -> list[str]:
+def parse_inequality(inequality_string: str) -> list[str]:
     """Split an inequality string into operands and comparison operators.
 
     Whitespace is removed first; the string is split on <=, >=, <, > and ==
@@ -19,7 +19,7 @@ def parse_inequality(inequaliyt_string: str) -> list[str]:
     ['a', '>=', '1'].
     """
     # deal with ''
-    splitted = re.split(r"(<=|>=|<|>|==)", inequaliyt_string.replace(" ", ""))
+    splitted = re.split(r"(<=|>=|<|>|==)", inequality_string.replace(" ", ""))
     return [s for s in splitted if s != ""]
 
 

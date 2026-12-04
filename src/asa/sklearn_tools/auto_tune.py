@@ -15,26 +15,32 @@ try:
     EX_AVAILABLE = True
 except ImportError:
     EX_AVAILABLE = False
+
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 
+# Module-level switch of the sklearnex accelerated estimators; this module
+# is the single owner of EX_AVAILABLE / USE_EX.
 USE_EX = True
 
 BASIC_RF_PARAM_GRID: Final = {"n_estimators": [10, 100, 1000], "max_depth": [5, 11, 31, 51, 101]}
 
 
-def _new_rf(problem_type: str) -> Any:
-    """An unfitted random forest for problem_type: the sklearnex estimator
-    when available (and USE_EX is True), else the plain sklearn one."""
+def get_rf_class(problem_type: str) -> type:
+    """The random-forest estimator class for problem_type: the sklearnex one
+    when sklearnex is installed (EX_AVAILABLE) and enabled (USE_EX), else the
+    plain sklearn one. Both switches are read at call time."""
+    use_ex = EX_AVAILABLE and USE_EX
     if problem_type == "classification":
-        rf_class = (
-            RandomForestClassifier_ex if (EX_AVAILABLE and USE_EX) else RandomForestClassifier
-        )
-    elif problem_type == "regression":
-        rf_class = RandomForestRegressor_ex if (EX_AVAILABLE and USE_EX) else RandomForestRegressor
-    else:
-        raise ValueError('problem_type must be "classification" or "regression".')
-    return rf_class()
+        return RandomForestClassifier_ex if use_ex else RandomForestClassifier
+    if problem_type == "regression":
+        return RandomForestRegressor_ex if use_ex else RandomForestRegressor
+    raise ValueError('problem_type must be "classification" or "regression".')
+
+
+def _new_rf(problem_type: str) -> Any:
+    """An unfitted random forest for problem_type (see get_rf_class)."""
+    return get_rf_class(problem_type)()
 
 
 def _make_cvs(

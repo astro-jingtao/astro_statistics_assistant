@@ -133,12 +133,15 @@ def match_P_1d(
     P_target: np.ndarray,
     edges: np.ndarray,
     *,
-    P_atol: float = 0,
+    P_atol: float = 1e-3,
     P_rtol: float = 0,
     random_state: int | np.random.Generator | None = None,
 ) -> np.ndarray:
     """
     Subsample x_parent so that its binned distribution matches a target probability distribution.
+
+    P_atol / P_rtol are the absolute / relative bin-probability tolerances of
+    the match (defaults as in control_1d).
 
     P_target (bin probabilities, normalized internally to sum to 1) is
     matched by searching for the largest total sample count whose per-bin

@@ -16,6 +16,18 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   `'array-like'`. The array-like check now reads every array-like through
   `np.asarray` (tuple, 0-d ndarray, pandas/jax arrays, ...), a bool is no
   longer an int, and every numpy scalar width counts (float16, uint).
+- `allowe_small_n` (feature-subset search, `search_combination_*`,
+  `Dataset.search_combination_*`) is renamed `allow_small_n`; the
+  `parse_inequality` parameter `inequaliyt_string` is renamed
+  `inequality_string`.
+- The sklearnex switches `EX_AVAILABLE` / `USE_EX` live only in
+  `asa.sklearn_tools.auto_tune` (`get_rf_class(problem_type)` picks the
+  estimator); `asa.correlation_methods` no longer defines its own copies —
+  monkeypatch `asa.sklearn_tools.auto_tune.USE_EX` to disable sklearnex.
+- `get_ODR` guards zero errors with the same `eps` as `get_ODR_nd` (a zero
+  error no longer gives an infinite weight) and returns the scipy ODR
+  output under `results` like `get_ODR_nd`.
+- `match_P_1d` default `P_atol` is 1e-3 (as `control_1d`), was 0.
 
 ## 2026-12-03
 
