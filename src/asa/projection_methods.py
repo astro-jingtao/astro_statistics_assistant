@@ -50,7 +50,7 @@ def get_LDA_projection(
     return x_projected
 
 
-def lda_loop(X: np.ndarray, y: np.ndarray, n_loop: int = 2) -> tuple[np.ndarray, np.ndarray]:
+def lda_loop(X: np.ndarray, y: np.ndarray, *, n_loop: int = 2) -> tuple[np.ndarray, np.ndarray]:
     """Extract n_loop orthonormal LDA discriminant directions from X.
 
     Each round fits a 1-component LDA on the data projected onto the null

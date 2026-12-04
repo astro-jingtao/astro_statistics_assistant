@@ -288,7 +288,7 @@ def get_MI(
     return kraskov_mi(_x, _y, k=k)
 
 
-def kraskov_mi(x: np.ndarray, y: np.ndarray, k: int = 5) -> float:
+def kraskov_mi(x: np.ndarray, y: np.ndarray, *, k: int = 5) -> float:
     """
     Estimate the mutual information I(X;Y) of X and Y from samples {x_i, y_i}_{i=1}^N
     Using KSG mutual information estimator

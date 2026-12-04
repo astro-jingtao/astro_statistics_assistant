@@ -43,6 +43,21 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
 - More optional parameters are keyword-only: `get_OLS` / `get_WLS` /
   `get_WLS_nd` (`return_res`), `get_ODR` (`x_err`, `y_err`, `return_res`),
   `xy2logxy`, `get_with_err_str`, `get_err_str`, `get_ans_posterior`.
+- The keyword-only rule now covers the whole package: the remaining
+  optional positional parameters are keyword-only too — `kraskov_mi`,
+  the `BasicDataset` accessors (`get_data_by_name(name, subsample=,
+  with_unit=)`, `get_label_by_name`, `get_subsample`,
+  `random_subsample`, `summary`, ...), `is_inequality`,
+  `Labels.get`, `auto_subplots(figshape=, figsize=, dpi=)`, the
+  `PlotDataset` facades (`broadcast=`, `axes=`, `subplots_kwargs=`),
+  `sample_until_convergence(verbose=)`, `loess_smooth`,
+  `lda_loop(n_loop=)`, the `asa.uncertainty` functions
+  (`with_value=`, `a=`), `GaussianMixture` and the `PCA_QT_*`
+  constructors (all keyword), and `asa.utils` `balance_class`,
+  `remove_bad`, `deduplicate`, `ensure_parameter_spec`. Leading data
+  arguments stay positional even when defaulted (`ds.corner([...])`,
+  `Labels({...})`), and the sklearn protocol `fit(X, y)` keeps `y`
+  positional.
 
 ### Added
 

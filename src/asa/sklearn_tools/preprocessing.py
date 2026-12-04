@@ -16,7 +16,7 @@ class PCA_QT_Layer:
     not subsample, or the layer would not be invertible.
     """
 
-    def __init__(self, n_quantiles: int = 100, output_distribution: str = "uniform") -> None:
+    def __init__(self, *, n_quantiles: int = 100, output_distribution: str = "uniform") -> None:
         """Build the layer's QuantileTransformer and PCA step."""
         # subsample shoul be None, or the transformation is not invertible
         self.qt = QuantileTransformer(
@@ -50,6 +50,7 @@ class PCA_QT_Transformer:
 
     def __init__(
         self,
+        *,
         n_quantiles: int = 100,
         output_distribution: str = "uniform",
         n_layers: int = 100,

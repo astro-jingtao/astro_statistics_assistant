@@ -12,6 +12,7 @@ def sample_until_convergence(
     sampler: emcee.EnsembleSampler,
     n_each: int,
     max_iter: int,
+    *,
     verbose: bool = False,
     **kwargs,
 ) -> int:

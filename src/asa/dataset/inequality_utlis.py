@@ -45,7 +45,7 @@ def parse_and_or(string: str) -> list[str]:
     return [s for s in splitted if s != ""]
 
 
-def is_inequality(string: str, allow_and_or: bool = False) -> bool:
+def is_inequality(string: str, *, allow_and_or: bool = False) -> bool:
     """Return True if the string contains an inequality (comparison)
     operator (<=, >=, <, > or ==).
 

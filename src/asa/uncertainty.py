@@ -75,7 +75,7 @@ def sample_based_propagation(
 
 
 def log(
-    x: np.ndarray, x_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     """
@@ -88,7 +88,7 @@ def log(
 
 
 def log10(
-    x: np.ndarray, x_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     """
@@ -110,7 +110,7 @@ def log10_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
 
 
 def exp(
-    x: np.ndarray, x_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """
     calculate the error of exp(x)
@@ -125,7 +125,7 @@ def exp(
 
 
 def power(
-    x: np.ndarray, x_err: np.ndarray, a: float = 1, with_value: bool = False
+    x: np.ndarray, x_err: np.ndarray, *, a: float = 1, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """
     calculate the error of x**a
@@ -142,7 +142,7 @@ def power(
     return np.abs(a * np.power(x, a - 1) * x_err)
 
 
-def power_snr(x: np.ndarray, x_snr: np.ndarray, a: float = 1) -> np.ndarray:
+def power_snr(x: np.ndarray, x_snr: np.ndarray, *, a: float = 1) -> np.ndarray:
     """
     calculate the snr of x**a
 
@@ -152,7 +152,7 @@ def power_snr(x: np.ndarray, x_snr: np.ndarray, a: float = 1) -> np.ndarray:
 
 
 def square(
-    x: np.ndarray, x_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, x_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """Error of x**2, as a special case of power."""
     return power(x, x_err, a=2, with_value=with_value)
@@ -167,7 +167,7 @@ def square_snr(x: np.ndarray, x_snr: np.ndarray) -> np.ndarray:
 
 
 def ratio(
-    x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     """
@@ -183,7 +183,7 @@ def ratio(
 
 
 def multiply(
-    x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, with_value: bool = False
+    x: np.ndarray, y: np.ndarray, x_err: np.ndarray, y_err: np.ndarray, *, with_value: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     # sourcery skip: assign-if-exp, reintroduce-else
     """
@@ -202,6 +202,7 @@ def multiply(
 def sum(
     xs: np.ndarray,
     x_errs: np.ndarray,
+    *,
     w: np.ndarray | None = None,
     a: np.ndarray | None = None,
     with_value: bool = False,

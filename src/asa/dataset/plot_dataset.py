@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import itertools
-from typing import Any, cast
+from typing import Any
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -81,8 +81,10 @@ def _panel_axes(
     Axes (a single one becomes a one-element array) are used and the figure
     is the one they belong to."""
     if axes is None:
-        # cast: shape is (n,) or (n1, n2), i.e. at most the two leading auto_subplots arguments
-        return auto_subplots(*cast("tuple[int, int] | tuple[int]", shape), **subplots_kwargs)
+        # shape is (n,) or (n1, n2): the grid dimensions of auto_subplots
+        n1 = shape[0]
+        n2 = shape[1] if len(shape) > 1 else None
+        return auto_subplots(n1, n2, **subplots_kwargs)
     if not hasattr(axes, "__iter__"):
         axes = np.array([axes])
     fig = axes.flatten()[0].get_figure()
@@ -521,6 +523,7 @@ class PlotDataset(BasicDataset):
         kind: str,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         axes: Any = None,
         subplots_kwargs: dict | None = None,
         **kwargs: Any,
@@ -576,6 +579,7 @@ class PlotDataset(BasicDataset):
         kind: str,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         axes: Any = None,
         subplots_kwargs: dict | None = None,
         **kwargs: Any,
@@ -655,6 +659,7 @@ class PlotDataset(BasicDataset):
         self,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         broadcast: bool = True,
         axes: Axes | np.ndarray | None = None,
         subplots_kwargs: dict | None = None,
@@ -689,6 +694,7 @@ class PlotDataset(BasicDataset):
         self,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         broadcast: bool = True,
         axes: Axes | np.ndarray | None = None,
         subplots_kwargs: dict | None = None,
@@ -735,7 +741,11 @@ class PlotDataset(BasicDataset):
         )
 
     def corner(
-        self, names: str | list[str] | np.ndarray | None = None, axes: Any = None, **kwargs: Any
+        self,
+        names: str | list[str] | np.ndarray | None = None,
+        *,
+        axes: Any = None,
+        **kwargs: Any,
     ) -> Any:
         """
         Plot a corner plot of the given columns.
@@ -772,6 +782,7 @@ class PlotDataset(BasicDataset):
         self,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         broadcast: bool = True,
         axes: Axes | np.ndarray | None = None,
         subplots_kwargs: dict | None = None,
@@ -806,6 +817,7 @@ class PlotDataset(BasicDataset):
         self,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         broadcast: bool = True,
         axes: Axes | np.ndarray | None = None,
         subplots_kwargs: dict | None = None,
@@ -840,6 +852,7 @@ class PlotDataset(BasicDataset):
         self,
         x_names: str | list[str],
         y_names: str | list[str],
+        *,
         broadcast: bool = True,
         axes: Axes | np.ndarray | None = None,
         subplots_kwargs: dict | None = None,
@@ -874,6 +887,7 @@ class PlotDataset(BasicDataset):
 def auto_subplots(
     n1: int,
     n2: int | None = None,
+    *,
     figshape: tuple | None = None,
     figsize: tuple | None = None,
     dpi: int = 400,

@@ -30,8 +30,8 @@ class GaussianMixture(SK_GaussianMixture):
 
     def __init__(
         self,
-        n_components: int = 1,
         *,
+        n_components: int = 1,
         covariance_type: str = "full",
         tol: float = 1e-3,
         reg_covar: float = 1e-6,

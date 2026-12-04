@@ -19,7 +19,7 @@ class Labels:
     OP_MAP_LABEL = OP_MAP_LABEL
 
     def __init__(
-        self, labels: dict[str, str] | None = None, units: dict[str, str] | None = None
+        self, labels: dict[str, str] | None = None, *, units: dict[str, str] | None = None
     ) -> None:
         """
         Initialize the container.
@@ -42,7 +42,7 @@ class Labels:
         """Set the display label of a name."""
         self.labels[key] = value
 
-    def get(self, name: str, with_unit: bool = True, op_bracket: str = "{label}") -> str:
+    def get(self, name: str, *, with_unit: bool = True, op_bracket: str = "{label}") -> str:
         """
         Return the display label for a column name.
 

@@ -386,7 +386,7 @@ class BasicDataset:
         """Update self.units from a {name: astropy unit} dict."""
         self.units.update(units_dict)
 
-    def summary(self, stats_info: bool = False) -> None:
+    def summary(self, *, stats_info: bool = False) -> None:
         """Print the dataset summary; with stats_info=True also print
         self.data.describe()."""
         print(str(self))
@@ -576,7 +576,7 @@ class BasicDataset:
         return name in self.names
 
     def get_data_by_name(
-        self, name: str, subsample: str | np.ndarray | None = None, with_unit: bool = False
+        self, name: str, *, subsample: str | np.ndarray | None = None, with_unit: bool = False
     ) -> np.ndarray:
         """
         Return the data of one column as a numpy array, after subsampling.
@@ -676,7 +676,7 @@ class BasicDataset:
         raise ValueError(f"can not find err_name: {err_name}, nor snr_name: {snr_name}")
 
     def get_data_by_names(
-        self, names: str | list[str], subsample: str | np.ndarray | None = None
+        self, names: str | list[str], *, subsample: str | np.ndarray | None = None
     ) -> np.ndarray:
         """Return a 2D array (n_samples, n_names) of the given columns,
         optionally subsampled."""
@@ -685,7 +685,7 @@ class BasicDataset:
     gdns = get_data_by_names
 
     def get_label_by_name(
-        self, name: str, with_unit: bool = True, op_bracket: str = "{label}"
+        self, name: str, *, with_unit: bool = True, op_bracket: str = "{label}"
     ) -> str:
         """
         Return the display label of one column name.
@@ -711,7 +711,7 @@ class BasicDataset:
     gln = get_label_by_name
 
     def get_labels_by_names(
-        self, names: str | list[str], with_unit: bool = True, op_bracket: str = "{label}"
+        self, names: str | list[str], *, with_unit: bool = True, op_bracket: str = "{label}"
     ) -> list[str]:
         """Return the display labels of the given column names."""
         return [
@@ -769,7 +769,7 @@ class BasicDataset:
         return self.ranges.get(name, None)
 
     def get_subsample(
-        self, subsample: str | np.ndarray | None, debug: bool = False
+        self, subsample: str | np.ndarray | None, *, debug: bool = False
     ) -> np.ndarray:  # sourcery skip: lift-return-into-if
         """
         Normalize a subsample specification to a boolean ndarray.
@@ -804,7 +804,7 @@ class BasicDataset:
         _subsample[index] = True
         return _subsample
 
-    def string_to_subsample(self, string: str, debug: bool = False) -> np.ndarray:
+    def string_to_subsample(self, string: str, *, debug: bool = False) -> np.ndarray:
         """
         Convert a string to a boolean subsample.
 
@@ -827,6 +827,7 @@ class BasicDataset:
     def random_subsample(
         self,
         N: Any,
+        *,
         as_bool: bool = False,
         input_subsample: str | np.ndarray | None = None,
         random_state: int | np.random.Generator | None = None,
@@ -871,7 +872,7 @@ class BasicDataset:
         return subsample
 
     # TODO: how about the key that do not exist in the dataset?
-    def inequality_to_subsample(self, inequality_string: str, debug: bool = False) -> np.ndarray:
+    def inequality_to_subsample(self, inequality_string: str, *, debug: bool = False) -> np.ndarray:
         """
         Evaluate a (possibly combined) inequality string to a bool subsample.
 
@@ -921,7 +922,7 @@ class BasicDataset:
         return "".join(elements)
 
     def inequality_to_subsample_single(
-        self, inequality_string: str, debug: bool = False
+        self, inequality_string: str, *, debug: bool = False
     ) -> np.ndarray:
         """
         Return the bool subsample of a single inequality string.
@@ -1063,6 +1064,7 @@ class BasicDataset:
         self,
         coefficients: np.ndarray,
         names: str | list[str],
+        *,
         string_format: str = ".2f",
         with_unit: bool = True,
     ) -> str:
@@ -1081,7 +1083,7 @@ class BasicDataset:
         return lc_str
 
     def get_func_combination_string(
-        self, names: str | list[str], func_name: str, with_unit: bool = True
+        self, names: str | list[str], func_name: str, *, with_unit: bool = True
     ) -> str:
         """
         Format a function of columns as a display string.

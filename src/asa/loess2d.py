@@ -67,7 +67,7 @@ class LOESS2D:
         """
         # Record the transformation for x and y coordinates
         if boxsize is None:
-            self._xnorm, _ = self._gen_norm(x, xy_ratio, "x", quiet)
+            self._xnorm, _ = self._gen_norm(x, ratio=xy_ratio, axis="x", quiet=quiet)
             self._ynorm, _ = self._gen_norm(y, axis="y", quiet=quiet)
             tree_boxsize: np.ndarray | None = None
         else:
@@ -78,7 +78,7 @@ class LOESS2D:
             # positive rescale keeps the coordinates inside [0, boxsize)
             # and the wrap-around distances scale the same way, so the
             # boxsize of each axis is scaled identically.
-            self._xnorm, sx = self._gen_norm(x, xy_ratio, "x", quiet, shift=False)
+            self._xnorm, sx = self._gen_norm(x, ratio=xy_ratio, axis="x", quiet=quiet, shift=False)
             self._ynorm, sy = self._gen_norm(y, axis="y", quiet=quiet, shift=False)
             tree_boxsize = np.asarray(boxsize) * np.array([sx, sy])
         self._xn = self._xnorm(x)
@@ -113,6 +113,7 @@ class LOESS2D:
     def _gen_norm(
         self,
         arr: np.ndarray,
+        *,
         ratio: float = 1,
         axis: str = "",
         quiet: bool = False,
@@ -145,7 +146,11 @@ class LOESS2D:
 
 
 def loess_smooth(
-    Z: np.ndarray, W: np.ndarray | None = None, n_nbr: float = 0.5, mask: np.ndarray | None = None
+    Z: np.ndarray,
+    *,
+    W: np.ndarray | None = None,
+    n_nbr: float = 0.5,
+    mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Smooth a 2D map by LOESS over the pixels selected by mask.
 
