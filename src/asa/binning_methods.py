@@ -1,20 +1,24 @@
-"""Binning utilities: robust binned statistics, 2D map binning, per-bin statistic computation and empirical PDF estimation."""
+"""Binning utilities: robust binned statistics, 2D map binning, per-bin statistics, empirical PDF and 2-D density estimation with contour levels."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
-from typing import Any
+import logging
+from typing import Any, cast
 
 from astropy.stats import poisson_conf_interval
 import numpy as np
 from scipy import interpolate
-from scipy.stats import binned_statistic, binned_statistic_2d
+from scipy.ndimage import gaussian_filter
+from scipy.stats import binned_statistic, binned_statistic_2d, gaussian_kde
 
 from asa import weighted_statistic as w
-from asa.utils import flag_bad
+from asa.utils import auto_set_range, deduplicate, flag_bad
 
 _range = range
+
+logger = logging.getLogger(__name__)
 
 
 def binned_statistic_robust(
@@ -92,10 +96,9 @@ def bin_2d(
     *,
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float, float, float] | None = None,
-    min_data: int = 0,
+    min_data: int = 1,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Bin z against (x, y) and return the per-bin mean as a 2D map.
+    """Bin z against (x, y) and return the per-bin mean as a 2D map.
 
     Non-finite samples (NaN/inf in x, y or z) are excluded, like in bin_1d.
 
@@ -106,7 +109,8 @@ def bin_2d(
     bins, range : optional
         Forwarded to scipy.stats.binned_statistic_2d.
     min_data : int, optional
-        Bins with at most this many samples are set to NaN. Default is 0.
+        Bins with at most this many samples are set to NaN (empty bins
+        always are). Default is 1, the same as bin_1d.
 
     Returns
     -------
@@ -130,6 +134,151 @@ def bin_2d(
     x_center, y_center = 0.5 * (x_edges[1:] + x_edges[:-1]), 0.5 * (y_edges[1:] + y_edges[:-1])
     X, Y = np.meshgrid(x_center, y_center)
     return X, Y, Z, x_edges, y_edges
+
+
+def density_2d(
+    x: np.ndarray,
+    y: np.ndarray,
+    *,
+    bins: int | np.ndarray | Sequence = 20,
+    range: str | list | None = "auto",
+    auto_p: list | None = None,
+    weights: np.ndarray | None = None,
+    kde_smooth: bool = False,
+    smooth: float | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Estimate the 2-D density of the (x, y) samples on a bin grid.
+
+    Non-finite samples (NaN/inf in x, y or the weights) are excluded. The
+    density is the (weighted) count per bin; with `kde_smooth` it is a
+    gaussian_kde estimate evaluated at the bin centers instead; `smooth`
+    applies a Gaussian filter to either.
+
+    Parameters
+    ----------
+    x, y : array_like
+        Sample coordinates.
+    bins : int or array_like, optional
+        Passed to numpy.histogram2d: an int for equal-sized bins in both
+        dimensions, or a `[nx, ny]` sequence of per-axis bin counts or
+        edges; with `kde_smooth` it only defines the evaluation grid.
+        Default is 20.
+    range : str or list, optional
+        `[[x_min, x_max], [y_min, y_max]]`; 'auto' (default) takes the
+        percentile range given by `auto_p`, None the plain extrema.
+    auto_p : list, optional
+        The percentiles behind an 'auto' range, as in
+        asa.utils.auto_set_range (default (1, 99)).
+    weights : array_like, optional
+        The weight of each sample; all equal when None.
+    kde_smooth : bool, optional
+        Evaluate a gaussian_kde density at the bin centers instead of
+        histogramming. Default is False.
+    smooth : float, optional
+        Standard deviation, in bins, of the Gaussian filter applied to the
+        density; None (default) for no smoothing.
+
+    Returns
+    -------
+    H : ndarray
+        The density of shape (nx, ny): H[i, j] is the bin between
+        x_edges[i] and x_edges[i + 1] and between y_edges[j] and
+        y_edges[j + 1].
+    x_edges, y_edges : ndarray
+        The bin edges.
+
+    Raises
+    ------
+    ValueError
+        If `kde_smooth` and `smooth` are combined, or the weights do not
+        match the samples.
+    """
+    x = np.asarray(x)
+    y = np.asarray(y)
+    if weights is not None:
+        weights = np.asarray(weights)
+        if len(x) != len(weights):
+            raise ValueError("Dimension mismatch: len(weights) != len(x)")
+
+    if kde_smooth and smooth is not None:
+        raise ValueError("kde_smooth and smooth cannot be set at the same time")
+
+    good = ~(flag_bad(x) | flag_bad(y))
+    if weights is not None:
+        good &= ~flag_bad(weights)
+    x = x[good].flatten()
+    y = y[good].flatten()
+    if weights is not None:
+        weights = weights[good].flatten()
+
+    range_each = cast(list, auto_set_range(x, y, _range=range, auto_p=auto_p))
+    H, x_edges, y_edges = np.histogram2d(
+        x, y, bins=cast(Any, bins), range=list(map(np.sort, range_each)), weights=weights
+    )
+
+    if kde_smooth:
+        x_cen = 0.5 * (x_edges[1:] + x_edges[:-1])
+        y_cen = 0.5 * (y_edges[1:] + y_edges[:-1])
+        XX, YY = np.meshgrid(x_cen, y_cen, indexing="xy")
+        kernel = gaussian_kde(np.vstack([x, y]), weights=weights)
+        H = kernel(np.vstack([XX.ravel(), YY.ravel()])).reshape(XX.shape).T
+
+    if smooth is not None:
+        H = gaussian_filter(H, smooth)
+
+    return H, x_edges, y_edges
+
+
+def contour_mass_fractions(levels: int | np.ndarray | Sequence[float]) -> np.ndarray:
+    """The mass fractions enclosed by contour levels.
+
+    An int `n` gives `1 - exp(-0.5 sigma**2)` for
+    `sigma = linspace(0.5, 2.5, n)` (Gaussian sigma contours); a sequence
+    is taken as the fractions themselves.
+    """
+    if isinstance(levels, int):
+        return 1.0 - np.exp(-0.5 * np.linspace(0.5, 2.5, levels) ** 2)
+    return np.asarray(levels, dtype=float)
+
+
+def contour_levels(H: np.ndarray, *, levels: int | np.ndarray | Sequence[float] = 5) -> np.ndarray:
+    """Density values whose contours enclose the given mass fractions of H.
+
+    Each threshold is the density-weighted quantile of H at
+    `1 - fraction` (asa.weighted_statistic.quantile with the density as
+    weights), so the contour at that value encloses about that fraction of
+    the total mass. The thresholds are sorted and made strictly increasing:
+    equal thresholds (too few distinct density values) are spread by
+    asa.utils.deduplicate and logged.
+
+    Parameters
+    ----------
+    H : array_like
+        The density field (non-negative).
+    levels : int or sequence of float, optional
+        An int: the number of Gaussian sigma contours (see
+        contour_mass_fractions); a sequence: the enclosed mass fractions in
+        (0, 1). Default is 5.
+
+    Returns
+    -------
+    ndarray
+        The sorted, strictly increasing density thresholds.
+
+    Raises
+    ------
+    ValueError
+        If H carries no mass (all zero or non-finite).
+    """
+    H = np.asarray(H, dtype=float)
+    density_weights = np.maximum(H.ravel(), 0.0)
+    if not np.isfinite(H).all() or density_weights.sum() <= 0:
+        raise ValueError("H has no mass: the contour levels are undefined")
+    fractions = contour_mass_fractions(levels)
+    values = np.sort(w.quantile(H.ravel(), w=density_weights, q=1 - fractions))
+    if np.any(np.diff(values) == 0):
+        logger.warning("Too few points to create valid contours")
+    return deduplicate(values, max_dx=H.max() - H.min())
 
 
 def _as_statistic_list(statistic: str | list[str] | None, default: list[str]) -> list[str]:
@@ -196,34 +345,40 @@ def bin_1d(
     range: tuple[float, float] | None = None,
     min_data: int = 1,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
-    # TODO: count
-    """
-    Bin y (and optionally x) statistics per bin of x.
+    """Bin y (and optionally x) statistics per bin of x.
 
-    input:
-        x_statistic, List[str]:
-            'mean', 'median', 'std', 'std_mean', 'std_median', 'std_std', 'q:x' (x is a number between 0 and 1)
-        y_statistic, List[str]:
-            'mean', 'median', 'std', 'std_mean', 'std_median', 'std_std', 'q:x' (x is a number between 0 and 1)
-        bins, int:
-            The number of bins.
-        quantile, bool:
-            If True, the binning is done in quantiles (equal-population bins).
-        weights:
-            Sample weights forwarded to the per-bin statistics.
-        range:
-            Range of the bins, as in np.histogram.
-        min_data:
-            Bins with at most this many samples get NaN statistics.
+    Parameters
+    ----------
+    x, y : array_like
+        The binning variable and the values summarized per bin.
+    weights : array_like, optional
+        Sample weights forwarded to the per-bin statistics.
+    x_statistic, y_statistic : str or list of str or None, optional
+        Statistics of x and of y per bin: 'mean', 'median', 'std',
+        'std_mean', 'std_median', 'std_std' or 'q:<p>' (the quantile at
+        p). x_statistic defaults to [] and y_statistic to ['mean'].
+    bins : int or array_like, optional
+        The number of bins. Default is 10.
+    quantile : bool, optional
+        If True, x is binned in quantiles (equal-population bins) instead
+        of equal-width bins. Default is False.
+    range : tuple of float, optional
+        Range of the bins, as in np.histogram.
+    min_data : int, optional
+        Bins with at most this many samples get NaN statistics. Default
+        is 1.
 
-    notes:
-        x_statistic defaults to [] and y_statistic to ['mean'];
-        bins with at most min_data samples get NaN statistics.
-
-    returns:
-        center, edges, bin_index, statistic
-        statistic is a dict with one ndarray per requested statistic,
-        keyed 'x_<name>' / 'y_<name>'.
+    Returns
+    -------
+    center : ndarray
+        The bin centers.
+    edges : ndarray
+        The bin edges.
+    bin_index : ndarray
+        The bin number of every sample (-1 for a non-finite sample).
+    statistic : dict
+        One ndarray per requested statistic, keyed 'x_<name>' /
+        'y_<name>'.
     """
 
     x_statistic = _as_statistic_list(x_statistic, [])

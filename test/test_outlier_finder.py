@@ -48,11 +48,11 @@ class TestContourChecker:
         assert checker.is_inside(np.array([5.0]), np.array([5.0]))[0]
         assert not checker.is_inside(np.array([0.0]), np.array([0.0]))[0]
 
-    def test_no_contour_at_level(self, capsys):
+    def test_no_contour_at_level(self, caplog):
         X, Y, Z = self.make_grid()
         # level above the maximum: no contour exists
         checker = ContourChecker(X, Y, Z, contour_level=1.0)
-        assert "No contour found" in capsys.readouterr().out
+        assert "No contour found" in caplog.text
         out = checker.is_inside(np.array([5.0]), np.array([5.0]))
         assert not out[0]
 

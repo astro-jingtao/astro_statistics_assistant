@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import logging
+from typing import Any
+
 import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 import numpy as np
 
-from asa.weighted_statistic import quantile
+from asa.binning_methods import contour_levels
+
+logger = logging.getLogger(__name__)
 
 
 class ContourChecker:
@@ -53,7 +58,7 @@ class ContourChecker:
         paths = [p for p in paths if len(np.asarray(p.vertices))]
 
         if not paths:
-            print("Warning: No contour found at this level. All points will be considered outside.")
+            logger.warning("No contour found at this level. All points will be considered outside.")
             return None
 
         for p in paths:
@@ -85,27 +90,37 @@ class ContourChecker:
 
 
 def find_contour_outliers(
-    x: np.ndarray, y: np.ndarray, level: float, return_checker: bool = True, **kwargs
+    x: np.ndarray, y: np.ndarray, level: float, *, return_checker: bool = True, **kwargs: Any
 ) -> np.ndarray | tuple[np.ndarray, ContourChecker]:
     """Flag samples outside the density contour enclosing a given mass fraction.
 
     A 2D histogram of the (x, y) samples (kwargs are forwarded to
-    np.histogram2d) serves as the density field; its density-weighted
-    1 - level quantile is taken as the contour value, so the contour
-    encloses roughly `level` of the samples. The contour level value is
-    printed.
+    np.histogram2d) serves as the density field; the contour value is the
+    density-weighted `1 - level` quantile of the histogram
+    (asa.binning_methods.contour_levels), so the contour encloses roughly
+    `level` of the samples.
 
-    Args:
-        x, y: 1D coordinate arrays of the samples.
-        level: fraction of the samples enclosed by the contour (between 0
-            and 1).
-        return_checker: if True (default), also return the underlying
-            ContourChecker.
-        **kwargs: forwarded to np.histogram2d (e.g. bins, range).
+    Parameters
+    ----------
+    x, y : array_like
+        1D coordinate arrays of the samples.
+    level : float
+        Fraction of the samples enclosed by the contour (between 0 and 1).
+    return_checker : bool, optional
+        If True (default), also return the underlying ContourChecker.
+    **kwargs
+        Forwarded to np.histogram2d (e.g. bins, range).
 
-    Returns:
-        A boolean array marking the samples inside the contour, plus the
-        ContourChecker when return_checker is True.
+    Returns
+    -------
+    ndarray
+        A boolean array marking the samples inside the contour, followed by
+        the ContourChecker when return_checker is True.
+
+    Raises
+    ------
+    ValueError
+        If the histogram carries no mass (no samples inside the range).
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -115,9 +130,8 @@ def find_contour_outliers(
     y_cen = (y_edges[:-1] + y_edges[1:]) / 2
     X, Y = np.meshgrid(x_cen, y_cen)
 
-    level_value = quantile(Z.flatten(), w=Z.flatten(), q=1 - level)
-
-    print("Contour level:", level_value)
+    level_value = contour_levels(Z, levels=[level])[0]
+    logger.info("Contour level: %s", level_value)
 
     checker = ContourChecker(X, Y, Z.T, level_value)
 

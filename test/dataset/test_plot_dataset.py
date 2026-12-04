@@ -140,13 +140,13 @@ class TestScatterFacade:
 
 class TestContourFacade:
     def test_contour(self, ds):
-        _fig, axes = ds.contour("x0", "y0", quiet=True)
+        _fig, axes = ds.contour("x0", "y0")
         ax = axes.flatten()[0]
         assert ax.has_data()
 
     def test_default_range_from_data(self, ds):
         # x1 has no declared range: default comes from the data itself
-        _fig, axes = ds.contour("x1", "y1", quiet=True)
+        _fig, axes = ds.contour("x1", "y1")
         assert axes.size == 1
 
 
@@ -196,7 +196,7 @@ class TestCornerFacade:
 class TestFacadeVariants:
     def test_all_facades_broadcast_false(self, ds):
         for method in [ds.trend, ds.contour, ds.scatter, ds.heatmap, ds.sample_to_point]:
-            kwargs = {"quiet": True} if method == ds.contour else {}
+            kwargs = {}
             if method == ds.heatmap:
                 kwargs["z_name"] = "x1"
                 kwargs["bins"] = 5

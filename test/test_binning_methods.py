@@ -1,5 +1,8 @@
+import logging
+
 import numpy as np
 import pytest
+from scipy.ndimage import gaussian_filter
 from scipy.stats import binned_statistic, binned_statistic_2d
 
 from asa.binning_methods import (
@@ -7,6 +10,9 @@ from asa.binning_methods import (
     bin_2d,
     binned_statistic_2d_robust,
     binned_statistic_robust,
+    contour_levels,
+    contour_mass_fractions,
+    density_2d,
     get_epdf,
     get_epdf_func,
     get_stat_method,
@@ -269,3 +275,122 @@ class TestGetEpdfFunc:
         assert len(pdf_ext) == 12
         assert pdf_ext[0] == 0
         assert pdf_ext[-1] == 0
+
+
+class TestBin2dMinData:
+    def test_single_sample_bins_are_nan_by_default(self):
+        # bins with at most one sample are NaN by default (as in bin_1d);
+        # min_data=0 keeps the single-sample bins
+        # two points in the lower-left bin, one in the upper-left, two in
+        # the upper-right, none in the lower-right (Z is indexed [y, x])
+        x = np.array([0.1, 0.2, 0.3, 0.9, 0.95])
+        y = np.array([0.1, 0.2, 0.7, 0.9, 0.95])
+        z = np.array([1.0, 3.0, 100.0, 9.0, 11.0])
+        _X, _Y, Z, _xe, _ye = bin_2d(x, y, z, bins=2, range=[[0, 1], [0, 1]])
+        np.testing.assert_allclose(Z, [[2.0, np.nan], [np.nan, 10.0]])
+        _X, _Y, Z, _xe, _ye = bin_2d(x, y, z, bins=2, range=[[0, 1], [0, 1]], min_data=0)
+        np.testing.assert_allclose(Z, [[2.0, np.nan], [100.0, 10.0]])
+
+
+class TestDensity2d:
+    def test_histogram_mode_matches_numpy(self):
+        rng = np.random.default_rng(31)
+        x, y = rng.normal(size=(2, 400))
+        weights = rng.uniform(0.5, 2.0, 400)
+        for w in (None, weights):
+            H, x_edges, y_edges = density_2d(
+                x, y, bins=[15, 10], range=[[-3, 3], [-2, 2]], weights=w
+            )
+            H_ref, xe_ref, ye_ref = np.histogram2d(
+                x, y, bins=[15, 10], range=[[-3, 3], [-2, 2]], weights=w
+            )
+            np.testing.assert_array_equal(H, H_ref)
+            np.testing.assert_array_equal(x_edges, xe_ref)
+            np.testing.assert_array_equal(y_edges, ye_ref)
+
+    def test_auto_range_and_bad_samples(self):
+        rng = np.random.default_rng(32)
+        x, y = rng.normal(size=(2, 400))
+        x[:10] = np.nan
+        y[20:30] = np.inf
+        w = rng.uniform(0.5, 2.0, 400)
+        w[40] = np.nan
+        H, x_edges, y_edges = density_2d(x, y, bins=20, weights=w)
+        good = ~(flag_bad(x) | flag_bad(y) | flag_bad(w))
+        np.testing.assert_allclose(x_edges[[0, -1]], np.percentile(x[good], [1, 99]))
+        np.testing.assert_allclose(y_edges[[0, -1]], np.percentile(y[good], [1, 99]))
+        np.testing.assert_array_equal(
+            H,
+            np.histogram2d(
+                x[good],
+                y[good],
+                bins=20,
+                range=[np.percentile(x[good], [1, 99]), np.percentile(y[good], [1, 99])],
+                weights=w[good],
+            )[0],
+        )
+
+    def test_kde_and_smooth_modes(self):
+        rng = np.random.default_rng(33)
+        x, y = rng.normal(size=(2, 300))
+        H_hist, x_edges, y_edges = density_2d(x, y, bins=12)
+        H_kde, xe, ye = density_2d(x, y, bins=12, kde_smooth=True)
+        assert H_kde.shape == H_hist.shape
+        assert np.all(H_kde >= 0)
+        np.testing.assert_array_equal(xe, x_edges)
+        np.testing.assert_array_equal(ye, y_edges)
+        # the KDE is a density: integrated over the bins it sums to about 1
+        area = np.outer(np.diff(x_edges), np.diff(y_edges))
+        assert abs((H_kde * area).sum() - 1) < 0.1
+        H_smooth, _xe, _ye = density_2d(x, y, bins=12, smooth=1.0)
+        np.testing.assert_allclose(H_smooth, gaussian_filter(H_hist, 1.0))
+        np.testing.assert_allclose(H_smooth.sum(), H_hist.sum())
+
+    def test_validation(self):
+        x, y = np.arange(10.0), np.arange(10.0)
+        with pytest.raises(ValueError, match="cannot be set at the same time"):
+            density_2d(x, y, kde_smooth=True, smooth=1.0)
+        with pytest.raises(ValueError, match=r"len\(weights\)"):
+            density_2d(x, y, weights=np.ones(3))
+
+
+class TestContourLevels:
+    def test_sigma_fractions(self):
+        np.testing.assert_allclose(contour_mass_fractions(1), [1 - np.exp(-0.125)])
+        np.testing.assert_allclose(
+            contour_mass_fractions(3), 1 - np.exp(-0.5 * np.linspace(0.5, 2.5, 3) ** 2)
+        )
+        np.testing.assert_array_equal(contour_mass_fractions([0.1, 0.7]), [0.1, 0.7])
+
+    def test_levels_are_weighted_quantiles(self):
+        rng = np.random.default_rng(34)
+        H = rng.uniform(0, 1, size=(20, 20)) ** 3
+        fractions = contour_mass_fractions(5)
+        V = contour_levels(H, levels=5)
+        assert len(V) == 5
+        assert np.all(np.diff(V) > 0)
+        expected = np.sort(quantile(H.ravel(), w=H.ravel(), q=1 - fractions))
+        np.testing.assert_allclose(V, expected)
+        # the ascending thresholds pair with the descending fractions: the
+        # contour at a threshold encloses about its mass fraction
+        for v, f in zip(V, fractions[::-1]):
+            enclosed = H[v <= H].sum() / H.sum()
+            assert f - 0.02 <= enclosed <= f + 0.05
+        assert V[-1] < H.max()
+
+    def test_ties_are_spread_and_logged(self, caplog):
+        # a coarse density: the thresholds of the lower levels coincide
+        H = np.zeros((10, 10))
+        H[:5, :] = 1.0
+        H[5:, :] = 3.0
+        with caplog.at_level(logging.WARNING):
+            V = contour_levels(H, levels=5)
+        assert "Too few points" in caplog.text
+        assert len(V) == 5
+        assert np.all(np.diff(V) > 0)
+
+    def test_no_mass_raises(self):
+        with pytest.raises(ValueError, match="no mass"):
+            contour_levels(np.zeros((5, 5)))
+        with pytest.raises(ValueError, match="no mass"):
+            contour_levels(np.full((5, 5), np.nan))

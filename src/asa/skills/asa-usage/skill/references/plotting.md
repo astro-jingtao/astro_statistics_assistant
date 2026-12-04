@@ -12,7 +12,7 @@ sensible axis defaults. When a `Dataset` is in hand, prefer the facade.
 | `plot_trend(x, y, bins=20, ...)` | binned trend: per-bin statistic with error bars and fill-between interval |
 | `plot_scatter(x, y, z=..., ...)` | scatter with optional color-coding, KDE coloring, LOESS smoothing, error bars |
 | `plot_heatmap(x, y, z, ...)` | 2D binned heatmap (pcolor or contour rendering) |
-| `plot_contour(x, y, ...)` | density contour wrapper around `asa.Bcorner.hist2d` |
+| `plot_contour(x, y, ...)` | density plot: data points, density colormap and contours enclosing mass fractions (`levels=`: a number of Gaussian sigma contours or the fractions themselves); the density is a histogram, a KDE (`kde_smooth=True`) or a smoothed histogram (`smooth=`) from `asa.binning_methods.density_2d` |
 | `plot_errorbar(x, y, ...)` | error-bar plot with the shared styling |
 | `plot_sample_to_point(x, y, ...)` | per-point markers for sampled pairs |
 | `plot_volcano(x_lst, y, method='pearsonr', ...)` | volcano plot of association scores against a response |
@@ -25,7 +25,9 @@ pair, or per-dimension lists — normalized by `auto_set_range`.
 
 Module-level color cycles (`trend_color_cycle`,
 `scatter_color_cycle`, instances of `ColorCycler`) auto-advance series
-colors per axes.
+colors per axes. `get_color_cycle()` returns the colors of matplotlib's
+current `axes.prop_cycle` (read at call time, so it follows
+`plt.style.use`).
 
 ## Helpers (`asa.plot_methods.plot_utils`, `ax_magic`)
 

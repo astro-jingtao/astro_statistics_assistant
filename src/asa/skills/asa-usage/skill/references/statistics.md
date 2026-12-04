@@ -14,7 +14,18 @@
 - `get_epdf(x, ...)` / `get_epdf_func(x, ...)` — empirical PDF with
   Poisson confidence intervals; the `_func` variant returns a callable.
 - `get_stat_method(name)` — the name→callable registry behind the
-  statistic strings.
+  statistic strings (its callables take `w` by keyword).
+- `bin_2d` leaves bins with at most one sample NaN (`min_data=1`, like
+  `bin_1d`); `plot_heatmap` follows.
+- `density_2d(x, y, bins=, range=, weights=, kde_smooth=, smooth=)` —
+  the 2-D density on a bin grid: `(H, x_edges, y_edges)`, the histogram,
+  a gaussian_kde evaluated at the bin centers, or a Gaussian-smoothed
+  histogram; non-finite samples are dropped.
+- `contour_levels(H, levels=5)` — density thresholds whose contours
+  enclose given mass fractions of `H` (an int = number of Gaussian sigma
+  contours, `contour_mass_fractions(n)`); `plot_contour` and
+  `find_contour_outliers` are built on it. A field without mass raises
+  `ValueError`.
 
 ## Weighted statistics (`asa.weighted_statistic`)
 
@@ -80,11 +91,14 @@ data.
 
 ## Outliers (`asa.outlier_finder`)
 
-`find_contour_outliers(x, y, level, ...)` — builds a 2D density
-histogram, takes the contour enclosing `level` of the points, and
-returns a bool array (True = inside; `return_checker=True` also
-returns the `ContourChecker`). Levels beyond the data warn and mark
-everything outside.
+`find_contour_outliers(x, y, level, *, return_checker=True, **kwargs)` —
+builds a 2D density histogram (kwargs go to `np.histogram2d`), takes the
+contour enclosing `level` of the points
+(`asa.binning_methods.contour_levels`), and returns a bool array (True =
+inside; `return_checker=True` also returns the `ContourChecker`). A level
+beyond the data is logged as a warning and marks everything outside; a
+histogram without mass raises `ValueError`. Messages go through
+`logging` (logger `asa.outlier_finder`).
 
 ## LOESS (`asa.loess2d`)
 

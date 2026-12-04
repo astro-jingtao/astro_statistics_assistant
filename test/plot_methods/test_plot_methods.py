@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
+from asa.binning_methods import contour_levels, density_2d
 from asa.plot_methods.ax_magic import ax_fill_between, ax_fill_betweenx, plot_line, plot_log_line
 from asa.plot_methods.plot_1var import plot_hist
 from asa.plot_methods.plot_map import imshow
@@ -30,10 +31,10 @@ from asa.plot_methods.plot_utils import (
     UniformJitter,
     get_subplots,
     jitter_data,
-    prepare_data,
     split_ax,
     xy2ij_imshow,
 )
+from asa.utils import prepare_data
 
 
 @pytest.fixture(autouse=True)
@@ -452,8 +453,74 @@ class TestPlotCorner:
 class TestPlotContour:
     def test_contour(self, ax):
         rng = np.random.default_rng(9)
-        plot_contour(rng.normal(size=500), rng.normal(size=500), ax=ax, quiet=True)
+        plot_contour(rng.normal(size=500), rng.normal(size=500), ax=ax)
         assert ax.has_data()
+
+    @staticmethod
+    def _collections(ax) -> list[str]:
+        return [type(c).__name__ for c in ax.collections]
+
+    def test_axes_content(self, ax):
+        # data points, the white base fill, the density pcolor and the
+        # contour lines; the line levels are the mass-fraction thresholds
+        # of the density
+        rng = np.random.default_rng(21)
+        x, y = rng.normal(size=(2, 500))
+        plot_contour(x, y, ax=ax, levels=3)
+        assert len(ax.lines) == 1
+        kinds = self._collections(ax)
+        assert kinds.count("PolyQuadMesh") == 1
+        assert kinds.count("QuadContourSet") == 2
+        H, x_edges, y_edges = density_2d(x, y, bins=20)
+        lines = [c for c in ax.collections if type(c).__name__ == "QuadContourSet"][-1]
+        np.testing.assert_allclose(lines.levels, contour_levels(H, levels=3))
+        assert ax.get_xlim() == (x_edges[0], x_edges[-1])
+        assert ax.get_ylim() == (y_edges[0], y_edges[-1])
+
+    def test_variants(self, ax):
+        rng = np.random.default_rng(22)
+        x, y = rng.normal(size=(2, 400))
+        plot_contour(x, y, ax=ax, fill_contours=True)
+        kinds = self._collections(ax)
+        assert kinds.count("QuadContourSet") == 3
+        assert kinds.count("PolyQuadMesh") == 0
+        plt.close(ax.figure)
+
+        _fig, ax = plt.subplots()
+        plot_contour(x, y, ax=ax, no_fill_contours=True)
+        assert self._collections(ax).count("QuadContourSet") == 1
+        plt.close(_fig)
+
+        _fig, ax = plt.subplots()
+        plot_contour(x, y, ax=ax, plot_density=False, plot_contours=False)
+        assert not ax.collections
+        plt.close(_fig)
+
+        _fig, ax = plt.subplots()
+        plot_contour(x, y, ax=ax, plot_datapoints=False, kde_smooth=True)
+        assert not ax.lines
+        assert self._collections(ax).count("PolyQuadMesh") == 1
+        plt.close(_fig)
+
+        _fig, ax = plt.subplots()
+        plot_contour(x, y, ax=ax, smooth=1.0, levels=[0.2, 0.6], weights=rng.uniform(0.5, 2, 400))
+        lines = [c for c in ax.collections if type(c).__name__ == "QuadContourSet"][-1]
+        assert len(lines.levels) == 2
+        plt.close(_fig)
+
+    def test_validation(self, ax):
+        x, y = make_xy(n=100)
+        with pytest.raises(ValueError, match="cannot be set at the same time"):
+            plot_contour(x, y, ax=ax, kde_smooth=True, smooth=1.0)
+        with pytest.raises(ValueError, match=r"len\(weights\)"):
+            plot_contour(x, y, ax=ax, weights=np.ones(10))
+        with pytest.raises(ValueError, match="No finite samples"):
+            plot_contour([np.nan, np.inf], [1.0, 2.0], ax=ax)
+        # non-finite samples are dropped, not plotted
+        x = x.astype(float)
+        x[:5] = np.nan
+        plot_contour(x, y, ax=ax)
+        assert len(ax.lines[0].get_xdata()) == 95
 
 
 class TestPlotHeatmap:
@@ -629,7 +696,7 @@ class TestDefaultAxesBranches:
     def test_other_gca_defaults(self):
         rng = np.random.default_rng(19)
         x, y = make_xy(n=200, seed=19)
-        plot_contour(x, y, quiet=True)
+        plot_contour(x, y)
         assert plt.gca().has_data()
         plt.close("all")
 

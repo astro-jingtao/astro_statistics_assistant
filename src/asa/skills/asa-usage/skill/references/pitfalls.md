@@ -47,9 +47,11 @@ when one axis is constant by construction.
 ## Contour tools vs out-of-range levels
 
 `ContourChecker` / `find_contour_outliers` treat a level outside the
-data range as "no contour": a warning is printed and every point is
-reported outside. Not an error condition — check the printed level
-value when a result is all-outside.
+data range as "no contour": a warning is logged (logger
+`asa.outlier_finder`) and every point is reported outside. Not an error
+condition — check the logged contour level value when a result is
+all-outside; an empty histogram (no samples inside the range) raises
+`ValueError`.
 
 ## `Dataset` name expressions are live
 

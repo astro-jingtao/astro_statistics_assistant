@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from asa.Bcorner import corner, hist2d
+from asa.Bcorner import corner
 
 
 @pytest.fixture(autouse=True)
@@ -91,7 +91,7 @@ class TestCorner:
                 "pcolor_kwargs": {"rasterized": True},
             },
         ]:
-            fig = corner(make_samples(seed=3), quiet=True, **kwargs)
+            fig = corner(make_samples(seed=3), **kwargs)
             assert fig is not None
 
     def test_1d_hist_only(self):
@@ -158,41 +158,3 @@ class TestCornerInputValidation:
     def test_kde_smooth1d_only(self):
         fig = corner(make_samples(seed=19), kde_smooth1d=True)
         assert fig is not None
-
-
-class TestHist2d:
-    def test_smooth_confict(self):
-        # should rasie error
-
-        with pytest.raises(
-            ValueError, match=r"^kde_smooth and smooth cannot be set at the same time$"
-        ):
-            hist2d(
-                np.random.normal(size=1000), np.random.normal(size=1000), smooth=1, kde_smooth=True
-            )
-
-    def test_basic_variants(
-        self,
-    ):
-        rng = np.random.default_rng(7)
-        x = rng.normal(size=500)
-        y = rng.normal(size=500)
-        for kwargs in [
-            {},
-            {"levels": [0.3, 0.7]},
-            {"kde_smooth": True},
-            {"smooth": 1.0},
-            {"plot_datapoints": False},
-            {"plot_density": False},
-            {"plot_contours": False},
-            {"no_fill_contours": True},
-            {"fill_contours": True},
-            {"quiet": True},
-        ]:
-            _, ax = plt.subplots()
-            hist2d(x, y, ax=ax, **kwargs)
-
-    def test_hist2d_ax_default(self):
-        rng = np.random.default_rng(8)
-        hist2d(rng.normal(size=200), rng.normal(size=200))
-        assert plt.gca().has_data()
