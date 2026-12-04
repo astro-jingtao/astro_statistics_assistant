@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from asa.binning_methods import bin_1d, get_epdf
-from asa.plot_methods.plot_utils import prepare_data, resolve_cmap
+from asa.plot_methods.plot_utils import resolve_cmap
+from asa.utils import prepare_data
 
 
 def plot_hist(

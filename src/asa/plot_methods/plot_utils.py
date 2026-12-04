@@ -10,8 +10,6 @@ import matplotlib.figure
 import matplotlib.pyplot as plt
 import numpy as np
 
-from asa.utils import all_asarray, any_empty, is_empty, remove_bad
-
 
 def xy2ij_imshow(
     x: np.ndarray,
@@ -375,33 +373,3 @@ def resolve_cmap(cmap: Any) -> matplotlib.colors.Colormap:
     if cmap is None:
         cmap = plt.rcParams["image.cmap"]
     return plt.colormaps.get_cmap(cmap) if isinstance(cmap, str) else cmap
-
-
-def prepare_data(
-    *args, arg_names: list[str] | None = None, to_transpose: list[int] | None = None
-) -> Any:
-    """
-    all_asarray + remove_bad + check empty
-    """
-    # cast: the vararg tuple is handed to the list-taking asa.utils helpers
-    # and the result is rebound onto `args`; the runtime values are unchanged.
-    args = cast(Any, all_asarray(cast(list, args)))
-    args = cast(Any, remove_bad(cast(list, args), to_transpose=to_transpose))
-
-    if arg_names is None:
-        if any_empty(cast(list, args)):
-            raise ValueError("Some data are empty after removing bad values.")
-    elif len(arg_names) != len(args):
-        raise ValueError(f"Number of {arg_names} does not match the number of data.")
-    else:
-        empty_lst = []
-        for arg, name in zip(args, arg_names):
-            if (arg is not None) and is_empty(arg):
-                empty_lst.append(name)
-        if empty_lst:
-            raise ValueError(f"Some {arg_names} are empty after removing bad values: {empty_lst}.")
-
-    if len(args) == 1:
-        args = args[0]
-
-    return args
