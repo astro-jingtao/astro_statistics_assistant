@@ -1,8 +1,8 @@
 import numpy as np
 from statsmodels.stats.weightstats import DescrStatsW
 
+from asa.utils import broadcast_arrays
 from asa.weighted_statistic import (
-    broadcast_arrays,
     get_effect_sample_size,
     mean,
     median,

@@ -408,6 +408,35 @@ def all_asarray(xs: list[np.ndarray | None]) -> list[np.ndarray | None]:
     return [np.asarray(x) if x is not None else None for x in xs]
 
 
+def broadcast_arrays(*args: np.ndarray) -> list[np.ndarray]:
+    """Broadcast any number of arrays against each other.
+
+    Different from `np.broadcast_arrays`: a 1-D array of length n is
+    spread over the leading axis of an (n, m) array (sample weights
+    applied to every column), which numpy's trailing-axis broadcasting
+    does not support.
+
+    Parameters
+    ----------
+    *args : array-like
+        The arrays to broadcast.
+
+    Returns
+    -------
+    list of ndarray
+        The broadcasted arrays.
+    """
+    if len(args) == 0:
+        return []
+
+    ones_lst = [np.ones_like(arg) for arg in args]
+    all_ones = ones_lst[0]
+    for ones in ones_lst[1:]:
+        all_ones = all_ones * ones
+
+    return [arg * all_ones for arg in args]
+
+
 def is_empty(x: np.ndarray | list[Any]) -> bool:
     """Check if x has zero length."""
     return len(x) == 0

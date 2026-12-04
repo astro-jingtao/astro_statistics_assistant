@@ -21,7 +21,7 @@
 `mean` · `median` · `std` · `std_mean` · `std_median` · `std_std` ·
 `quantile(x, w=, q=)` — all take per-point weights `w=`.
 `get_effect_sample_size(w)` converts weights to an effective N (use it
-before quoting a weighted error). `broadcast_arrays` aligns shapes
+before quoting a weighted error). `asa.utils.broadcast_arrays` aligns shapes
 beforehand.
 
 ## Robust statistics (`asa.robust_statistic`)

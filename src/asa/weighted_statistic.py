@@ -10,6 +10,7 @@ import numpy as np
 from sklearn.neighbors import KernelDensity
 
 from asa.Bcorner import quantile as _quantile
+from asa.utils import broadcast_arrays
 
 # TODO: in batch by axis
 
@@ -143,34 +144,3 @@ def get_effect_sample_size(w: np.ndarray, axis: int | None = None) -> np.ndarray
     V1 = np.sum(w, axis=axis)
     V2 = np.sum(w**2, axis=axis)
     return V1**2 / V2
-
-
-def broadcast_arrays(*args: np.ndarray) -> list[np.ndarray]:
-    """
-    Broadcasts any number of arrays against each other.
-
-    Parameters
-    ----------
-    *args : array-like
-        The arrays to broadcast.
-
-    Returns
-    -------
-    broadcasted_arrays : list
-        The broadcasted arrays.
-
-    Notes
-    -----
-    Different from `np.broadcast_arrays`, which does not support
-    broadcasting (n,) to (n, m).
-    """
-    if len(args) == 0:
-        return []
-
-    ones_lst = [np.ones_like(arg) for arg in args]
-    all_ones = ones_lst[0]
-    for ones in ones_lst[1:]:
-        all_ones = all_ones * ones
-
-    broadcasted_arrays = [arg * all_ones for arg in args]
-    return broadcasted_arrays
