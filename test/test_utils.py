@@ -138,6 +138,8 @@ class TestIsFloat:
 
         assert not is_float(np.ones(10, dtype=bool))
         assert not is_float(np.zeros(10, dtype=str))
+        # a ragged sequence is not an array-like np.asarray can read
+        assert not is_float([[1.0, 2.0], [3.0]])
 
     def test_scalar(self):
         assert is_float(0.1, kind="scalar")
