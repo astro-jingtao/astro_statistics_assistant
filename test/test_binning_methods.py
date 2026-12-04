@@ -19,34 +19,34 @@ class TestGetStatMethod:
     def test_mean(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("mean")(x, w) == mean(x, w)
+        assert get_stat_method("mean")(x, w=w) == mean(x, w=w)
 
     def test_median(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("median")(x, w) == median(x, w)
+        assert get_stat_method("median")(x, w=w) == median(x, w=w)
 
     def test_std(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("std")(x, w) == std(x, w, ddof=1)
+        assert get_stat_method("std")(x, w=w) == std(x, w=w, ddof=1)
 
     def test_std_mean(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("std_mean")(x, w) == std_mean(x, w, ddof=1)
+        assert get_stat_method("std_mean")(x, w=w) == std_mean(x, w=w, ddof=1)
 
     def test_std_median(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("std_median")(x, w) == std_median(x, w, bandwidth="silverman")
+        assert get_stat_method("std_median")(x, w=w) == std_median(x, w=w, bandwidth="silverman")
 
     def test_q(self):
         x = np.random.normal(size=100)
         w = np.random.uniform(size=100)
-        assert get_stat_method("q:0.1")(x, w) == quantile(x, w, q=0.1)
-        assert get_stat_method("q:0.5")(x, w) == quantile(x, w, q=0.5)
-        assert get_stat_method("q:0.9")(x, w) == quantile(x, w, q=0.9)
+        assert get_stat_method("q:0.1")(x, w=w) == quantile(x, w=w, q=0.1)
+        assert get_stat_method("q:0.5")(x, w=w) == quantile(x, w=w, q=0.5)
+        assert get_stat_method("q:0.9")(x, w=w) == quantile(x, w=w, q=0.9)
 
 
 class TestBinMethod:
@@ -73,16 +73,16 @@ class TestBinMethod:
 
         is_bin_6 = bin_index == 6
         assert np.array_equal(
-            statistic["x_mean"][5], get_stat_method("mean")(x[is_bin_6], w[is_bin_6])
+            statistic["x_mean"][5], get_stat_method("mean")(x[is_bin_6], w=w[is_bin_6])
         )
         assert np.array_equal(
-            statistic["x_median"][5], get_stat_method("median")(x[is_bin_6], w[is_bin_6])
+            statistic["x_median"][5], get_stat_method("median")(x[is_bin_6], w=w[is_bin_6])
         )
         assert np.array_equal(
-            statistic["x_std"][5], get_stat_method("std")(x[is_bin_6], w[is_bin_6])
+            statistic["x_std"][5], get_stat_method("std")(x[is_bin_6], w=w[is_bin_6])
         )
         assert np.array_equal(
-            statistic["x_std_mean"][5], get_stat_method("std_mean")(x[is_bin_6], w[is_bin_6])
+            statistic["x_std_mean"][5], get_stat_method("std_mean")(x[is_bin_6], w=w[is_bin_6])
         )
 
         assert np.array_equal(np.isnan(statistic["x_median"]), np.isnan(statistic["x_std_median"]))

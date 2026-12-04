@@ -86,9 +86,9 @@ def sigma_clip(
 
     if use_quantile:
 
-        def std_func(x: np.ndarray, w: np.ndarray) -> np.ndarray | np.floating:
+        def std_func(x: np.ndarray, *, w: np.ndarray) -> np.ndarray | np.floating:
             """Half the 16-84 weighted quantile range."""
-            return (ws.quantile(x, w, q=0.84) - ws.quantile(x, w, q=0.16)) / 2
+            return (ws.quantile(x, w=w, q=0.84) - ws.quantile(x, w=w, q=0.16)) / 2
     else:
         std_func = ws.std
 
@@ -97,8 +97,8 @@ def sigma_clip(
     s_old: float | np.ndarray | np.floating = np.nan
 
     for _ in range(n):
-        m = cen_func(x[is_good], w[is_good])
-        s = std_func(x[is_good], w[is_good])
+        m = cen_func(x[is_good], w=w[is_good])
+        s = std_func(x[is_good], w=w[is_good])
         sigma_in = np.sqrt(s**2 + x_err**2)
         is_good = np.abs(x - m) < n_sigma * sigma_in
         if (m == m_old) and (s == s_old):

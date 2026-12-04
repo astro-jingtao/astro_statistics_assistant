@@ -41,6 +41,7 @@ from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
 import numpy as np
 
 from asa.utils import auto_set_range, deduplicate, flag_bad
+from asa.weighted_statistic import quantile
 
 try:
     from scipy.ndimage import gaussian_filter
@@ -49,7 +50,7 @@ except ImportError:
 
 from scipy.stats import gaussian_kde
 
-__all__ = ["corner", "hist2d", "quantile"]
+__all__ = ["corner", "hist2d"]
 
 logger = logging.getLogger(__name__)
 
@@ -280,7 +281,7 @@ def corner(
             # a scalar entry is a symmetric quantile width, not a (low, high) pair
             if np.isscalar(range[i]):
                 q = [0.5 - 0.5 * range[i], 0.5 + 0.5 * range[i]]
-                range[i] = quantile(xs[i], q, weights=weights)
+                range[i] = quantile(xs[i], w=weights, q=q)
 
     if len(range) != xs.shape[0]:
         raise ValueError("Dimension mismatch between samples and range")
@@ -404,7 +405,7 @@ def corner(
 
         # Plot quantiles if wanted.
         if len(quantiles) > 0:
-            qvalues = quantile(x, quantiles, weights=weights)
+            qvalues = quantile(x, w=weights, q=quantiles)
             for q in qvalues:
                 ax.axvline(q, ls="dashed", color=color)
 
@@ -417,7 +418,7 @@ def corner(
             if title_fmt is not None:
                 # Compute the quantiles for the title. This might redo
                 # unneeded computation but who cares.
-                q_16, q_50, q_84 = quantile(x, [0.16, 0.5, 0.84], weights=weights)
+                q_16, q_50, q_84 = quantile(x, w=weights, q=[0.16, 0.5, 0.84])
                 q_m, q_p = q_50 - q_16, q_84 - q_50
 
                 # Format the quantile display.
@@ -559,74 +560,6 @@ def corner(
                 ax.yaxis.set_major_formatter(ScalarFormatter(useMathText=use_math_text))
 
     return fig
-
-
-def quantile(x: np.ndarray, q: Any, weights: Any = None, N_min: int = 2) -> np.ndarray | list:
-    """
-    Compute sample quantiles with support for weighted samples.
-
-    Note
-    ----
-    When ``weights`` is ``None``, this method simply calls numpy's percentile
-    function with the values of ``q`` multiplied by 100.
-
-    Parameters
-    ----------
-    x : array_like[nsamples,]
-       The samples.
-
-    q : array_like[nquantiles,]
-       The list of quantiles to compute. These should all be in the range
-       ``[0, 1]``.
-
-    weights : Optional[array_like[nsamples,]]
-        An optional weight corresponding to each sample.
-
-    N_min : int
-        The minimum number of samples required in an output bin. If there are
-        not enough samples, the bin will be returned as `nan`.
-
-    Returns
-    -------
-    quantiles : array_like[nquantiles,]
-        The sample quantiles computed at ``q``.
-
-    Raises
-    ------
-    ValueError
-        For invalid quantiles; ``q`` not in ``[0, 1]`` or dimension mismatch
-        between ``x`` and ``weights``.
-
-    """
-    x = np.asarray(x)
-
-    x_bad = flag_bad(x)
-    x = x[~x_bad]
-
-    x = np.atleast_1d(x)
-    q = np.atleast_1d(q)
-
-    if x.size < N_min:
-        return np.nan + np.zeros(q.shape)
-
-    if np.any(q < 0.0) or np.any(q > 1.0):
-        raise ValueError("Quantiles must be between 0 and 1")
-
-    # There are many methods to calculate percentile
-    # https://numpy.org/doc/stable/reference/generated/numpy.percentile.htm
-    # TODO: The better way is to use the native weights support of np.percentil in numpy 2.0.0
-    # But now we use the following method
-    if weights is None:
-        return np.percentile(x, list(100.0 * q))
-    weights = np.atleast_1d(weights).astype(float)
-    if len(x) != len(weights):
-        raise ValueError("Dimension mismatch: len(weights) != len(x)")
-    idx = np.argsort(x)
-    sw = weights[idx]
-    cdf = np.cumsum(sw)[:-1]
-    cdf /= cdf[-1]
-    cdf = np.append(0, cdf)
-    return np.interp(q, cdf, x[idx]).tolist()
 
 
 # TODO: reject to do KDE when sample size is too large
@@ -830,7 +763,7 @@ def hist2d(
 
         # TODO: fix the stuck if we have more than 2 same V
 
-        V = np.asarray(quantile(H.flatten(), 1 - levels, weights=H.flatten()))
+        V = quantile(H.flatten(), w=H.flatten(), q=1 - levels)
 
         # make sure no same value in V
         V.sort()

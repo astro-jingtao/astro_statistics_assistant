@@ -19,10 +19,21 @@
 ## Weighted statistics (`asa.weighted_statistic`)
 
 `mean` · `median` · `std` · `std_mean` · `std_median` · `std_std` ·
-`quantile(x, w=, q=)` — all take per-point weights `w=`.
-`get_effect_sample_size(w)` converts weights to an effective N (use it
-before quoting a weighted error). `asa.utils.broadcast_arrays` aligns shapes
-beforehand.
+`quantile` — every parameter after `x` is keyword-only: per-point weights
+`w=` (broadcast against `x`), `axis=` (default None = the whole array; an
+int reduces along it, one result per slice), `ddof=` for `std`, `std_mean`
+and `std_std` (default 0). `quantile(x, w=, q=0.5, N_min=2, axis=)` takes a
+scalar or a sequence of levels `q`, returns an ndarray of `q`'s shape (plus
+the slice shape with `axis`), drops samples with a non-finite value or
+weight and gives NaN to a slice with fewer than `N_min` samples. Weights are
+reliability weights for `std` / `std_mean` / `std_std` (effective sample
+size `get_effect_sample_size(w) = (sum w)**2 / sum(w**2)`);
+`std_std` is `s / 2 * sqrt(2 / (N_eff - ddof))`; `std_median` fits a kernel
+density per slice with a Silverman bandwidth computed from the data's own
+scale (`bandwidth=` accepts a float or `'silverman'` / `'scott'`).
+`median(x, w=)` is the weighted median (a single clean sample is its own
+median). `asa.utils.broadcast_arrays` aligns shapes beforehand when you
+need the broadcast weights yourself.
 
 ## Robust statistics (`asa.robust_statistic`)
 

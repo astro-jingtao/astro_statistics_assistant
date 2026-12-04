@@ -6,7 +6,7 @@ import matplotlib.path as mpath
 import matplotlib.pyplot as plt
 import numpy as np
 
-from asa.Bcorner import quantile
+from asa.weighted_statistic import quantile
 
 
 class ContourChecker:
@@ -115,7 +115,7 @@ def find_contour_outliers(
     y_cen = (y_edges[:-1] + y_edges[1:]) / 2
     X, Y = np.meshgrid(x_cen, y_cen)
 
-    level_value = quantile(Z.flatten(), 1 - level, weights=Z.flatten())[0]
+    level_value = quantile(Z.flatten(), w=Z.flatten(), q=1 - level)
 
     print("Contour level:", level_value)
 

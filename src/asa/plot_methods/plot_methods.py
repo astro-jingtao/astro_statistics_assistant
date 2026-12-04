@@ -17,12 +17,13 @@ from scipy.stats import gaussian_kde
 from sklearn.metrics import confusion_matrix
 from statsmodels.stats.weightstats import DescrStatsW
 
-from asa.Bcorner import corner, hist2d, quantile
+from asa.Bcorner import corner, hist2d
 from asa.binning_methods import bin_1d, bin_2d
 from asa.correlation_methods import get_correlation_coefficients
 from asa.loess2d import loess_2d_map
 from asa.plot_methods.plot_utils import ColorCycler, Jitter, jitter_data, prepare_data, resolve_cmap
 from asa.utils import auto_set_range, flag_bad, set_default_kwargs
+from asa.weighted_statistic import quantile
 
 TREND_QUANTILE_ALIASES = ["q", "quantile", "percentile"]
 TREND_STD_ALIASES = ["s", "sigma", "std"]
@@ -1026,9 +1027,8 @@ def _sample_center(
     if center_type == "mean":
         return weighted_stats.mean[0], weighted_stats.mean[1]
     if center_type == "median":
-        # cast: scalar q is accepted by Bcorner.quantile at runtime
-        x_cen = quantile(x, q=cast(Any, 0.5), weights=weights)[0]
-        y_cen = quantile(y, q=cast(Any, 0.5), weights=weights)[0]
+        x_cen = quantile(x, w=weights, q=0.5)
+        y_cen = quantile(y, w=weights, q=0.5)
         return x_cen, y_cen
     raise ValueError("center_type must be one of mean or median")
 
@@ -1052,9 +1052,8 @@ def _sample_error(
     if error_type == "quantile":
         if quantiles is None:
             quantiles = [0.16, 0.84]
-        # cast: Bcorner.quantile returns ndarray for list q
-        x_quant = cast(np.ndarray, quantile(x, q=quantiles, weights=weights)).reshape(-1, 1)
-        y_quant = cast(np.ndarray, quantile(y, q=quantiles, weights=weights)).reshape(-1, 1)
+        x_quant = quantile(x, w=weights, q=quantiles).reshape(-1, 1)
+        y_quant = quantile(y, w=weights, q=quantiles).reshape(-1, 1)
         return np.abs(x_quant - center[0]), np.abs(y_quant - center[1])
     raise ValueError("error_type must be one of std, std_mean or quantile")
 

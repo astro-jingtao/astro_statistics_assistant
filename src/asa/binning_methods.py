@@ -180,7 +180,7 @@ def _bin_statistics(
             continue
         _weights = None if weights is None else weights[in_this_bin]
         for name in statistics:
-            out[f"{prefix}_{name}"].append(get_stat_method(name)(values[in_this_bin], _weights))
+            out[f"{prefix}_{name}"].append(get_stat_method(name)(values[in_this_bin], w=_weights))
     return {key: np.asarray(value) for key, value in out.items()}
 
 
