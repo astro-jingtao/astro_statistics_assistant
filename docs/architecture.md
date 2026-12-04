@@ -38,7 +38,7 @@ Functions accept `ax=` (defaults to `plt.gca()`), `range=`/`auto_p=` for axis li
 - `asa.binning_methods` — `bin_1d()` and `bin_2d()` support arbitrary x/y statistics (`mean`, `median`, `std`, `std_mean`, `std_median`, `q:0.XX` for quantiles). Use `bin_1d(x, y, x_statistic=['mean'], y_statistic=['median', 'q:0.16', 'q:0.84'])` to get everything in one pass. Also `get_epdf()` for empirical PDF with Poisson confidence intervals.
 - `asa.robust_statistic.sigma_clip()` — iterative sigma clipping with optional weights and quantile-based std.
 - `asa.weighted_statistic` — weighted `mean`, `median`, `std`, `std_mean`, `std_median`, `std_std`, `quantile`.
-- `asa.control.control_1d()` — distribution matching between two samples (match by count or probability in bins).
+- `asa.control.control_1d()` — distribution matching between two samples (match by count or probability in bins); `match_N_nd()` draws prescribed per-cell counts from an N-dimensional sample.
 - `asa.outlier_finder` — contour-based outlier detection using 2D histogram density levels.
 - `asa.empirical_bayes.shrink` — empirical Bayes shrinkage estimators.
 

@@ -122,10 +122,49 @@ class TestSphericalCoordinatesTransformer:
         with pytest.raises(ValueError, match="not been fitted yet"):
             t.inverse_transform(np.ones((2, 3)))
 
-    def test_jacobian_placeholder_returns_identity(self):
+    def test_jacobian_matches_finite_differences(self):
+        rng = np.random.default_rng(0)
+        h = 1e-6
+        for n_dim in (2, 3, 5):
+            t = SphericalCoordinatesTransformer()
+            t.fit(np.zeros((2, n_dim)))
+            r = rng.uniform(0.5, 2.0, size=6)
+            angles = rng.uniform(0.2, np.pi - 0.2, size=(6, n_dim - 1))
+            J = t.jacobian(r, angles)
+            assert J.shape == (6, n_dim, n_dim)
+            for s in range(6):
+                q = np.r_[r[s], angles[s]]
+                numerical = np.empty((n_dim, n_dim))
+                for j in range(n_dim):
+                    dq = np.zeros(n_dim)
+                    dq[j] = h
+                    plus = t.inverse_transform((q + dq)[None, :])[0]
+                    minus = t.inverse_transform((q - dq)[None, :])[0]
+                    numerical[:, j] = (plus - minus) / (2 * h)
+                np.testing.assert_allclose(J[s], numerical, rtol=1e-5, atol=1e-6)
+
+    def test_jacobian_single_sample_and_determinant(self):
+        # |det J| = r^(N-1) prod_j sin(theta_j)^(N-2-j): the last angle is
+        # the azimuth-like one and carries no sine factor
+        for n_dim in (2, 3, 4):
+            t = SphericalCoordinatesTransformer()
+            t.fit(np.zeros((2, n_dim)))
+            r = 2.0
+            angles = np.full(n_dim - 1, 0.7)
+            J = t.jacobian(r, angles)
+            assert J.shape == (n_dim, n_dim)
+            expected = r ** (n_dim - 1) * np.prod(np.sin(angles) ** np.arange(n_dim - 2, -1, -1))
+            assert np.isclose(np.linalg.det(J), expected)
+
+    def test_jacobian_unfitted_and_bad_shapes(self):
+        with pytest.raises(ValueError, match="not been fitted yet"):
+            SphericalCoordinatesTransformer().jacobian(1.0, [[0.0]])
         t = SphericalCoordinatesTransformer()
-        t.fit(np.zeros((2, 4)))
-        assert np.array_equal(t.jacobian(1.0, np.zeros(3)), np.identity(4))
+        t.fit(np.zeros((2, 3)))
+        with pytest.raises(ValueError, match="2 columns"):
+            t.jacobian(1.0, [[0.0]])
+        with pytest.raises(ValueError, match="1 or 3 entries"):
+            t.jacobian([1.0, 2.0], np.zeros((3, 2)))
 
 
 class TestSphericalCoordinatesTrans:

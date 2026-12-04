@@ -152,11 +152,72 @@ class SphericalCoordinatesTransformer:
         return np.c_[r, np.array(angles).T]
 
     def jacobian(self, r: np.ndarray, angles: np.ndarray) -> np.ndarray:
-        """Return the Jacobian of the spherical-to-Cartesian transformation; currently a placeholder returning the identity matrix."""
-        # This is a placeholder for the actual Jacobian computation
-        # The Jacobian for spherical coordinates in N dimensions is complex and
-        # involves products and sums of sines and cosines of the angles
-        return np.identity(self.dimension)  # Placeholder
+        """Jacobian of the spherical-to-Cartesian map, per sample.
+
+        With the convention of inverse_transform (x_0 = r cos(theta_0),
+        x_i = r (prod_{j < i} sin theta_j) cos(theta_i) for 1 <= i <= N - 2,
+        x_{N-1} = r prod_{j < N-1} sin theta_j), the entry [i, 0] is
+        d x_i / d r and [i, j + 1] is d x_i / d theta_j:
+
+        - d x_i / d r = x_i / r
+        - d x_i / d theta_i = -r (prod_{j < i} sin theta_j) sin(theta_i)
+        - d x_i / d theta_j = x_i cot(theta_j) for j < i, and 0 for j > i.
+
+        The map is singular where a sin(theta_j) is 0 (the corresponding
+        entries are inf or nan).
+
+        Parameters
+        ----------
+        r : array_like
+            Radii, shape (n,) (or a scalar for one sample).
+        angles : array_like
+            Angles, shape (n, N - 1) (or (N - 1,) for one sample), in radians.
+
+        Returns
+        -------
+        ndarray
+            Shape (n, N, N); (N, N) for a single sample.
+        """
+
+        if self.dimension is None:
+            raise ValueError("The transformer has not been fitted yet.")
+        n_dim = self.dimension
+
+        r = np.asarray(r, dtype=float)
+        angles = np.asarray(angles, dtype=float)
+        single = r.ndim == 0 and angles.ndim == 1
+        r = np.atleast_1d(r)
+        angles = np.atleast_2d(angles)
+        if angles.shape[1] != n_dim - 1:
+            raise ValueError(f"angles should have {n_dim - 1} columns, got shape {angles.shape}")
+        if r.size not in (1, angles.shape[0]):
+            raise ValueError(f"r should have 1 or {angles.shape[0]} entries, got shape {r.shape}")
+        r = np.broadcast_to(r, (angles.shape[0],))
+
+        sin = np.sin(angles)
+        cos = np.cos(angles)
+        # S[:, i] = prod_{j < i} sin(theta_j)
+        S = np.ones((angles.shape[0], n_dim))
+        for i in range(1, n_dim):
+            S[:, i] = S[:, i - 1] * sin[:, i - 1]
+
+        J = np.zeros((angles.shape[0], n_dim, n_dim))
+        # x_0 = r cos(theta_0)
+        J[:, 0, 0] = cos[:, 0]
+        J[:, 0, 1] = -r * sin[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for i in range(1, n_dim - 1):
+                # x_i = r S_i cos(theta_i)
+                J[:, i, 0] = S[:, i] * cos[:, i]
+                J[:, i, 1 : i + 1] = (
+                    r[:, None] * S[:, i : i + 1] * cos[:, i : i + 1] * cos[:, :i] / sin[:, :i]
+                )
+                J[:, i, i + 1] = -r * S[:, i] * sin[:, i]
+            # x_{N-1} = r S_{N-1}
+            J[:, n_dim - 1, 0] = S[:, n_dim - 1]
+            J[:, n_dim - 1, 1:] = r[:, None] * S[:, n_dim - 1 : n_dim] * cos / sin
+
+        return J[0] if single else J
 
 
 def spherical_coordinates_trans(x: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -41,7 +41,7 @@ repeated-projection loops for class separation.
 | Tool | Use |
 | ---- | --- |
 | `preprocessing.PCA_QT_Transformer` | per-layer quantile-transform + PCA pipeline (`PCA_QT_Layer` is the single-layer building block) |
-| `preprocessing.SphericalCoordinatesTransformer` / `spherical_coordinates_trans(x, k)` | project Cartesian data onto spherical harmonics / angular coordinates |
+| `preprocessing.SphericalCoordinatesTransformer` / `spherical_coordinates_trans(x, k)` | project Cartesian data onto spherical harmonics / angular coordinates; `jacobian(r, angles)` returns the per-sample Jacobian of the spherical-to-Cartesian map |
 | `mixture.GaussianMixture` / `new_GMM` | sklearn GMM wrapper with astronomy-friendly defaults and a factory |
 | `auto_tune.get_RF_CVS(...)` | grid/randomized cross-validated RF hyperparameter search |
 

@@ -28,6 +28,16 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   error no longer gives an infinite weight) and returns the scipy ODR
   output under `results` like `get_ODR_nd`.
 - `match_P_1d` default `P_atol` is 1e-3 (as `control_1d`), was 0.
+- `match_N_1d` / `match_N_nd` take `random_state` keyword-only.
+
+### Added
+
+- `control.match_N_nd(x_parent, N_target, edges, random_state=...)`: the
+  N-dimensional count matching (per-cell draws in a product grid), before
+  an input-validating stub.
+- `SphericalCoordinatesTransformer.jacobian(r, angles)`: the analytic
+  per-sample Jacobian of the spherical-to-Cartesian map, before an
+  identity-matrix placeholder.
 
 ## 2026-12-03
 

@@ -53,8 +53,10 @@ matches sample B's 1D distribution, returning the row indices kept for
 each side plus the matched target distribution and bin edges
 (`dist_target` can be given explicitly or derived automatically via
 `auto_method`). Underneath, `match_P_1d` / `match_N_1d` match a
-prescribed density (`P`) or counts (`N`) and `match_N_nd` generalizes
-to multi-dimensional targets. Errors are explicit: a target nonzero
+prescribed density (`P`) or counts (`N`), and
+`match_N_nd(x_parent, N_target, edges, random_state=...)` draws, cell by
+cell of the product grid `edges` (one 1-D edge array per dimension), the
+per-cell counts `N_target` from an (n_samples, n_dim) sample. Errors are explicit: a target nonzero
 where the sample has no data, or no achievable match, raises
 `ValueError`.
 

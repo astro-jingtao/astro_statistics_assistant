@@ -191,6 +191,7 @@ def match_N_1d(
     x_parent: np.ndarray,
     N_target: np.ndarray,
     edges: np.ndarray,
+    *,
     random_state: int | np.random.Generator | None = None,
 ) -> np.ndarray:
     """
@@ -245,14 +246,105 @@ def match_N_1d(
     return np.array(index_selected)
 
 
-# TODO: to implement
-def match_N_nd(x_parent: np.ndarray, N_target: np.ndarray, edges: np.ndarray) -> None:
-    """Not implemented yet: subsample an N-dimensional sample to given per-bin counts."""
+def _nd_bin_indices(x_parent: np.ndarray, edges: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """Per-sample bin indices of x_parent in the product grid of edges.
+
+    Returns (index, inside): index has the shape of x_parent and holds, per
+    sample, the 0-based bin in every dimension (the last bin of a dimension
+    includes its right edge, as in match_N_1d); inside marks the samples
+    that fall into the grid (NaN and out-of-range samples are outside).
+    """
+    index = np.empty(x_parent.shape, dtype=int)
+    inside = np.ones(x_parent.shape[0], dtype=bool)
+    for d, edges_d in enumerate(edges):
+        col = x_parent[:, d]
+        i_d = np.searchsorted(edges_d, col, side="right") - 1
+        i_d = np.where(col == edges_d[-1], len(edges_d) - 2, i_d)
+        inside &= (i_d >= 0) & (i_d < len(edges_d) - 1)
+        index[:, d] = i_d
+    return index, inside
+
+
+def match_N_nd(
+    x_parent: np.ndarray,
+    N_target: np.ndarray,
+    edges: list[np.ndarray] | tuple[np.ndarray, ...],
+    *,
+    random_state: int | np.random.Generator | None = None,
+) -> np.ndarray:
+    """Randomly subsample an N-dimensional sample to given per-cell counts.
+
+    x_parent, of shape (n_samples, n_dim), is binned in the product grid of
+    `edges` (one increasing 1-D edge array per dimension, with
+    `len(edges[d]) == N_target.shape[d] + 1`; the last bin of each dimension
+    includes its right edge). In every cell exactly `N_target[i_0, ..., i_{n_dim-1}]`
+    samples are drawn without replacement from a np.random.Generator seeded
+    by random_state. Samples outside the grid are ignored. The global
+    np.random stream is never consumed nor seeded.
+
+    Parameters
+    ----------
+    x_parent : array_like
+        The samples, shape (n_samples, n_dim).
+    N_target : array_like
+        The per-cell counts, an integer array of shape (n_bins_0, ..., n_bins_{n_dim-1}).
+    edges : sequence of array_like
+        One 1-D array of bin edges per dimension.
+    random_state : None, int or np.random.Generator, optional
+        Seed of the per-cell draws.
+
+    Returns
+    -------
+    ndarray
+        The indices of the selected samples, cell by cell in C order.
+
+    Raises
+    ------
+    ValueError
+        If N_target is not an integer array of the grid's shape, if the
+        edges do not fit N_target, or if a cell holds fewer samples than
+        N_target requires.
+    """
 
     x_parent = np.asarray(x_parent)
     N_target = np.asarray(N_target)
+    edges = [np.asarray(e) for e in edges]
 
-    if N_target.dtype.kind != "i":
+    if N_target.dtype.kind not in "iu":
         raise ValueError("N_target should contain only integers")
+    if x_parent.ndim != 2:
+        raise ValueError("x_parent should be a 2D array of shape (n_samples, n_dim)")
 
-    edges = np.asarray(edges)
+    n_dim = x_parent.shape[1]
+    if N_target.ndim != n_dim or len(edges) != n_dim:
+        raise ValueError(
+            f"N_target ({N_target.ndim}D) and edges ({len(edges)} arrays) do not match "
+            f"the {n_dim} dimensions of x_parent"
+        )
+    for d, edges_d in enumerate(edges):
+        if edges_d.ndim != 1 or edges_d.size != N_target.shape[d] + 1:
+            raise ValueError(
+                f"edges[{d}] should be a 1D array with N_target.shape[{d}] + 1 = "
+                f"{N_target.shape[d] + 1} entries, got shape {edges_d.shape}"
+            )
+        if np.any(np.diff(edges_d) <= 0):
+            raise ValueError(f"edges[{d}] should be increasing")
+
+    index, inside = _nd_bin_indices(x_parent, edges)
+
+    rng = np.random.default_rng(random_state)
+    sample_index = np.arange(x_parent.shape[0])
+    index_selected = []
+    for cell in np.ndindex(N_target.shape):
+        n_cell = N_target[cell]
+        if n_cell == 0:
+            continue
+        in_this_cell = inside & np.all(index == np.array(cell), axis=1)
+        if n_cell > in_this_cell.sum():
+            raise ValueError(
+                f"x_parent have less data ({in_this_cell.sum()}) in the cell {cell} "
+                f"than N_target requires ({n_cell})"
+            )
+        index_selected += list(rng.choice(sample_index[in_this_cell], size=n_cell, replace=False))
+
+    return np.array(index_selected, dtype=int)

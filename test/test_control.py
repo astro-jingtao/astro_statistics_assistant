@@ -56,11 +56,10 @@ class TestControlMore:
         with pytest.raises(ValueError, match="less data"):
             match_N_1d(x, [3, 0], [0.0, 5.0, 10.0])
 
-    def test_match_N_nd_stub(self):
-        # not implemented yet: validates input, returns None
-        assert match_N_nd(np.arange(4.0), np.array([1, 1]), [0, 2]) is None
+    def test_match_N_nd_non_integer_target(self):
+        x = np.arange(8.0).reshape(4, 2)
         with pytest.raises(ValueError, match="only integers"):
-            match_N_nd(np.arange(4.0), [1.5, 1], [0, 2])
+            match_N_nd(x, [[1.5, 1]], [[0, 8], [0, 8]])
 
 
 class Test1D:
@@ -175,3 +174,74 @@ class TestControlSeeding:
         r2 = control_1d(x_A, x_B, **kwargs)
         np.testing.assert_array_equal(r1[0], r2[0])
         np.testing.assert_array_equal(r1[1], r2[1])
+
+
+class TestMatchNnd:
+    @staticmethod
+    def _sample(n: int = 2000) -> np.ndarray:
+        return np.random.default_rng(0).uniform(0, 10, size=(n, 2))
+
+    def test_per_cell_counts(self):
+        x = self._sample()
+        edges = [np.linspace(0, 10, 4), np.linspace(0, 10, 3)]
+        N_target = np.array([[10, 20], [0, 30], [40, 5]])
+        index = match_N_nd(x, N_target, edges, random_state=0)
+        assert len(index) == N_target.sum()
+        assert len(np.unique(index)) == len(index)
+        H, _ = np.histogramdd(x[index], bins=edges)
+        assert np.array_equal(H, N_target)
+
+    def test_3d(self):
+        rng = np.random.default_rng(1)
+        x = rng.normal(size=(4000, 3))
+        edges = [np.linspace(-2, 2, 3)] * 3
+        N_target = np.full((2, 2, 2), 20)
+        index = match_N_nd(x, N_target, edges, random_state=0)
+        H, _ = np.histogramdd(x[index], bins=edges)
+        assert np.array_equal(H, N_target)
+
+    def test_reproducible_and_global_stream_untouched(self):
+        x = self._sample()
+        edges = [np.linspace(0, 10, 4), np.linspace(0, 10, 3)]
+        N_target = np.array([[10, 20], [5, 30], [40, 5]])
+        i1 = match_N_nd(x, N_target, edges, random_state=1)
+        i2 = match_N_nd(x, N_target, edges, random_state=np.random.default_rng(1))
+        np.testing.assert_array_equal(i1, i2)
+
+        state = np.random.get_state()
+        np.random.seed(5)
+        before = np.random.get_state()[1].copy()
+        match_N_nd(x, N_target, edges, random_state=0)
+        np.testing.assert_array_equal(before, np.random.get_state()[1])
+        np.random.set_state(state)
+
+    def test_right_edge_included_and_outside_ignored(self):
+        x = np.array([[0.0, 0.0], [0.5, 1.5], [1.5, 0.5], [2.0, 2.0], [5.0, 5.0], [np.nan, 0.0]])
+        edges = [np.array([0.0, 1.0, 2.0]), np.array([0.0, 1.0, 2.0])]
+        N_target = np.array([[1, 1], [1, 1]])
+        index = match_N_nd(x, N_target, edges, random_state=0)
+        # (2, 2) reaches the cell [1, 2] x [1, 2] only through the right edge
+        assert set(index) == {0, 1, 2, 3}
+        H, _ = np.histogramdd(x[index], bins=edges)
+        assert np.array_equal(H, N_target)
+
+    def test_insufficient_data(self):
+        x = np.array([[0.5, 0.5], [0.2, 0.2], [1.5, 0.5], [0.5, 1.5]])
+        edges = [np.array([0.0, 1.0, 2.0]), np.array([0.0, 1.0, 2.0])]
+        with pytest.raises(
+            ValueError, match=r"less data \(0\) in the cell \(1, 1\) than N_target requires \(2\)"
+        ):
+            match_N_nd(x, [[2, 1], [1, 2]], edges)
+
+    def test_input_validation(self):
+        x = np.arange(8.0).reshape(4, 2)
+        with pytest.raises(ValueError, match="2D array"):
+            match_N_nd(np.arange(8.0), [[1]], [[0, 8]])
+        with pytest.raises(ValueError, match="do not match"):
+            match_N_nd(x, [1, 1, 1, 1], [[0, 8], [0, 8]])
+        with pytest.raises(ValueError, match="do not match"):
+            match_N_nd(x, [[1]], [[0, 8]])
+        with pytest.raises(ValueError, match=r"edges\[1\] should be a 1D array with"):
+            match_N_nd(x, [[1]], [[0, 8], [0, 4, 8]])
+        with pytest.raises(ValueError, match=r"edges\[0\] should be increasing"):
+            match_N_nd(x, [[1]], [[8, 0], [0, 8]])
