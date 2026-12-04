@@ -15,6 +15,7 @@ from asa.utils import (
     is_bool,
     is_float,
     is_int,
+    is_real_number,
     list_reshape,
     remove_bad,
     set_default_kwargs,
@@ -35,38 +36,33 @@ class TestUtils:
         assert list_reshape(lst, shape) == expected_output
 
     def test_is_bool(self):
-
         assert not is_bool(0.1)
         assert not is_bool(np.float32(0.1))
         assert not is_bool(np.float64(0.1))
         assert not is_bool(np.array([0.1, 0.2, 0.3], dtype=np.float32))
-        assert not is_bool(np.array([0.1, 0.2, 0.3], dtype=np.float64))
         assert not is_bool([0.1, 0.2, 0.3])
 
         assert not is_bool(1)
         assert not is_bool(np.int32(1))
-        assert not is_bool(np.int64(1))
-        assert not is_bool(np.array([1, 2, 3], dtype=np.int32))
-        assert not is_bool(np.array([1, 2, 3], dtype=np.int64))
         assert not is_bool([1, 2, 3])
 
         assert not is_bool("a")
         assert not is_bool(np.array(["a", "b", "c"]))
-        assert not is_bool([0.1, 0.2, "a"])
+        assert not is_bool([True, 0.1])
 
         assert is_bool(True)
         assert is_bool(np.bool_(True))
         assert is_bool(np.ones(10, dtype=bool))
-        assert is_bool(np.zeros(10, dtype=bool))
         assert is_bool([True, False, True])
+        assert is_bool((True, False))
 
-        # _type restricts the check like is_float / is_int
-        assert is_bool(True, _type="number")
-        assert not is_bool(np.ones(10, dtype=bool), _type="number")
-        assert is_bool(np.ones(10, dtype=bool), _type="array")
-        assert not is_bool(True, _type="array")
-        with pytest.raises(ValueError, match="type should be"):
-            is_bool(True, _type="other")
+        # kind restricts the check like is_float / is_int
+        assert is_bool(True, kind="scalar")
+        assert not is_bool(np.ones(10, dtype=bool), kind="scalar")
+        assert is_bool(np.ones(10, dtype=bool), kind="array-like")
+        assert not is_bool(True, kind="array-like")
+        with pytest.raises(ValueError, match="kind should be"):
+            is_bool(True, kind="other")
 
     def test_balance_class(self):
 
@@ -105,106 +101,149 @@ class TestUtils:
         np.random.set_state(state)
 
 
+class _ArrayLike:
+    """Minimal array-like protocol object (anything np.asarray accepts)."""
+
+    def __init__(self, values: object) -> None:
+        self.values = values
+
+    def __array__(self, dtype: object = None, copy: object = None) -> np.ndarray:
+        return np.asarray(self.values, dtype=dtype)
+
+
 class TestIsFloat:
-    def test_both(self):
-
-        assert is_float(0.1, _type="both")
-        assert is_float(np.float32(0.1), _type="both")
-        assert is_float(np.float64(0.1), _type="both")
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="both")
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="both")
-        assert is_float([0.1, 0.2, 0.3], _type="both")
-
-        # default should be 'both'
+    def test_any(self):
         assert is_float(0.1)
+        assert is_float(np.float16(0.1))
         assert is_float(np.float32(0.1))
         assert is_float(np.float64(0.1))
         assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32))
         assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64))
         assert is_float([0.1, 0.2, 0.3])
+        assert is_float((0.1, 0.2, 0.3))
+        assert is_float(np.array(0.5))
 
         assert not is_float(1)
         assert not is_float(np.int32(1))
         assert not is_float(np.int64(1))
         assert not is_float(np.array([1, 2, 3], dtype=np.int32))
-        assert not is_float(np.array([1, 2, 3], dtype=np.int64))
 
         assert not is_float("a")
         assert not is_float(np.array(["a", "b", "c"]))
-
-        assert not is_float([1, 2, 3])
         assert not is_float([0.1, 0.2, "a"])
+        assert not is_float(None)
+        assert not is_float({"a": 1})
+        assert not is_float(1 + 2j)
 
         assert not is_float(np.ones(10, dtype=bool))
         assert not is_float(np.zeros(10, dtype=str))
 
-    def test_number(self):
+    def test_scalar(self):
+        assert is_float(0.1, kind="scalar")
+        assert is_float(np.float32(0.1), kind="scalar")
+        assert is_float(np.float64(0.1), kind="scalar")
+        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), kind="scalar")
+        assert not is_float([0.1, 0.2, 0.3], kind="scalar")
+        assert not is_float(np.array(0.5), kind="scalar")
 
-        assert is_float(0.1, _type="number")
-        assert is_float(np.float32(0.1), _type="number")
-        assert is_float(np.float64(0.1), _type="number")
-        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="number")
-        assert not is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="number")
-        assert not is_float([0.1, 0.2, 0.3], _type="number")
-
-    def test_array(self):
-
-        assert not is_float(0.1, _type="array")
-        assert not is_float(np.float32(0.1), _type="array")
-        assert not is_float(np.float64(0.1), _type="array")
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), _type="array")
-        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float64), _type="array")
-        assert is_float([0.1, 0.2, 0.3], _type="array")
+    def test_array_like(self):
+        assert not is_float(0.1, kind="array-like")
+        assert not is_float(np.float32(0.1), kind="array-like")
+        assert is_float(np.array([0.1, 0.2, 0.3], dtype=np.float32), kind="array-like")
+        assert is_float([0.1, 0.2, 0.3], kind="array-like")
+        assert is_float((0.1, 0.2), kind="array-like")
+        assert is_float(_ArrayLike([0.1, 0.2]), kind="array-like")
+        # an int/float mix is a float array
+        assert is_float([1, 2.0], kind="array-like")
+        # an object array is judged element by element
+        assert is_float(np.array([1.0, 2.0], dtype=object), kind="array-like")
+        assert not is_float(np.array([1.0, "a"], dtype=object), kind="array-like")
+        # an empty array-like counts
+        assert is_float([], kind="array-like")
 
 
 class TestIsInt:
-    def test_both(self):
-
+    def test_any(self):
         assert not is_int(0.1)
         assert not is_int(np.float32(0.1))
         assert not is_int(np.float64(0.1))
         assert not is_int(np.array([0.1, 0.2, 0.3], dtype=np.float32))
-        assert not is_int(np.array([0.1, 0.2, 0.3], dtype=np.float64))
         assert not is_int([0.1, 0.2, 0.3])
+        assert not is_int([1, 2.0])
 
-        assert is_int(1, _type="both")
-        assert is_int(np.int32(1), _type="both")
-        assert is_int(np.int64(1), _type="both")
-        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type="both")
-        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type="both")
-        assert is_int([1, 2, 3], _type="both")
-
-        # default should be 'both'
         assert is_int(1)
+        assert is_int(10**30)
         assert is_int(np.int32(1))
         assert is_int(np.int64(1))
+        assert is_int(np.uint8(1))
         assert is_int(np.array([1, 2, 3], dtype=np.int32))
-        assert is_int(np.array([1, 2, 3], dtype=np.int64))
+        assert is_int(np.array([1, 2, 3], dtype=np.uint64))
         assert is_int([1, 2, 3])
+        assert is_int((1, 2, 3))
+        assert is_int(range(3))
+        assert is_int(np.array(1))
+
+        # a bool is not an integer
+        assert not is_int(True)
+        assert not is_int(np.bool_(True))
+        assert not is_int([True, False])
+        assert not is_int(np.array([True, False]))
 
         assert not is_int("a")
         assert not is_int(np.array(["a", "b", "c"]))
         assert not is_int([0.1, 0.2, "a"])
-        assert not is_int(np.ones(10, dtype=bool))
         assert not is_int(np.zeros(10, dtype=str))
 
-    def test_number(self):
+    def test_scalar(self):
+        assert is_int(1, kind="scalar")
+        assert is_int(np.int32(1), kind="scalar")
+        assert is_int(np.int64(1), kind="scalar")
+        assert not is_int(np.array([1, 2, 3], dtype=np.int32), kind="scalar")
+        assert not is_int([1, 2, 3], kind="scalar")
+        assert not is_int(True, kind="scalar")
 
-        assert is_int(1, _type="number")
-        assert is_int(np.int32(1), _type="number")
-        assert is_int(np.int64(1), _type="number")
-        assert not is_int(np.array([1, 2, 3], dtype=np.int32), _type="number")
-        assert not is_int(np.array([1, 2, 3], dtype=np.int64), _type="number")
-        assert not is_int([1, 2, 3], _type="number")
+    def test_array_like(self):
+        assert not is_int(1, kind="array-like")
+        assert not is_int(np.int32(1), kind="array-like")
+        assert is_int(np.array([1, 2, 3], dtype=np.int32), kind="array-like")
+        assert is_int(np.array([1, 2, 3], dtype=np.int64), kind="array-like")
+        assert is_int([1, 2, 3], kind="array-like")
+        assert is_int(_ArrayLike([1, 2]), kind="array-like")
+        assert not is_int(np.array([True]), kind="array-like")
 
-    def test_array(self):
 
-        assert not is_int(1, _type="array")
-        assert not is_int(np.int32(1), _type="array")
-        assert not is_int(np.int64(1), _type="array")
-        assert is_int(np.array([1, 2, 3], dtype=np.int32), _type="array")
-        assert is_int(np.array([1, 2, 3], dtype=np.int64), _type="array")
-        assert is_int([1, 2, 3], _type="array")
+class TestIsRealNumber:
+    def test_any(self):
+        assert is_real_number(1)
+        assert is_real_number(0.5)
+        assert is_real_number(np.float32(0.5))
+        assert is_real_number([1, 2.0])
+        assert is_real_number((1, 0.5))
+        assert is_real_number(np.array([1, 2]))
+
+        assert not is_real_number(True)
+        assert not is_real_number(np.bool_(False))
+        assert not is_real_number([True, False])
+        assert not is_real_number("a")
+        assert not is_real_number(None)
+        assert not is_real_number([1, "a"])
+
+    def test_kind(self):
+        assert is_real_number(1, kind="scalar")
+        assert not is_real_number([1], kind="scalar")
+        assert is_real_number([1], kind="array-like")
+        assert not is_real_number(1, kind="array-like")
+
+
+class TestIsKindValidation:
+    @pytest.mark.parametrize("predicate", [is_float, is_int, is_bool, is_real_number])
+    def test_bad_kind(self, predicate):
+        with pytest.raises(ValueError, match="kind should be None, 'scalar' or 'array-like'"):
+            predicate(1, kind="number")
+
+    def test_old_type_keyword_is_gone(self):
+        with pytest.raises(TypeError):
+            is_float(1.0, _type="bad")
 
 
 class TestAutoSetRange:
@@ -392,8 +431,8 @@ class TestDeduplicate:
 
 class TestUtilsMore:
     def test_is_float_bad_type(self):
-        with pytest.raises(ValueError, match="type should be"):
-            is_float(1.0, _type="bad")
+        with pytest.raises(ValueError, match="kind should be"):
+            is_float(1.0, kind="bad")
 
     def test_auto_set_range_auto_p_per_arg(self):
         x = np.arange(100, dtype=float)

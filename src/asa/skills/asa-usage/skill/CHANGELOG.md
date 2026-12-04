@@ -11,6 +11,11 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   undeclared name is now judged as written (by the unit's hash):
   `kg` and `1000 g` are different units and raise ValueError;
   previously astropy's `==` accepted them as one unit.
+- `is_float` / `is_int` / `is_bool` / `is_real_number` take `kind=`
+  (keyword-only) instead of `_type=`: `None` (default), `'scalar'` or
+  `'array-like'`. The array-like check now reads every array-like through
+  `np.asarray` (tuple, 0-d ndarray, pandas/jax arrays, ...), a bool is no
+  longer an int, and every numpy scalar width counts (float16, uint).
 
 ## 2026-12-03
 

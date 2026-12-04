@@ -47,80 +47,173 @@ def balance_class(
     return x[idx], y[idx]
 
 
-def _validate_type(_type: str) -> None:
-    """Raise ValueError unless _type is one of 'both', 'number' or 'array'."""
-    if _type not in ["both", "number", "array"]:
-        raise ValueError(f"type should be 'both', 'number' or 'array', got {_type}")
+_FLOAT_SCALARS: Final = (float, np.floating)
+_INT_SCALARS: Final = (int, np.integer)
+_BOOL_SCALARS: Final = (bool, np.bool_)
 
 
-def is_float(x: object, _type: str = "both") -> bool:
+def _validate_kind(kind: str | None) -> None:
+    """Raise ValueError unless kind is None, 'scalar' or 'array-like'."""
+    if kind not in (None, "scalar", "array-like"):
+        raise ValueError(f"kind should be None, 'scalar' or 'array-like', got {kind}")
+
+
+def _is_array_like_of(
+    x: object, scalar_types: tuple[type, ...], dtype_kinds: str, exclude: tuple[type, ...]
+) -> bool:
+    """Check whether x is an array-like (anything np.asarray accepts: ndarray,
+    list, tuple, pandas/jax arrays, ...) whose values all are scalars of
+    scalar_types (and none of `exclude`); an empty array-like counts."""
+    try:
+        arr = np.asarray(x)
+    except (TypeError, ValueError):
+        return False
+    # a scalar object is not an array-like, although np.asarray makes a 0-d
+    # array of it (a real 0-d ndarray still is one)
+    if arr.ndim == 0 and not isinstance(x, np.ndarray):
+        return False
+    if arr.size == 0:
+        return True
+    if arr.dtype.kind in dtype_kinds:
+        return True
+    if arr.dtype.kind == "O":
+        return all(isinstance(v, scalar_types) and not isinstance(v, exclude) for v in arr.ravel())
+    return False
+
+
+def _is_of_scalar_type(
+    x: object,
+    scalar_types: tuple[type, ...],
+    dtype_kinds: str,
+    *,
+    kind: str | None,
+    exclude: tuple[type, ...] = (),
+) -> bool:
+    """Base check behind is_float / is_int / is_bool / is_real_number.
+
+    A scalar matches through isinstance(x, scalar_types); an array-like
+    matches when its dtype kind is in dtype_kinds (object arrays are checked
+    element by element). `kind` selects which of the two may match.
     """
-    check if x is kind of float, such as built-in float,
-    np.float32, np.float64, np.ndarray of float, list of float...
+    _validate_kind(kind)
+    if kind != "array-like" and isinstance(x, scalar_types) and not isinstance(x, exclude):
+        return True
+    return kind != "scalar" and _is_array_like_of(x, scalar_types, dtype_kinds, exclude)
 
-    _type restricts the check to scalar numbers ('number'),
-    arrays/lists ('array') or both ('both').
+
+def is_float(x: object, *, kind: str | None = None) -> bool:
+    """Check whether x is a float or an array-like of floats.
+
+    Accepts the built-in float, every numpy floating type, and any
+    array-like (ndarray, list, tuple, pandas or jax arrays, ...) whose
+    values all are floats.
+
+    Parameters
+    ----------
+    x : object
+        The object to check.
+    kind : str or None, optional
+        Restricts the check: ``'scalar'`` accepts only a single number,
+        ``'array-like'`` only an array-like; None (the default) accepts
+        both.
+
+    Returns
+    -------
+    bool
+        Whether x matches.
+
+    Raises
+    ------
+    ValueError
+        If kind is not None, ``'scalar'`` or ``'array-like'``.
     """
-
-    _validate_type(_type)
-
-    flag = False
-    if _type in ["both", "number"]:
-        flag |= isinstance(x, (float, np.float32, np.float64))
-    if _type in ["both", "array"]:
-        flag |= (isinstance(x, np.ndarray) and x.dtype.kind == "f") or (
-            isinstance(x, list) and all(isinstance(y, float) for y in x)
-        )
-    return flag
+    return _is_of_scalar_type(x, _FLOAT_SCALARS, "f", kind=kind)
 
 
-def is_int(x: object, _type: str = "both") -> bool:
+def is_int(x: object, *, kind: str | None = None) -> bool:
+    """Check whether x is an integer or an array-like of integers.
+
+    Accepts the built-in int, every numpy integer type (signed and
+    unsigned), and any array-like whose values all are integers. A bool is
+    not an integer here.
+
+    Parameters
+    ----------
+    x : object
+        The object to check.
+    kind : str or None, optional
+        Restricts the check: ``'scalar'`` accepts only a single number,
+        ``'array-like'`` only an array-like; None (the default) accepts
+        both.
+
+    Returns
+    -------
+    bool
+        Whether x matches.
+
+    Raises
+    ------
+    ValueError
+        If kind is not None, ``'scalar'`` or ``'array-like'``.
     """
-    check if x is kind of int, such as built-in int,
-    np.int32, np.int64, np.ndarray of int, list of int...
+    return _is_of_scalar_type(x, _INT_SCALARS, "iu", kind=kind, exclude=_BOOL_SCALARS)
 
-    _type restricts the check to scalar numbers ('number'),
-    arrays/lists ('array') or both ('both').
+
+def is_bool(x: object, *, kind: str | None = None) -> bool:
+    """Check whether x is a bool or an array-like of bools.
+
+    Accepts the built-in bool, numpy's bool_, and any array-like whose
+    values all are bools.
+
+    Parameters
+    ----------
+    x : object
+        The object to check.
+    kind : str or None, optional
+        Restricts the check: ``'scalar'`` accepts only a single boolean,
+        ``'array-like'`` only an array-like; None (the default) accepts
+        both.
+
+    Returns
+    -------
+    bool
+        Whether x matches.
+
+    Raises
+    ------
+    ValueError
+        If kind is not None, ``'scalar'`` or ``'array-like'``.
     """
-    _validate_type(_type)
-
-    flag = False
-    if _type in ["both", "number"]:
-        flag |= isinstance(x, (int, np.int32, np.int64))
-    if _type in ["both", "array"]:
-        flag |= (isinstance(x, np.ndarray) and x.dtype.kind == "i") or (
-            isinstance(x, list) and all(isinstance(y, int) for y in x)
-        )
-
-    return flag
+    return _is_of_scalar_type(x, _BOOL_SCALARS, "b", kind=kind)
 
 
-def is_bool(x: object, _type: str = "both") -> bool:
+def is_real_number(x: object, *, kind: str | None = None) -> bool:
+    """Check whether x is a float or an integer, or an array-like of them.
+
+    A bool is not a real number here.
+
+    Parameters
+    ----------
+    x : object
+        The object to check.
+    kind : str or None, optional
+        Restricts the check: ``'scalar'`` accepts only a single number,
+        ``'array-like'`` only an array-like; None (the default) accepts
+        both.
+
+    Returns
+    -------
+    bool
+        Whether x matches.
+
+    Raises
+    ------
+    ValueError
+        If kind is not None, ``'scalar'`` or ``'array-like'``.
     """
-    check if x is kind of bool, such as built-in bool, np.bool, np.ndarray of bool, list of bool...
-
-    _type restricts the check to scalar booleans ('number'),
-    arrays/lists ('array') or both ('both').
-    """
-
-    _validate_type(_type)
-
-    flag = False
-    if _type in ["both", "number"]:
-        flag |= isinstance(x, (bool, np.bool_))
-    if _type in ["both", "array"]:
-        flag |= (isinstance(x, np.ndarray) and x.dtype.kind == "b") or (
-            isinstance(x, list) and all(isinstance(y, bool) for y in x)
-        )
-    return flag
-
-
-def is_real_number(x: object, _type: str = "both") -> bool:
-    """
-    check if x is kind of float or int, such as built-in float, int,
-    np.float32, np.float64, np.int32, np.int64, np.ndarray of float or int, list of float or int...
-    """
-    return is_float(x, _type=_type) or is_int(x, _type=_type)
+    return _is_of_scalar_type(
+        x, _FLOAT_SCALARS + _INT_SCALARS, "fiu", kind=kind, exclude=_BOOL_SCALARS
+    )
 
 
 def string_to_list(string: str | list[str]) -> list[str]:
@@ -160,8 +253,8 @@ def _is_1d_range(lst: Sequence) -> bool:
     if len(lst) != 2:
         return False
     return (
-        is_real_number(lst[0], _type="number")
-        and is_real_number(lst[1], _type="number")
+        is_real_number(lst[0], kind="scalar")
+        and is_real_number(lst[1], kind="scalar")
         and lst[0] <= lst[1]
     )
 

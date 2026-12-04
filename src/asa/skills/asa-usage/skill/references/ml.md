@@ -50,7 +50,11 @@ repeated-projection loops for class separation.
 - `balance_class(x, y, random_state=None)` — random undersampling of
   majority classes before classification fits; `random_state` feeds a
   private generator (it does not seed the global `np.random` stream).
-- `is_int` / `is_float` / `is_bool` / `is_real_number` — strict
-  element checks used to guess problem types and validate columns.
+- `is_int` / `is_float` / `is_bool` / `is_real_number` (`asa.utils`) — type
+  checks used to guess problem types and validate columns. `kind=None`
+  (default) accepts a single value or an array-like; `kind='scalar'` only a
+  single value, `kind='array-like'` only an array-like (anything
+  `np.asarray` reads: list, tuple, ndarray, pandas/jax arrays), judged by
+  its values. A bool is neither an int nor a real number.
 - `guess_problem_type(y)` (in `asa.dataset`) applies the same logic to
   pick `'classification'` vs `'regression'`.
