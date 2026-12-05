@@ -11,7 +11,7 @@ import matplotlib.axes
 import matplotlib.cm
 import matplotlib.collections
 import matplotlib.colors
-from matplotlib.colors import LinearSegmentedColormap, colorConverter
+from matplotlib.colors import LinearSegmentedColormap, to_rgba
 import matplotlib.container
 import matplotlib.contour
 import matplotlib.figure
@@ -910,7 +910,7 @@ def plot_scatter(
 
     Notes
     -----
-    The KDE color-coding of `z` follows the plots of Yunning Zhao.
+    The KDE color-coding of `z` follows the plots of Yunning Zhao (赵韵宁).
     """
 
     # TODO: line ordered
@@ -1916,7 +1916,7 @@ def _contour_colormaps(
     """
     density_cmap = LinearSegmentedColormap.from_list("density_cmap", [color, (1, 1, 1, 0)])
     white_cmap = LinearSegmentedColormap.from_list("white_cmap", [(1, 1, 1), (1, 1, 1)], N=2)
-    rgba_color = list(colorConverter.to_rgba(color))
+    rgba_color = list(to_rgba(color))
     contour_cmap = [rgba_color[:] for _ in fractions]
     for i in range(len(fractions)):
         contour_cmap[i][-1] *= float(i) / (len(fractions) + 1)
