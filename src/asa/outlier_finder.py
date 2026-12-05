@@ -15,22 +15,28 @@ logger = logging.getLogger(__name__)
 
 
 class ContourChecker:
-    """
-    A class to create a contour line from given X, Y, Z data and
-    provides a method to check if new data points (x, y) are inside or outside
-    the contour.
+    """The contour line of one level of a 2-D field, and the test of points against it.
+
+    Parameters
+    ----------
+    X : array_like
+        2-D array of the x coordinates (a `np.meshgrid` output usually).
+    Y : array_like
+        2-D array of the y coordinates (a `np.meshgrid` output usually).
+    Z : array_like
+        2-D array of the field values at each (x, y) coordinate.
+    contour_level : float
+        The value of the contour line.
+
+    Attributes
+    ----------
+    paths : list of matplotlib.path.Path or None
+        The closed contour paths; None when the field has no contour at
+        `contour_level` (a warning is logged).
     """
 
     def __init__(self, X: np.ndarray, Y: np.ndarray, Z: np.ndarray, contour_level: float) -> None:
-        """
-        Initializes the ContourChecker with the given data and contour level.
-
-        Args:
-            X: 2D array of x-coordinates (from `np.meshgrid` usually).
-            Y: 2D array of y-coordinates (from `np.meshgrid` usually).
-            Z: 2D array of function values at each (x, y) coordinate.
-            contour_level: The value of the contour line to create.
-        """
+        """Store the field and the level, and build the contour paths."""
         self.X = X
         self.Y = Y
         self.Z = Z
@@ -38,11 +44,20 @@ class ContourChecker:
         self.paths = self._create_contour_path()
 
     def _create_contour_path(self) -> list[mpath.Path] | None:
-        """
-        Creates a matplotlib Path object representing the contour line.
+        """Contour the stored field at the stored level in a temporary figure.
 
-        The contour is computed in a temporary figure so that the caller's
-        current figure and axes are left untouched.
+        The caller's current figure and axes are left untouched.
+
+        Returns
+        -------
+        list of matplotlib.path.Path or None
+            The paths holding vertices, all of them closed; None when the
+            level meets no contour, with a warning logged.
+
+        Raises
+        ------
+        ValueError
+            If a contour path is not closed.
         """
         fig = plt.figure()
         try:
@@ -68,18 +83,20 @@ class ContourChecker:
         return paths
 
     def is_inside(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-        """
-        Checks if a given set of points (x, y) are inside the contour line.
+        """Test whether the points (x, y) lie inside the contour.
 
-        Args:
-            x: A numpy array of x-coordinates of the points.
-            y: A numpy array of y-coordinates of the points.  Must be the same length as x.
+        Parameters
+        ----------
+        x : array_like
+            The x coordinates of the points.
+        y : array_like
+            The y coordinates of the points, one per x.
 
-        Returns:
-            A numpy array of boolean values, where True indicates the corresponding
-            point is inside the contour, and False indicates it is outside.
-            Returns a numpy array of all False values if no contour was found
-            during initialization.
+        Returns
+        -------
+        ndarray
+            A boolean array, True inside the contour (inside any of the paths),
+            False outside; all False when no contour was found.
         """
         if self.paths is None:
             return np.full(x.shape, False)  # All False if no contour
@@ -92,18 +109,20 @@ class ContourChecker:
 def find_contour_outliers(
     x: np.ndarray, y: np.ndarray, level: float, *, return_checker: bool = True, **kwargs: Any
 ) -> np.ndarray | tuple[np.ndarray, ContourChecker]:
-    """Flag samples outside the density contour enclosing a given mass fraction.
+    """Find the samples inside the density contour enclosing a given mass fraction.
 
     A 2D histogram of the (x, y) samples (kwargs are forwarded to
     np.histogram2d) serves as the density field; the contour value is the
     density-weighted `1 - level` quantile of the histogram
     (asa.binning_methods.contour_levels), so the contour encloses roughly
-    `level` of the samples.
+    `level` of the samples. The outliers are the samples outside it.
 
     Parameters
     ----------
-    x, y : array_like
-        1D coordinate arrays of the samples.
+    x : array_like
+        The x coordinates of the samples.
+    y : array_like
+        The y coordinates of the samples.
     level : float
         Fraction of the samples enclosed by the contour (between 0 and 1).
     return_checker : bool, optional
@@ -114,8 +133,10 @@ def find_contour_outliers(
     Returns
     -------
     ndarray
-        A boolean array marking the samples inside the contour, followed by
-        the ContourChecker when return_checker is True.
+        A boolean array, True for the samples inside the contour (the
+        outliers are the False entries).
+    ContourChecker
+        Only when return_checker is True: the checker holding the contour.
 
     Raises
     ------

@@ -16,57 +16,46 @@ def sigma_clip(
     use_median: bool = True,
     use_quantile: bool = True,
 ) -> tuple[np.ndarray | np.floating, np.ndarray | np.floating, np.ndarray]:
-    """
-    Perform sigma-clipping on a dataset to remove outliers.
+    """Sigma-clip x: iteratively re-estimate its center and scale, dropping the outliers.
 
     Parameters
     ----------
     x : array_like
-        The input data array to be clipped.
+        The data to clip.
     n_sigma : float, optional
-        The number of standard deviations to use for clipping. Default is 3.
+        The number of standard deviations beyond which a sample is an
+        outlier. Default is 3.
     n : int, optional
-        The maximum number of iterations to perform. Default is 10.
+        The maximum number of iterations. Default is 10.
     x_err : array_like, optional
-        The uncertainties in the input data.
-    use_median: bool, optional
-        If True, the median is used as the central estimator. If False, the
-        mean is used. Default is True.
-    use_quantile: bool, optional
-        If True, the standard deviation is calculated as the half of the difference
-        between the 84th and 16th percentiles. If False, the standard deviation
-        is calculated in the usual way. Default is True.
+        The uncertainty of each sample: the weights are 1 / x_err**2 and the
+        outlier criterion widens by the quadrature sum with x_err. Default is
+        None (unit weights, no widening).
+    use_median : bool, optional
+        Use the median (True) or the mean (False) as the center. Default is
+        True.
+    use_quantile : bool, optional
+        Use half the 16-84 quantile range (True) or the weighted standard
+        deviation (False) as the scale. Default is True.
 
     Returns
     -------
-    m : float
-        The central value of the clipped data (the median if `use_median` is
-        True, the mean otherwise).
-    s : float
-        The clipped standard deviation of the data.
-    is_good : array_like of bool
-        A boolean array indicating which data points are considered good (i.e.,
-        not outliers) after clipping.
+    floating or ndarray
+        The center of the clipped data: the median or the mean, as `use_median`
+        selects.
+    floating or ndarray
+        The scale of the clipped data: the quantile half-range or the standard
+        deviation, as `use_quantile` selects.
+    ndarray of bool
+        The mask of the samples that survive the last iteration.
 
     Notes
     -----
-    This function performs sigma-clipping on the input data `x` by iteratively
-    re-estimating the center and scale of the data, excluding points
-    that are more than `n_sigma` standard deviations away from the mean. The
-    process is repeated for a maximum of `n` iterations or until convergence
-    (i.e., when the set of good points does not change between iterations).
-
-    If uncertainties `x_err` are provided, they are used to weight the data
-    points in the calculation of the mean and standard deviation. If not
-    provided, all points are treated as having equal weight.
-
-    If uncertainties `x_err` are provided, the standard deviation of the each data
-    point is calculated as the quadrature sum of the intrinsic standard deviation
-    and the uncertainty in the data point.
-
-    The function returns the clipped mean `m`, the clipped standard deviation
-    `s`, and a boolean array `is_good` that indicates which data points are
-    considered good after the clipping process.
+    Each iteration estimates the center `m` and the scale `s` of the good
+    samples, weighted by 1 / x_err**2 when `x_err` is given, then keeps the
+    samples with ``|x - m| < n_sigma * sqrt(s**2 + x_err**2)`` (x_err = 0 when
+    it is not given). The loop stops when the center and the scale do not
+    change any more, or after `n` iterations.
 
     Examples
     --------

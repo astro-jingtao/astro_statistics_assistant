@@ -18,14 +18,13 @@ def xy2ij_imshow(
     extent: tuple[float, float, float, float],
     origin: str,
 ) -> tuple[int, int]:
-    """
-    Convert x, y coordinates to the index of the image.
+    """Convert x, y coordinates to the index of the image.
 
     Parameters
     ----------
-    x : array-like
+    x : array_like
         The x-coordinate of the points.
-    y : array-like
+    y : array_like
         The y-coordinate of the points.
     img_shape : tuple of int
         The shape of the image.
@@ -36,9 +35,9 @@ def xy2ij_imshow(
 
     Returns
     -------
-    i : int
+    int
         The first index of the image.
-    j : int
+    int
         The second index of the image.
     """
     x = np.asarray(x)
@@ -58,8 +57,7 @@ def xy2ij_imshow(
 
 
 def _space_list(spaces: float | list[float] | None, n_gaps: int) -> list[float]:
-    """Per-gap spacing from one value or a per-gap list; the default is 0.2
-    for every gap."""
+    """Per-gap spacing from one value or a per-gap list; 0.2 for every gap by default."""
     if spaces is None:
         return [0.2] * n_gaps
     if isinstance(spaces, (float, int)):
@@ -103,14 +101,23 @@ def get_subplots(
         Number of subplot rows.
     ncols : int
         Number of subplot columns.
-    squeeze : bool
-        If True (default), squeeze the returned axes array as `plt.subplots` does.
-    left, right, bottom, top : float, optional
-        Figure margins passed to GridSpec.
+    squeeze : bool, optional
+        If True (default), squeeze the returned axes array as `plt.subplots`
+        does.
+    left : float, optional
+        The left figure margin, passed to GridSpec. Default is None.
+    right : float, optional
+        The right figure margin, passed to GridSpec. Default is None.
+    bottom : float, optional
+        The bottom figure margin, passed to GridSpec. Default is None.
+    top : float, optional
+        The top figure margin, passed to GridSpec. Default is None.
     wspaces : float or list, optional
-        Width(s) of the gaps between adjacent columns, in the same units as `width_ratios`. Default is 0.2 for every gap.
+        Width(s) of the gaps between adjacent columns, in the same units as
+        `width_ratios`. Default is 0.2 for every gap.
     hspaces : float or list, optional
-        Height(s) of the gaps between adjacent rows, in the same units as `height_ratios`. Default is 0.2 for every gap.
+        Height(s) of the gaps between adjacent rows, in the same units as
+        `height_ratios`. Default is 0.2 for every gap.
     height_ratios : list, optional
         Relative heights of the subplot rows. Default is equal heights.
     width_ratios : list, optional
@@ -120,9 +127,9 @@ def get_subplots(
 
     Returns
     -------
-    fig : matplotlib.figure.Figure
+    matplotlib.figure.Figure
         The created figure.
-    axes : numpy.ndarray
+    numpy.ndarray
         The axes objects; squeezed if `squeeze` is True.
     """
     width_ratios = width_ratios if width_ratios is not None else [1] * ncols
@@ -175,20 +182,22 @@ def split_ax(
         Number of rows of the new grid.
     ncols : int
         Number of columns of the new grid.
-    ax_off : bool
+    ax_off : bool, optional
         If True (default), turn off the original axes after the split.
     wspace : float, optional
         Spacing between the new columns, passed to GridSpecFromSubplotSpec.
+        Default is None.
     hspace : float, optional
         Spacing between the new rows, passed to GridSpecFromSubplotSpec.
+        Default is None.
     height_ratios : list, optional
-        Relative heights of the new rows.
+        Relative heights of the new rows. Default is None.
     width_ratios : list, optional
-        Relative widths of the new columns.
+        Relative widths of the new columns. Default is None.
 
     Returns
     -------
-    axes : numpy.ndarray
+    numpy.ndarray
         The new axes, reshaped to (nrows, ncols) and squeezed.
     """
     sub_sub_gridspec = gridspec.GridSpecFromSubplotSpec(
@@ -215,21 +224,28 @@ def split_ax(
 def get_color_cycle() -> list[str]:
     """Return the colors of the current rcParams color cycle (`axes.prop_cycle`).
 
-    Read at call time, so the result follows a `plt.style.use(...)` or an
-    rcParams change made after the import (an import-time constant would
-    not).
+    Returns
+    -------
+    list of str
+        The colors, read at call time: the result follows a
+        `plt.style.use(...)` or an rcParams change made after the import (an
+        import-time constant would not).
     """
     return plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
 
 class ColorCycler:
-    """
-    Hand out the colors of the rcParams color cycle, one after another.
+    """Hand out the colors of the rcParams color cycle, one after another.
 
     The position in the cycle is tracked separately for each axes, so
     successive calls for the same axes advance the cycle while other axes
     are unaffected. The cycle itself is read from rcParams on every call
-    (see get_color_cycle).
+    (see `get_color_cycle`).
+
+    Attributes
+    ----------
+    record : dict
+        The position in the cycle of every axes served so far.
     """
 
     def __init__(self) -> None:
@@ -237,8 +253,17 @@ class ColorCycler:
         self.record: dict[matplotlib.axes.Axes, int] = {}
 
     def next(self, ax: matplotlib.axes.Axes | None = None) -> Any:
-        """
-        Return the next color for `ax` (the current axes if None), advancing that axes' position in the cycle.
+        """Return the next color for `ax`, advancing that axes' position in the cycle.
+
+        Parameters
+        ----------
+        ax : matplotlib.axes.Axes, optional
+            The axes whose position advances; the current axes when None.
+
+        Returns
+        -------
+        str
+            The next color of the rcParams color cycle.
         """
         if ax is None:
             ax = plt.gca()
@@ -251,8 +276,7 @@ class ColorCycler:
 
 
 class Jitter:
-    """
-    Base class for jitter strategies that displace data points.
+    """Base class for jitter strategies that displace data points.
 
     Jittering visually separates discrete or heavily overlapping points;
     subclasses implement `jitter(x)` returning the displaced array.
@@ -267,13 +291,22 @@ class Jitter:
 
 
 class GaussianJitter(Jitter):
-    """
-    Jitter strategy adding Gaussian noise to each point: x + N(0, scale).
+    """Jitter strategy adding Gaussian noise to each point: x + N(0, scale).
 
-    Parameters:
-    - scale: float - Standard deviation of the Gaussian noise. Default is 0.1.
-    - random_state: None, int or np.random.Generator - seed of the noise
-      draws; the global np.random stream is never consumed nor seeded.
+    Parameters
+    ----------
+    scale : float, optional
+        Standard deviation of the Gaussian noise. Default is 0.1.
+    random_state : None, int or numpy.random.Generator, optional
+        Seed of the noise draws; the global np.random stream is never
+        consumed nor seeded. Default is None.
+
+    Attributes
+    ----------
+    scale : float
+        The standard deviation of the noise.
+    rng : numpy.random.Generator
+        The generator of the noise draws.
     """
 
     def __init__(
@@ -290,13 +323,22 @@ class GaussianJitter(Jitter):
 
 
 class UniformJitter(Jitter):
-    """
-    Jitter strategy adding uniform noise to each point: x + U(-scale/2, scale/2).
+    """Jitter strategy adding uniform noise to each point: x + U(-scale/2, scale/2).
 
-    Parameters:
-    - scale: float - Total width of the uniform noise interval. Default is 0.1.
-    - random_state: None, int or np.random.Generator - seed of the noise
-      draws; the global np.random stream is never consumed nor seeded.
+    Parameters
+    ----------
+    scale : float, optional
+        Total width of the uniform noise interval. Default is 0.1.
+    random_state : None, int or numpy.random.Generator, optional
+        Seed of the noise draws; the global np.random stream is never
+        consumed nor seeded. Default is None.
+
+    Attributes
+    ----------
+    scale : float
+        The total width of the noise interval.
+    rng : numpy.random.Generator
+        The generator of the noise draws.
     """
 
     def __init__(
@@ -313,11 +355,17 @@ class UniformJitter(Jitter):
 
 
 class FixedJitter(Jitter):
-    """
-    Jitter strategy shifting all points by the same amount: x + offset.
+    """Jitter strategy shifting all points by the same amount: x + offset.
 
-    Parameters:
-    - offset: float - The constant offset added to every point. Default is 0.1.
+    Parameters
+    ----------
+    offset : float, optional
+        The constant offset added to every point. Default is 0.1.
+
+    Attributes
+    ----------
+    offset : float
+        The constant shift.
     """
 
     def __init__(self, offset: float = 0.1) -> None:
@@ -336,7 +384,7 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
 
     Parameters
     ----------
-    x : array-like
+    x : array_like
         The values to jitter.
     jitter : None, Jitter, or tuple
         None returns x unchanged; a Jitter instance is used directly; a tuple
@@ -345,8 +393,8 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
 
     Returns
     -------
-    array-like
-        The jittered values.
+    ndarray
+        The jittered values (`x` itself when `jitter` is None).
 
     Raises
     ------
@@ -368,8 +416,19 @@ def jitter_data(x: np.ndarray, jitter: Jitter | tuple[str, float] | None) -> np.
 
 
 def resolve_cmap(cmap: Any) -> matplotlib.colors.Colormap:
-    """Return the Colormap named by cmap, the rcParams default colormap
-    when cmap is None, or cmap itself when it already is a Colormap."""
+    """Resolve a colormap argument to a Colormap.
+
+    Parameters
+    ----------
+    cmap : str or matplotlib.colors.Colormap or None
+        The name of a colormap, a Colormap, or None for the rcParams default
+        colormap (`image.cmap`).
+
+    Returns
+    -------
+    matplotlib.colors.Colormap
+        The named, given or default colormap.
+    """
     if cmap is None:
         cmap = plt.rcParams["image.cmap"]
     return plt.colormaps.get_cmap(cmap) if isinstance(cmap, str) else cmap

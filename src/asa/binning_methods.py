@@ -29,14 +29,37 @@ def binned_statistic_robust(
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    scipy.stats.binned_statistic with non-finite samples (NaN/inf in x or
-    values) excluded; binnumber is -1 for the excluded samples.
+    """Bin samples by x, with the non-finite samples excluded.
 
-    Deal with the nan and inf:
-        statistic_res: ignore
-        bin_edges: ignore
-        binnumber: -1
+    `scipy.stats.binned_statistic` on the finite samples (NaN/inf in x or
+    values excluded); the excluded samples get the bin number -1.
+
+    Parameters
+    ----------
+    x : array_like
+        The values that define the bins.
+    values : array_like
+        The values summarized in each bin.
+    statistic : str or callable, optional
+        The statistic of each bin, as `scipy.stats.binned_statistic` takes
+        it. Default is 'mean'.
+    bins : int or array_like or str, optional
+        The bin spec of `np.histogram_bin_edges`: the number of bins, the
+        edges or a bin-name string. Default is 10.
+    range : tuple of float or None, optional
+        The (lower, upper) range of the bins; values outside are ignored.
+        Default is None (the data extent).
+
+    Returns
+    -------
+    ndarray
+        The statistic of every bin.
+    ndarray
+        The bin edges (increasing).
+    ndarray
+        The bin number of every sample: 1 to the number of bins inside the
+        range, as in scipy (0 below it, the number of edges above it); -1
+        for a sample with a non-finite x or value.
     """
     is_bad = flag_bad(x) | flag_bad(values)
     _x = x[~is_bad]
@@ -63,12 +86,41 @@ def binned_statistic_2d_robust(
     bins: int | np.ndarray | str = 10,
     range: tuple[float, float, float, float] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    scipy.stats.binned_statistic_2d with non-finite samples (NaN/inf in x, y
-    or values) excluded; binnumber has shape (2, N) with -1 for the excluded
-    samples.
+    """Bin samples by (x, y), with the non-finite samples excluded.
 
-    Note that expand_binnumbers is always True
+    `scipy.stats.binned_statistic_2d` on the finite samples (NaN/inf in x, y
+    or values excluded), always with ``expand_binnumbers=True``; the excluded
+    samples get the bin number -1.
+
+    Parameters
+    ----------
+    x : array_like
+        The x coordinates of the samples; they define the first bin axis.
+    y : array_like
+        The y coordinates of the samples; they define the second bin axis.
+    values : array_like
+        The values summarized in each bin.
+    statistic : str or callable, optional
+        The statistic of each bin, as `scipy.stats.binned_statistic_2d`
+        takes it. Default is 'mean'.
+    bins : int or array_like or str, optional
+        The bin spec, as `scipy.stats.binned_statistic_2d` takes it. Default
+        is 10.
+    range : array_like or None, optional
+        `[[x_min, x_max], [y_min, y_max]]`, as `scipy.stats.binned_statistic_2d`
+        takes it. Default is None (the data extent).
+
+    Returns
+    -------
+    ndarray
+        The statistic of every bin.
+    ndarray
+        The bin edges along x.
+    ndarray
+        The bin edges along y.
+    ndarray
+        The bin numbers, shape (2, N): the x and y bin number of every
+        sample as scipy numbers them; -1 for an excluded sample.
     """
 
     is_bad = flag_bad(x) | flag_bad(y) | flag_bad(values)
@@ -104,23 +156,34 @@ def bin_2d(
 
     Parameters
     ----------
-    x, y, z : array_like
-        Sample coordinates and values.
-    bins, range : optional
-        Forwarded to scipy.stats.binned_statistic_2d.
+    x : array_like
+        The x coordinates of the samples.
+    y : array_like
+        The y coordinates of the samples.
+    z : array_like
+        The values averaged in each bin.
+    bins : int or array_like or str, optional
+        Forwarded to scipy.stats.binned_statistic_2d. Default is 10.
+    range : array_like or None, optional
+        `[[x_min, x_max], [y_min, y_max]]`, forwarded to
+        scipy.stats.binned_statistic_2d. Default is None (the data extent).
     min_data : int, optional
         Bins with at most this many samples are set to NaN (empty bins
         always are). Default is 1, the same as bin_1d.
 
     Returns
     -------
-    X, Y : ndarray
-        Meshgrid of the bin centers, matching the orientation of Z.
-    Z : ndarray
+    ndarray
+        Meshgrid of the bin centers along x, matching the orientation of Z.
+    ndarray
+        Meshgrid of the bin centers along y.
+    ndarray
         Mean of z per bin, transposed to the meshgrid orientation (NaN in
         empty or insufficiently populated bins).
-    x_edges, y_edges : ndarray
-        The bin edges.
+    ndarray
+        The bin edges along x.
+    ndarray
+        The bin edges along y.
     """
     # TODO: support with weights, support more statistic
     Z, x_edges, y_edges, _ = binned_statistic_2d_robust(
@@ -156,8 +219,10 @@ def density_2d(
 
     Parameters
     ----------
-    x, y : array_like
-        Sample coordinates.
+    x : array_like
+        The x coordinates of the samples.
+    y : array_like
+        The y coordinates of the samples.
     bins : int or array_like, optional
         Passed to numpy.histogram2d: an int for equal-sized bins in both
         dimensions, or a `[nx, ny]` sequence of per-axis bin counts or
@@ -180,12 +245,14 @@ def density_2d(
 
     Returns
     -------
-    H : ndarray
+    ndarray
         The density of shape (nx, ny): H[i, j] is the bin between
         x_edges[i] and x_edges[i + 1] and between y_edges[j] and
         y_edges[j + 1].
-    x_edges, y_edges : ndarray
-        The bin edges.
+    ndarray
+        The bin edges along x.
+    ndarray
+        The bin edges along y.
 
     Raises
     ------
@@ -230,11 +297,18 @@ def density_2d(
 
 
 def contour_mass_fractions(levels: int | np.ndarray | Sequence[float]) -> np.ndarray:
-    """The mass fractions enclosed by contour levels.
+    """Return the mass fractions enclosed by a ladder of contour levels.
 
-    An int `n` gives `1 - exp(-0.5 sigma**2)` for
-    `sigma = linspace(0.5, 2.5, n)` (Gaussian sigma contours); a sequence
-    is taken as the fractions themselves.
+    Parameters
+    ----------
+    levels : int or array_like
+        An int `n`: the Gaussian sigma contours `sigma = linspace(0.5, 2.5, n)`
+        give `1 - exp(-0.5 sigma**2)`; a sequence: the fractions themselves.
+
+    Returns
+    -------
+    ndarray
+        The mass fractions, increasing with the level.
     """
     if isinstance(levels, int):
         return 1.0 - np.exp(-0.5 * np.linspace(0.5, 2.5, levels) ** 2)
@@ -282,19 +356,47 @@ def contour_levels(H: np.ndarray, *, levels: int | np.ndarray | Sequence[float] 
 
 
 def _as_statistic_list(statistic: str | list[str] | None, default: list[str]) -> list[str]:
-    """Normalize a statistic argument to a list (a bare string is wrapped,
-    None becomes default)."""
+    """Normalize a statistic argument to a list.
+
+    Parameters
+    ----------
+    statistic : str or list of str or None
+        A bare string is wrapped in a list; None becomes `default`.
+    default : list of str
+        The list returned for None.
+
+    Returns
+    -------
+    list of str
+    """
     if statistic is None:
         return default
     return [statistic] if isinstance(statistic, str) else statistic
 
 
 def _quantile_bins(x: np.ndarray, bins: int | np.ndarray | str) -> int | np.ndarray:
-    """Quantile (equal-population) bin edges for x from the `bins` spec (an
-    int number of bins, or the quantiles themselves; a numpy bin-name string
-    is not a quantile spec); when the quantiles are not unique (too many
-    bins for the data), fall back to that many equal-width bins with a
-    printed warning."""
+    """Quantile (equal-population) bin edges for x from a `bins` spec.
+
+    Parameters
+    ----------
+    x : ndarray
+        The samples to bin.
+    bins : int or array_like
+        The number of bins, or the quantiles of the edges themselves. A
+        numpy bin-name string is not a quantile spec.
+
+    Returns
+    -------
+    int or ndarray
+        The quantile edges; when the quantiles are not unique (too many bins
+        for the data), the number of distinct bins instead, to fall back to
+        that many equal-width bins, with a warning printed.
+
+    Raises
+    ------
+    TypeError
+        If `bins` is a string.
+    """
     if isinstance(bins, str):
         raise TypeError("bins must be an int or an array of quantiles when quantile is True")
     quantiles = np.linspace(0, 1, bins + 1) if isinstance(bins, int) else bins
@@ -318,8 +420,32 @@ def _bin_statistics(
     prefix: str,
     min_data: int,
 ) -> dict[str, np.ndarray]:
-    """Per-bin statistics of values (one list per requested statistic, keyed
-    '{prefix}_{name}'); bins with at most min_data samples get NaN."""
+    """Per-bin statistics of values.
+
+    Parameters
+    ----------
+    values : ndarray
+        The values summarized in each bin.
+    weights : ndarray or None
+        The per-sample weights, or None.
+    bin_index : ndarray
+        The bin number of every sample, as `binned_statistic_robust` returns
+        it (the bins are numbered 1 to n_edges - 1; other numbers are never
+        visited).
+    n_edges : int
+        The number of bin edges.
+    statistics : list of str
+        The statistic names, as `get_stat_method` takes them.
+    prefix : str
+        The prefix of the result keys, '{prefix}_{name}'.
+    min_data : int
+        Bins with at most this many samples get NaN.
+
+    Returns
+    -------
+    dict
+        One ndarray per requested statistic, keyed '{prefix}_{name}'.
+    """
     out: dict[str, list[Any]] = {f"{prefix}_{name}": [] for name in statistics}
     for i in _range(1, n_edges):
         in_this_bin = bin_index == i
@@ -349,34 +475,42 @@ def bin_1d(
 
     Parameters
     ----------
-    x, y : array_like
-        The binning variable and the values summarized per bin.
+    x : array_like
+        The binning variable.
+    y : array_like
+        The values summarized per bin.
     weights : array_like, optional
-        Sample weights forwarded to the per-bin statistics.
-    x_statistic, y_statistic : str or list of str or None, optional
-        Statistics of x and of y per bin: 'mean', 'median', 'std',
-        'std_mean', 'std_median', 'std_std' or 'q:<p>' (the quantile at
-        p). x_statistic defaults to [] and y_statistic to ['mean'].
-    bins : int or array_like, optional
-        The number of bins. Default is 10.
+        Sample weights forwarded to the per-bin statistics. Default is None.
+    x_statistic : str or list of str or None, optional
+        Statistics of x per bin: 'mean', 'median', 'std', 'std_mean',
+        'std_median', 'std_std' or 'q:<p>' (the quantile at p); a bare
+        string counts as one statistic. Default is None (none).
+    y_statistic : str or list of str or None, optional
+        Statistics of y per bin, same names. Default is None, which is
+        ['mean'].
+    bins : int or array_like or str, optional
+        The number of bins, the bin edges or a numpy bin-name string, as
+        `np.histogram_bin_edges` takes it; with `quantile=True` the number
+        of bins or the quantiles of the edges. Default is 10.
     quantile : bool, optional
         If True, x is binned in quantiles (equal-population bins) instead
         of equal-width bins. Default is False.
     range : tuple of float, optional
-        Range of the bins, as in np.histogram.
+        Range of the bins, as in np.histogram. Default is None (the data
+        extent).
     min_data : int, optional
         Bins with at most this many samples get NaN statistics. Default
         is 1.
 
     Returns
     -------
-    center : ndarray
+    ndarray
         The bin centers.
-    edges : ndarray
+    ndarray
         The bin edges.
-    bin_index : ndarray
+    ndarray
         The bin number of every sample (-1 for a non-finite sample).
-    statistic : dict
+    dict
         One ndarray per requested statistic, keyed 'x_<name>' /
         'y_<name>'.
     """
@@ -404,7 +538,21 @@ def bin_1d(
 
 
 def get_stat_method(stat_name: str) -> Callable[..., np.ndarray | np.floating]:
-    """Map a statistic name to the corresponding weighted-statistic callable; 'q:<x>' maps to the weighted quantile at x."""
+    """Map a statistic name to the corresponding weighted-statistic callable.
+
+    Parameters
+    ----------
+    stat_name : str
+        One of 'mean', 'median', 'std', 'std_mean', 'std_median', 'std_std'
+        (the std-based ones with ddof=1, 'std_median' with the 'silverman'
+        bandwidth) or 'q:<x>' for the weighted quantile at x.
+
+    Returns
+    -------
+    callable
+        ``f(values, w=weights)``: the weighted-statistic function, partially
+        applied where the name fixes a parameter.
+    """
     mapper: dict[str, Callable[..., Any]] = {
         "mean": w.mean,
         "median": w.median,
@@ -430,8 +578,7 @@ def get_epdf(
     background: float = 0,
     confidence_level: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Estimate the empirical probability density function (EPDF) of a dataset.
+    """Estimate the empirical probability density function (EPDF) of a dataset.
 
     Parameters
     ----------
@@ -441,20 +588,22 @@ def get_epdf(
         If an int, it defines the number of equal-width bins in the range.
         If a sequence, it defines the bin edges, including the rightmost edge.
         Default is 10.
-    range : (float, float), optional
+    range : tuple of float, optional
         The lower and upper range of the bins. If not provided, range is simply
         (x.min(), x.max()). Values outside the range are ignored.
     weights : array_like, optional
-        An array of weights, of the same shape as `x`. Each value in `x` only contributes its associated weight towards the bin count
-        (instead of 1).
+        An array of weights, of the same shape as `x`. Each value in `x` only
+        contributes its associated weight towards the bin count (instead of
+        1). Default is None.
     density : bool, optional
-        If False, the result contains the number of samples in each bin. If True, the result is the value of the probability
-        density function at the bin, normalized such that the integral over the range is 1.
-        Default is False.
+        If False (default), the result contains the number of samples in each
+        bin. If True, the result is the value of the probability density
+        function at the bin, normalized such that the integral over the range
+        is 1.
     interval : str, optional
-        The type of interval to calculate.
-        Used by astropy.stats.poisson_conf_interval
-        Default is 'frequentist-confidence'.
+        The type of interval to calculate, used by
+        astropy.stats.poisson_conf_interval. Default is
+        'frequentist-confidence'.
     sigma : float, optional
         Used by astropy.stats.poisson_conf_interval to calculate the interval.
         Default is 1.
@@ -467,23 +616,24 @@ def get_epdf(
 
     Returns
     -------
-    centers : ndarray
+    ndarray
         The bin centers.
-    N : ndarray
-        The values of the histogram.
-    lower : ndarray
+    ndarray
+        The values of the histogram (`N` in the example below).
+    ndarray
         The lower bounds of the interval.
-    upper : ndarray
+    ndarray
         The upper bounds of the interval.
-    edges : ndarray
+    ndarray
         The bin edges.
-    d_bin : float
+    ndarray
         The width of each bin.
 
     Notes
     -----
-    The function uses NumPy's `np.histogram` to compute the histogram and `astropy.stats.poisson_conf_interval` to calculate the confidence
-    interval for the Poisson distribution.
+    The function uses NumPy's `np.histogram` to compute the histogram and
+    `astropy.stats.poisson_conf_interval` to calculate the confidence interval
+    for the Poisson distribution.
 
     Examples
     --------
@@ -517,8 +667,7 @@ def get_epdf_func(
     weights: np.ndarray | None = None,
     return_data: bool = False,
 ) -> interpolate.interp1d | tuple[interpolate.interp1d, np.ndarray, np.ndarray]:
-    """
-    Return a nearest-neighbour interpolator of the empirical PDF of x.
+    """Return a nearest-neighbour interpolator of the empirical PDF of x.
 
     The (optionally weighted, density-normalized) histogram is extended with
     zero-density points one bin spacing beyond each end, then interpolated
@@ -527,17 +676,23 @@ def get_epdf_func(
 
     Parameters
     ----------
-    x, bins, range, weights :
-        As in np.histogram.
+    x : array_like
+        The samples.
+    bins : int or array_like or str, optional
+        As in np.histogram. Default is 10.
+    range : tuple of float, optional
+        As in np.histogram. Default is None.
+    weights : array_like, optional
+        As in np.histogram. Default is None.
     return_data : bool, optional
         If True, also return the extended bin centers and PDF values used
         for the interpolation. Default is False.
 
     Returns
     -------
-    f : callable
-        The interp1d estimator of the PDF (or (f, bin_centers_ext, pdf_ext)
-        when return_data is True).
+    callable
+        The interp1d estimator of the PDF; (f, bin_centers_ext, pdf_ext) when
+        return_data is True.
     """
     pdf, bin_edges = np.histogram(x, bins=bins, range=range, weights=weights, density=True)
     bin_centers = (bin_edges[:-1] + bin_edges[1:]) / 2

@@ -73,8 +73,24 @@ class _TrendBins(NamedTuple):
 
 
 def _trend_x_statistic(x_method: str) -> list[str] | None:
-    """bin_1d x-statistic keys for x_method ('center' bins, or the per-bin
-    mean / median)."""
+    """Return the bin_1d x-statistic keys for x_method.
+
+    Parameters
+    ----------
+    x_method : str
+        'center', 'mean' or 'median'.
+
+    Returns
+    -------
+    list of str or None
+        None for 'center' bins (the bin centers), ['mean'] or ['median'] for
+        the per-bin statistic.
+
+    Raises
+    ------
+    ValueError
+        If x_method is none of the three.
+    """
     x_statistic = {"center": None, "median": ["median"], "mean": ["mean"]}.get(x_method)
     if x_statistic is None and x_method != "center":
         raise ValueError(f"x_method {x_method} is not supported")
@@ -84,9 +100,32 @@ def _trend_x_statistic(x_method: str) -> list[str] | None:
 def _trend_y_statistic(
     y_method: str | None, yerr_method: str | None, fbetween_method: str | None
 ) -> list[str]:
-    """bin_1d y-statistic keys for y_method (none when y_method is None,
-    which is incompatible with a std-based yerr_method or fbetween_method,
-    whose half-widths are measured from the missing trend)."""
+    """Return the bin_1d y-statistic keys for y_method.
+
+    None when y_method is None (no trend line), which is incompatible with
+    a std-based yerr_method or fbetween_method: their half-widths are
+    measured from the missing trend.
+
+    Parameters
+    ----------
+    y_method : str or None
+        'mean' or 'median'; None draws no trend line.
+    yerr_method : str or None
+        The y error bar method; a std-based one needs the trend line.
+    fbetween_method : str or None
+        The band method; a std-based one needs the trend line.
+
+    Returns
+    -------
+    list of str
+        ['mean'] or ['median'], or [] when y_method is None.
+
+    Raises
+    ------
+    ValueError
+        If y_method is unsupported, or None while yerr_method or
+        fbetween_method is std based.
+    """
     if y_method is None:
         if yerr_method in TREND_STD_ALIASES:
             raise ValueError("yerr_method is set as sigma, but y_method is None")
@@ -130,8 +169,7 @@ def plot_trend(
     fbetween_kwargs: dict[str, Any] | None = None,
     plot_kwargs: dict[str, Any] | None = None,
 ) -> None:
-    """
-    Plot the trend line between two variables with options for error bars and shadowed intervals.
+    """Plot the trend line between two variables with options for error bars and shadowed intervals.
 
     Parameters
     ----------
@@ -162,7 +200,7 @@ def plot_trend(
     yerr_args : tuple or None, optional
         Arguments for the yerr_method. Default is None.
 
-    is_x_interval: bool, optional
+    is_x_interval : bool, optional
         If True, plot the interval between x values. Default is False.
 
     fbetween_method : str or None, optional
@@ -297,8 +335,27 @@ def _trend_line(
     yerr_args: Any,
     errorbar_kwargs: dict[str, Any] | None,
 ) -> None:
-    """Draw the per-bin trend line (when y_bin exists) and its y error bars;
-    without y_bin the error bars hang on the interval midpoints."""
+    """Draw the per-bin trend line and its y error bars.
+
+    The line is drawn when y_bin exists; without it the error bars hang on
+    the midpoints of the interval.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    plot_kwargs : dict or None
+        Keyword arguments of the line; `color` defaults to the bin color.
+    yerr_method : str or None
+        The interval method of the error bars; None draws none.
+    yerr_args : tuple or None
+        The arguments of yerr_method (its default when None).
+    errorbar_kwargs : dict or None
+        Keyword arguments of `ax.errorbar`; `color` and `linestyle=""`
+        default to the bin color and no connecting line.
+    """
     if bins.y_bin is not None:
         plot_kwargs = set_default_kwargs(plot_kwargs, color=bins.color)
         _x_bin, _y_bin = prepare_data(bins.x_bin, bins.y_bin, arg_names=["x_bin", "y_bin"])
@@ -329,9 +386,33 @@ def _trend_band(
     fbetween_kwargs: dict[str, Any] | None,
     fbetween_bad_policy: str,
 ) -> None:
-    """Draw the filled band between the fbetween bounds, treating bins with
-    bad bounds as fbetween_bad_policy says: 'omit' hands them to fill_between
-    as they are, 'skip' drops them, 'zero' sets them to zero."""
+    """Draw the filled band between the fbetween bounds.
+
+    Bins with bad bounds are treated as fbetween_bad_policy says: 'omit'
+    hands them to fill_between as they are, 'skip' drops them, 'zero' sets
+    them to zero.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    fbetween_method : str or None
+        The interval method of the band; None draws no band.
+    fbetween_args : tuple or None
+        The arguments of fbetween_method (its default when None).
+    fbetween_kwargs : dict or None
+        Keyword arguments of `ax.fill_between`; `color` and `alpha=0.2`
+        default to the bin color.
+    fbetween_bad_policy : str
+        'omit', 'skip' or 'zero'.
+
+    Raises
+    ------
+    ValueError
+        If fbetween_bad_policy is none of the three.
+    """
     if fbetween_method is None:
         return
 
@@ -358,8 +439,25 @@ def _trend_band(
 
 
 def _trend_method_name(method: str) -> str:
-    """Canonical name of a trend interval method alias; ValueError for an
-    unsupported name."""
+    """Return the canonical name of a trend interval method alias.
+
+    Parameters
+    ----------
+    method : str
+        An alias: 'q' / 'quantile' / 'percentile', 's' / 'sigma' / 'std',
+        'iqr' / 'interquartile', 'std_mean' or 'std_median'.
+
+    Returns
+    -------
+    str
+        The canonical name: 'quantile', 'std', 'iqr', 'std_mean' or
+        'std_median'.
+
+    Raises
+    ------
+    ValueError
+        If the alias is not supported.
+    """
     try:
         return _TREND_INTERVAL_BY_ALIAS[method][0]
     except KeyError:
@@ -367,7 +465,27 @@ def _trend_method_name(method: str) -> str:
 
 
 def _trend_get_y_statistic(method: str | None, args: Any) -> tuple[list[str], Any]:
-    """Translate a trend interval method name (quantile/std/iqr/std_mean/std_median aliases) and its args into the list of `bin_1d` y-statistic keys, filling in default args when `args` is None; return (y_statistic, args)."""
+    """Translate a trend interval method and its args into bin_1d y-statistic keys.
+
+    Parameters
+    ----------
+    method : str or None
+        The interval method alias (`_trend_method_name`); None selects no
+        statistic.
+    args : tuple or None
+        The arguments of the method; None selects its default: (0.16, 0.84)
+        for the quantile, (0.25, 0.75, 1.5) for the iqr, 1 for the std-based
+        methods.
+
+    Returns
+    -------
+    list of str
+        The bin_1d y-statistic keys: ['q:<q_low>', 'q:<q_up>'] for the
+        quantile and the iqr, ['<name>'] for the std-based methods, [] for
+        None.
+    tuple
+        The args used, the default filled in.
+    """
     if method is None:
         return [], args
 
@@ -385,9 +503,29 @@ def _trend_get_y_statistic(method: str | None, args: Any) -> tuple[list[str], An
 def _trend_get_lower_upper(
     y_bin: Any, method: str, args: Any, statistic: dict[str, np.ndarray]
 ) -> tuple[Any, Any]:
-    """Return per-bin (lower, upper) interval bounds from the binned `statistic` dict: quantiles directly, std/std_mean/std_median as y_bin +/- args * std, and iqr as the q_low/q_up quantile fences extended by m * IQR."""
+    """Return the per-bin (lower, upper) interval bounds from the binned statistic dict.
 
-    # y_bin is needed for TREND_STD_ALIASES, TREND_STD_MEAN_ALIASES, and TREMD_STD_MEDIAN_ALIASES
+    Parameters
+    ----------
+    y_bin : ndarray or None
+        The per-bin trend values (the center of the std-based intervals).
+    method : str
+        The interval method alias.
+    args : tuple or float
+        The arguments of the method: (q_low, q_up) for the quantile, (q_low,
+        q_up, m) for the iqr, the multiplier for the std-based methods.
+    statistic : dict
+        The bin_1d statistic dict.
+
+    Returns
+    -------
+    tuple
+        (lower, upper) per bin: the quantiles directly; the iqr as the q_low /
+        q_up quantile fences extended by m * IQR; std, std_mean and std_median
+        as y_bin -/+ args * std.
+    """
+
+    # y_bin is needed for TREND_STD_ALIASES, TREND_STD_MEAN_ALIASES, and TREND_STD_MEDIAN_ALIASES
     name = _trend_method_name(method)
     if name == "quantile":
         q_low, q_up = args
@@ -414,7 +552,33 @@ def _trend_interval(
     fbetween_args: Any,
     fbetween_kwargs: dict[str, Any] | None,
 ) -> None:
-    """Plot a trend as per-bin segments (`is_x_interval=True` mode of `plot_trend`): a horizontal line per x bin, per-bin x and y error bars, and a per-bin filled band between the fbetween bounds, skipping bins with bad values individually."""
+    """Plot a trend as per-bin segments (the `is_x_interval=True` mode of plot_trend).
+
+    A horizontal line per x bin, per-bin x and y error bars, and a per-bin
+    filled band between the fbetween bounds; bins with bad values are skipped
+    individually.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    plot_kwargs : dict or None
+        Keyword arguments of the segments.
+    yerr_method : str or None
+        The interval method of the error bars; None draws none.
+    yerr_args : tuple or None
+        The arguments of yerr_method.
+    errorbar_kwargs : dict or None
+        Keyword arguments of `ax.errorbar`.
+    fbetween_method : str or None
+        The interval method of the bands; None draws none.
+    fbetween_args : tuple or None
+        The arguments of fbetween_method.
+    fbetween_kwargs : dict or None
+        Keyword arguments of `ax.fill_between`.
+    """
     _interval_segments(ax, bins, plot_kwargs)
     if yerr_method is not None:
         _interval_errorbars(ax, bins, yerr_method, yerr_args, errorbar_kwargs)
@@ -425,8 +589,20 @@ def _trend_interval(
 def _interval_segments(
     ax: matplotlib.axes.Axes, bins: _TrendBins, plot_kwargs: dict[str, Any] | None
 ) -> None:
-    """One horizontal segment per x bin at the trend value (bins with a bad
-    value are skipped)."""
+    """Draw one horizontal segment per x bin at the trend value.
+
+    Bins with a bad trend value are skipped; nothing is drawn without trend
+    values (y_bin None).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    plot_kwargs : dict or None
+        Keyword arguments of `ax.plot`; `color` defaults to the bin color.
+    """
     if bins.y_bin is None:
         return
     plot_kwargs = set_default_kwargs(plot_kwargs, color=bins.color)
@@ -443,9 +619,25 @@ def _interval_errorbars(
     yerr_args: Any,
     errorbar_kwargs: dict[str, Any] | None,
 ) -> None:
-    """One error bar per bin spanning the bin in x and the yerr interval in
-    y (bins with any bad value are skipped); without a trend value nothing
-    is drawn and a warning is printed."""
+    """Draw one error bar per bin, spanning the bin in x and the yerr interval in y.
+
+    Bins with any bad value are skipped; without a trend value nothing is
+    drawn and a warning is printed.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    yerr_method : str
+        The interval method alias.
+    yerr_args : tuple or float
+        The arguments of yerr_method.
+    errorbar_kwargs : dict or None
+        Keyword arguments of `ax.errorbar`; `color` and `linestyle=""`
+        default to the bin color and no connecting line.
+    """
     if bins.y_bin is None:
         print(
             "Warning: if is_x_interval is True, y_method is required if yerr_method is set, but y_method is None, skip the yerr plot."
@@ -481,8 +673,24 @@ def _interval_bands(
     fbetween_args: Any,
     fbetween_kwargs: dict[str, Any] | None,
 ) -> None:
-    """One filled band per x bin between the fbetween bounds (bins with a
-    bad bound are skipped)."""
+    """Draw one filled band per x bin between the fbetween bounds.
+
+    Bins with a bad bound are skipped.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    bins : _TrendBins
+        The binned data of the trend.
+    fbetween_method : str
+        The interval method alias.
+    fbetween_args : tuple or float
+        The arguments of fbetween_method.
+    fbetween_kwargs : dict or None
+        Keyword arguments of `ax.fill_between`; `color` and `alpha=0.2`
+        default to the bin color.
+    """
     _fbt_low, _fbt_up = _trend_get_lower_upper(
         bins.y_bin, fbetween_method, fbetween_args, bins.statistic
     )
@@ -498,8 +706,22 @@ scatter_color_cycle = ColorCycler()
 
 
 def _scatter_color(kwargs: dict[str, Any], color: Any) -> Any:
-    """Resolve the 'c' alias of color (popped from kwargs): an explicit color
-    wins over c, with a notice."""
+    """Resolve the 'c' alias of color.
+
+    Parameters
+    ----------
+    kwargs : dict
+        The scatter keyword arguments; a 'c' entry is popped.
+    color : Any
+        The explicit color argument.
+
+    Returns
+    -------
+    Any
+        The color to use: the explicit one when given (with a notice when
+        'c' is present too, which is then dropped), else 'c', else the
+        unchanged `color`.
+    """
     if "c" not in kwargs:
         return color
     if color is not None:
@@ -512,9 +734,27 @@ def _scatter_color(kwargs: dict[str, Any], color: Any) -> Any:
 def _scatter_z(
     z: np.ndarray | None, x: np.ndarray, is_z_kde: bool
 ) -> tuple[np.ndarray, bool, bool]:
-    """Return (z, has_z, is_z_kde): a missing z becomes ones (color-coding
-    only when a KDE is asked for); a provided z turns the KDE off with a
-    notice."""
+    """Resolve the color-coding values z.
+
+    Parameters
+    ----------
+    z : ndarray or None
+        The color-coding values, or None.
+    x : ndarray
+        The x samples (the length of the placeholder).
+    is_z_kde : bool
+        Whether a KDE color-coding was asked for.
+
+    Returns
+    -------
+    ndarray
+        z, or ones of the length of x when None.
+    bool
+        Whether the points are color-coded (z given or a KDE asked for).
+    bool
+        Whether the KDE color-coding is used (turned off with a notice when
+        z is provided).
+    """
     if z is None:
         return np.ones_like(x), is_z_kde, is_z_kde
     if is_z_kde:
@@ -523,15 +763,44 @@ def _scatter_z(
 
 
 def _in_range_mask(x: np.ndarray, y: np.ndarray, range: list) -> np.ndarray:
-    """Bool mask of the samples whose (x, y) lies inside range = [[x_min,
-    x_max], [y_min, y_max]]."""
+    """Return the mask of the samples whose (x, y) lies inside range.
+
+    Parameters
+    ----------
+    x : ndarray
+        The x samples.
+    y : ndarray
+        The y samples.
+    range : list
+        [[x_min, x_max], [y_min, y_max]], bounds included.
+
+    Returns
+    -------
+    ndarray
+        The boolean mask of the samples.
+    """
     return (x >= range[0][0]) & (x <= range[0][1]) & (y >= range[1][0]) & (y <= range[1][1])
 
 
 def _mask_samples(values: list, mask: np.ndarray) -> list[Any]:
-    """Apply a sample mask to every array of values (None kept): 1D arrays
-    along their axis, (2, N) error arrays along their columns (the plain
-    `arr[:, mask]` would not accept a 1D array)."""
+    """Apply a sample mask to every array of values.
+
+    1-D arrays are masked along their axis, (2, N) error arrays along their
+    columns (the plain `arr[:, mask]` would not accept a 1-D array); None is
+    kept.
+
+    Parameters
+    ----------
+    values : list
+        The arrays to mask.
+    mask : ndarray
+        The boolean sample mask.
+
+    Returns
+    -------
+    list
+        The masked arrays, None kept.
+    """
     return [None if v is None else (v.T[mask].T if v.ndim == 2 else v[mask]) for v in values]
 
 
@@ -567,8 +836,81 @@ def plot_scatter(
     errorbar_kwargs: dict[str, Any] | None = None,
     **kwargs,
 ) -> None:
-    """
-    KDE for z is inspired by the plots of Yunning Zhao (赵韵宁).
+    """Scatter plot of (x, y) with error bars, optional color-coding and a connecting line.
+
+    The points are color-coded by a third variable `z`, or by the Gaussian
+    KDE of the (x, y) samples evaluated at the samples (`is_z_kde`); error
+    bars are drawn per point when `xerr` / `yerr` are given; the points are
+    connected by a line when `linestyle` is given.
+
+    Parameters
+    ----------
+    x : array_like
+        The x samples.
+    y : array_like
+        The y samples.
+    xerr : array_like, optional
+        The x error bar sizes: a 1-D array or an asymmetric (2, N) array
+        (a scalar works without color-coding only). Default is None.
+    yerr : array_like, optional
+        The y error bar sizes, same forms. Default is None.
+    z : array_like, optional
+        The color-coding values (the `c` of the scatter); turns `is_z_kde`
+        off with a notice. Default is None.
+    color : color or None, optional
+        The point color; ignored with a notice when the points are
+        color-coded. None (default) takes the next color of the cycle.
+    with_colorbar : bool, optional
+        Draw a colorbar when the points are color-coded. Default is True.
+    ax : matplotlib.axes.Axes, optional
+        The axes to draw on; the current axes when None.
+    range : array_like or str, optional
+        `[[x_min, x_max], [y_min, y_max]]`; the samples outside are dropped.
+        'auto' takes the percentile range given by `auto_p`, None (default)
+        the data extent.
+    auto_p : array_like, optional
+        The percentiles behind an 'auto' range. Default is None.
+    weights : array_like, optional
+        The per-sample weights of the KDE and of the LOESS smoothing of `z`.
+        Default is None.
+    x_jitter : Jitter or tuple or None, optional
+        The jitter of the x samples (`jitter_data`). Default is None.
+    y_jitter : Jitter or tuple or None, optional
+        The jitter of the y samples. Default is None.
+    label : str or None, optional
+        The legend label of the points. Default is None.
+    is_z_kde : bool, optional
+        Color-code by the Gaussian KDE of the (x, y) samples. Default is
+        False.
+    kde_bw_method : Any, optional
+        The `bw_method` of the Gaussian KDE; None (default) is scipy's
+        default.
+    if_smooth_z : bool, optional
+        LOESS-smooth the color values at the sample positions. Default is
+        False.
+    n_smooth : float, optional
+        The size of the LOESS neighbourhood: a fraction of the samples when
+        below 1, a count otherwise. Default is 0.5.
+    linestyle : str or None, optional
+        Connect the points in their order with a line of this style; None
+        (default) draws no line.
+    line_kwargs : dict, optional
+        Keyword arguments of the connecting line.
+    errorbar_kwargs : dict, optional
+        Keyword arguments of `plot_errorbar`; `fmt` and `linestyle` default
+        to "" (bars only), `cmap`, `norm`, `alpha`, `vmin` and `vmax` to the
+        same-named scatter keyword arguments.
+    **kwargs : dict
+        Keyword arguments of `ax.scatter`; 'c' is accepted as an alias of
+        `color`.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    The KDE color-coding of `z` follows the plots of Yunning Zhao.
     """
 
     # TODO: line ordered
@@ -673,9 +1015,31 @@ class _CornerStyle(NamedTuple):
 
 
 def _corner_samples(xs: Any, labels: Any) -> tuple[np.ndarray, list | None]:
-    """The (K, n_samples) corner-plot samples: a 1-D input is one dimension,
-    a 2-D input carries the samples on axis 0; a DataFrame's columns become
-    the default labels."""
+    """Return the (K, n_samples) corner-plot samples and the labels.
+
+    A 1-D input is one dimension, a 2-D input carries the samples on axis 0;
+    a DataFrame's columns become the default labels.
+
+    Parameters
+    ----------
+    xs : array_like or DataFrame
+        The samples.
+    labels : sequence of str or None
+        The dimension labels; None takes the DataFrame column names, if any.
+
+    Returns
+    -------
+    ndarray
+        The (K, n_samples) float array.
+    list or None
+        The labels.
+
+    Raises
+    ------
+    ValueError
+        For an array that is neither 1- nor 2-D, or has more dimensions than
+        samples.
+    """
     if labels is None:
         with suppress(AttributeError):
             labels = list(xs.columns)
@@ -708,10 +1072,34 @@ def _corner_weights(weights: Any, n_samples: int) -> np.ndarray | None:
 def _corner_range_entry(
     entry: Any, x: np.ndarray, x_good: np.ndarray, weights: np.ndarray | None, i: int
 ) -> list[float]:
-    """One dimension's sorted [min, max]: None is the data extent, 'auto' the
-    1-99 percentiles, a scalar f in (0, 1) the equal-tailed range enclosing f
-    of the (weighted) samples, a pair the range itself. A dimension without
-    dynamic range gets the default +/- 0.5 window and a logged warning."""
+    """Return one dimension's sorted [min, max].
+
+    Parameters
+    ----------
+    entry : Any
+        None: the data extent; 'auto': the 1-99 percentiles; a scalar f in
+        (0, 1): the equal-tailed range enclosing f of the (weighted) samples;
+        a pair: the range itself.
+    x : ndarray
+        The samples of the dimension.
+    x_good : ndarray
+        The mask of the finite samples.
+    weights : ndarray or None
+        The per-sample weights, or None.
+    i : int
+        The dimension index (for the messages).
+
+    Returns
+    -------
+    list of float
+        The sorted [min, max]; a dimension without dynamic range gets the
+        default +/- 0.5 window and a logged warning.
+
+    Raises
+    ------
+    ValueError
+        If the dimension has no finite sample (for a None or 'auto' entry).
+    """
     if entry is None or (isinstance(entry, str) and entry == "auto"):
         if not x_good.any():
             raise ValueError(f"Column {i} has no finite samples")
@@ -733,8 +1121,30 @@ def _corner_range_entry(
 def _corner_range(
     range: Any, xs: np.ndarray, xs_good: np.ndarray, weights: np.ndarray | None
 ) -> list[list[float]]:
-    """The per-dimension ranges of a corner plot from the `range` argument
-    (None, 'auto', or one entry per dimension, see _corner_range_entry)."""
+    """Return the per-dimension ranges of a corner plot.
+
+    Parameters
+    ----------
+    range : None, 'auto' or sequence
+        None or 'auto' for every dimension, or one entry per dimension (see
+        `_corner_range_entry`).
+    xs : ndarray
+        The (K, n_samples) samples.
+    xs_good : ndarray
+        The mask of the finite samples.
+    weights : ndarray or None
+        The per-sample weights, or None.
+
+    Returns
+    -------
+    list of list of float
+        One sorted [min, max] per dimension.
+
+    Raises
+    ------
+    ValueError
+        For a sequence whose length is not the number of dimensions.
+    """
     if range is None or (isinstance(range, str) and range == "auto"):
         entries = [range] * xs.shape[0]
     else:
@@ -747,8 +1157,30 @@ def _corner_range(
 
 
 def _corner_per_dimension(value: Any, K: int, name: str, convert: Callable[[Any], Any]) -> list:
-    """One entry per dimension for `bins` / `hist_bin_factor`: a scalar
-    applies to every dimension, a sequence must have K entries."""
+    """Return one entry per dimension for `bins` / `hist_bin_factor`.
+
+    Parameters
+    ----------
+    value : Any
+        A scalar applies to every dimension (converted); a sequence must
+        have K entries.
+    K : int
+        The number of dimensions.
+    name : str
+        The argument name (for the error message).
+    convert : callable
+        The per-entry conversion (int or float).
+
+    Returns
+    -------
+    list
+        K converted entries.
+
+    Raises
+    ------
+    ValueError
+        For a sequence whose length is not K.
+    """
     try:
         return [convert(value)] * K
     except (TypeError, ValueError):
@@ -769,9 +1201,23 @@ class _CornerLayout(NamedTuple):
 
 
 def _corner_layout(K: int, *, reverse: bool) -> _CornerLayout:
-    """The layout of a (K, K) corner plot: square panels of 2 inches separated
-    by 5 % gaps, with a wide margin on the labelled (bottom-left, or
-    top-right when reversed) side."""
+    """Return the layout of a (K, K) corner plot.
+
+    Square panels of 2 inches separated by 5 % gaps, with a wide margin on
+    the labelled side (bottom-left, or top-right when reversed).
+
+    Parameters
+    ----------
+    K : int
+        The number of dimensions.
+    reverse : bool
+        Whether the grid starts at the upper-right corner.
+
+    Returns
+    -------
+    _CornerLayout
+        The margins (figure fractions) and the figure size (inches).
+    """
     wide, narrow = (0.4, 1.0) if reverse else (1.0, 0.4)
     plotdim = 2.0 * K + 2.0 * (K - 1) * _CORNER_GAP
     dim = wide + plotdim + narrow
@@ -798,9 +1244,43 @@ def _corner_hist_1d(
     smooth1d: float | None,
     kde_smooth1d: bool,
 ) -> np.ndarray:
-    """Draw the 1-D density of one dimension on its diagonal axes (a step
-    histogram, or a KDE or Gaussian-smoothed density as a step curve);
-    returns the density values."""
+    """Draw the 1-D density of one dimension on its diagonal axes.
+
+    A step histogram, or a KDE or Gaussian-smoothed density as a step curve.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The diagonal axes.
+    x : ndarray
+        The samples of the dimension.
+    x_good : ndarray
+        The mask of the finite samples.
+    weights : ndarray or None
+        The per-sample weights, or None.
+    bins : int
+        The number of bins behind the KDE / smoothed curve.
+    n_bins_1d : int
+        The number of bins of the step histogram.
+    rng : list of float
+        The [min, max] range of the dimension.
+    color : str
+        The color of the density.
+    hist_kwargs : dict or None
+        Keyword arguments: `histtype="step"` for the histogram, the line
+        style for the curves.
+    smooth1d : float or None
+        The standard deviation, in bins, of the Gaussian filter; None for
+        none.
+    kde_smooth1d : bool
+        Draw a gaussian_kde curve (at the centers of `bins`) instead of the
+        histogram.
+
+    Returns
+    -------
+    ndarray
+        The density values (per histogram bin, bin center or smoothed bin).
+    """
     x_clean = x[x_good]
     w_clean = None if weights is None else weights[x_good]
     hist_kwargs = set_default_kwargs(hist_kwargs, color=color)
@@ -834,8 +1314,28 @@ def _corner_hist_1d(
 def _corner_title(
     x: np.ndarray, weights: np.ndarray | None, i: int, labels: list | None, title_fmt: str | None
 ) -> str | None:
-    """The diagonal title: the label alone when title_fmt is None, otherwise
-    'label = q50_{-qm}^{+qp}' from the 16 / 50 / 84 % (weighted) quantiles."""
+    """Return the diagonal title of one dimension.
+
+    Parameters
+    ----------
+    x : ndarray
+        The samples of the dimension.
+    weights : ndarray or None
+        The per-sample weights, or None.
+    i : int
+        The dimension index.
+    labels : list or None
+        The dimension labels.
+    title_fmt : str or None
+        The format spec of the numbers; None shows the label alone.
+
+    Returns
+    -------
+    str or None
+        The label alone when title_fmt is None (None without labels);
+        otherwise 'label = q50_{-qm}^{+qp}' from the 16 / 50 / 84 %
+        (weighted) quantiles.
+    """
     if title_fmt is None:
         return None if labels is None else f"{labels[i]}"
     q_16, q_50, q_84 = quantile(x, w=weights, q=[0.16, 0.5, 0.84])
@@ -856,9 +1356,23 @@ def _rotate_tick_labels(ax: matplotlib.axes.Axes, axis: str) -> None:
 def _corner_style_diagonal(
     ax: matplotlib.axes.Axes, i: int, style: _CornerStyle, *, top_ticks: bool
 ) -> None:
-    """Ticks, tick labels and the axis label of one diagonal panel: the last
-    dimension (the top-left panel when reversed) carries the x tick labels
-    and the label."""
+    """Set the ticks, tick labels and the axis label of one diagonal panel.
+
+    The last dimension (the top-left panel when reversed) carries the x tick
+    labels and the label; the others hide them, or put the ticks on top when
+    `top_ticks` is set.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The diagonal axes of dimension i.
+    i : int
+        The dimension index.
+    style : _CornerStyle
+        The per-figure settings.
+    top_ticks : bool
+        Label the top ticks of the upper panels instead of hiding them.
+    """
     ax.set_yticklabels([])
     if style.max_n_ticks == 0:
         ax.xaxis.set_major_locator(NullLocator())
@@ -885,10 +1399,23 @@ def _corner_style_diagonal(
 
 
 def _corner_style_panel(ax: matplotlib.axes.Axes, i: int, j: int, style: _CornerStyle) -> None:
-    """Ticks, tick labels and the axis labels of one off-diagonal panel: the
-    bottom row (the top row when reversed) carries the x labels of its
+    """Set the ticks, tick labels and the axis labels of one off-diagonal panel.
+
+    The bottom row (the top row when reversed) carries the x labels of its
     column, the first column (the last one when reversed) the y labels of
-    its row."""
+    its row.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The panel of dimensions (i, j).
+    i : int
+        The row index (the vertical dimension).
+    j : int
+        The column index (the horizontal dimension).
+    style : _CornerStyle
+        The per-figure settings.
+    """
     if style.max_n_ticks == 0:
         ax.xaxis.set_major_locator(NullLocator())
         ax.yaxis.set_major_locator(NullLocator())
@@ -942,8 +1469,47 @@ def _corner_diagonal(
     top_ticks: bool,
     plot_add_1d: Callable[..., Any] | None,
 ) -> None:
-    """Draw the 1-D panel of dimension i (histogram, truth and quantile
-    lines, title, scaling and ticks)."""
+    """Draw the 1-D panel of one dimension.
+
+    The histogram, the truth and quantile lines, the title, the scaling and
+    the ticks.
+
+    Parameters
+    ----------
+    axes : ndarray
+        The (K, K) grid of axes.
+    i : int
+        The dimension index.
+    xs : ndarray
+        The (K, n_samples) samples.
+    xs_good : ndarray
+        The mask of the finite samples.
+    style : _CornerStyle
+        The per-figure settings.
+    hist_bin_factor : float
+        The factor on the number of bins of the 1-D histogram.
+    smooth1d : float or None
+        The Gaussian smoothing width, in bins; None for none.
+    kde_smooth1d : bool
+        Draw a KDE curve instead of the histogram.
+    hist_kwargs : dict or None
+        Keyword arguments of the 1-D density.
+    show_titles : bool
+        Draw the title (see `_corner_title`).
+    title_fmt : str or None
+        The format spec of the title numbers.
+    title_kwargs : dict
+        Keyword arguments of `set_title` (of `set_xlabel` when reversed).
+    scale_hist : bool
+        Leave room below the histogram for the zero line.
+    quantiles : list of float
+        The quantiles marked with dashed lines (their values are logged).
+    top_ticks : bool
+        Label the top ticks of the upper panels.
+    plot_add_1d : callable or None
+        `plot_add_1d(x, ax, i=i, bins=, weights=, range=)` before the
+        histogram; a numeric return value raises the y-max.
+    """
     ax = axes[style.K - i - 1, style.K - i - 1] if style.reverse else axes[i, i]
     x = xs[i]
     bins_1d = int(max(1, np.round(hist_bin_factor * style.bins[i])))
@@ -1002,8 +1568,28 @@ def _corner_panel(
     plot_add: Callable[..., Any] | None,
     contour_kwargs: dict[str, Any],
 ) -> None:
-    """Draw the 2-D panel of dimensions (i, j): the density plot, the truth
-    markers and the ticks; the upper-triangle panels are blanked."""
+    """Draw the 2-D panel of dimensions (i, j).
+
+    The density plot, the truth markers and the ticks; the upper-triangle
+    panels are blanked.
+
+    Parameters
+    ----------
+    axes : ndarray
+        The (K, K) grid of axes.
+    i : int
+        The row index (the vertical dimension).
+    j : int
+        The column index (the horizontal dimension).
+    xs : ndarray
+        The (K, n_samples) samples.
+    style : _CornerStyle
+        The per-figure settings.
+    plot_add : callable or None
+        `plot_add(x, y, ax=ax, i=i, j=j)` before the density is drawn.
+    contour_kwargs : dict
+        Keyword arguments of plot_contour.
+    """
     ax = axes[style.K - i - 1, style.K - j - 1] if style.reverse else axes[i, j]
     if j > i:
         ax.set_frame_on(False)
@@ -1257,9 +1843,27 @@ def plot_corner(
 
 
 def _pad_density(H: np.ndarray, x_cen: np.ndarray, y_cen: np.ndarray) -> tuple[Any, Any, Any]:
-    """Extend a bin-center density field by two rows and columns on every
-    side (the edge values repeated, the centers extrapolated), so the
-    contours drawn from it close inside the axes."""
+    """Extend a bin-center density field by two rows and columns on every side.
+
+    The edge values are repeated and the centers extrapolated, so the
+    contours drawn from it close inside the axes.
+
+    Parameters
+    ----------
+    H : ndarray
+        The density at the bin centers.
+    x_cen : ndarray
+        The bin centers along x.
+    y_cen : ndarray
+        The bin centers along y.
+
+    Returns
+    -------
+    tuple
+        (H2, x2, y2): the padded density, the edge values repeated in the
+        first ring and the field minimum in the outer one, and the
+        extrapolated centers.
+    """
     H2 = H.min() + np.zeros((H.shape[0] + 4, H.shape[1] + 4))
     H2[2:-2, 2:-2] = H
     H2[2:-2, 1] = H[:, 0]
@@ -1290,10 +1894,26 @@ def _pad_density(H: np.ndarray, x_cen: np.ndarray, y_cen: np.ndarray) -> tuple[A
 def _contour_colormaps(
     color: str | tuple, fractions: np.ndarray
 ) -> tuple[LinearSegmentedColormap, LinearSegmentedColormap, list[list[float]]]:
-    """The three colormaps of a density plot: `density_cmap` fades from
-    `color` to transparent (overlays the points where the density is high),
-    `white_cmap` hides the points of the densest region, and the list of
-    rgba values with a level-dependent alpha shades the filled contours."""
+    """Build the three colormaps of a density plot.
+
+    Parameters
+    ----------
+    color : str or tuple
+        The base color.
+    fractions : ndarray
+        The mass fractions of the contour levels.
+
+    Returns
+    -------
+    LinearSegmentedColormap
+        `density_cmap`: fades from `color` to transparent (overlays the
+        points where the density is high).
+    LinearSegmentedColormap
+        `white_cmap`: hides the points of the densest region.
+    list of list of float
+        The rgba values with a level-dependent alpha, shading the filled
+        contours (the base color appended).
+    """
     density_cmap = LinearSegmentedColormap.from_list("density_cmap", [color, (1, 1, 1, 0)])
     white_cmap = LinearSegmentedColormap.from_list("white_cmap", [(1, 1, 1), (1, 1, 1)], N=2)
     rgba_color = list(colorConverter.to_rgba(color))
@@ -1307,8 +1927,31 @@ def _contour_colormaps(
 def _clean_contour_samples(
     x: np.ndarray, y: np.ndarray, weights: np.ndarray | None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-    """The (x, y, weights) samples without a non-finite value or weight;
-    a weights length mismatch or an empty result raises ValueError."""
+    """Drop the samples with a non-finite value or weight.
+
+    Parameters
+    ----------
+    x : array_like
+        The x samples.
+    y : array_like
+        The y samples.
+    weights : array_like or None
+        The per-sample weights, or None.
+
+    Returns
+    -------
+    ndarray
+        The finite x samples.
+    ndarray
+        The finite y samples.
+    ndarray or None
+        The matching weights.
+
+    Raises
+    ------
+    ValueError
+        For a weights length mismatch, or when no finite sample is left.
+    """
     x = np.asarray(x)
     y = np.asarray(y)
     if weights is not None:
@@ -1340,9 +1983,43 @@ def _plot_density_field(
     contourf_kwargs: dict[str, Any] | None,
     pcolor_kwargs: dict[str, Any] | None,
 ) -> None:
-    """Draw the white base fill, then the filled contours or the density
-    colormap (they exclude each other), then the contour lines (helper of
-    plot_contour)."""
+    """Draw the density layers of plot_contour.
+
+    The white base fill, then the filled contours or the density colormap
+    (they exclude each other), then the contour lines.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    H : ndarray
+        The density at the bin centers (unpadded).
+    padded : tuple
+        (H2, X2, Y2) from `_pad_density`.
+    levels : ndarray
+        The contour levels.
+    x_edges : ndarray
+        The bin edges along x (of the pcolor mesh).
+    y_edges : ndarray
+        The bin edges along y.
+    colormaps : tuple
+        The three colormaps from `_contour_colormaps`.
+    plot_density : bool
+        Draw the density colormap (when the contours are not filled).
+    plot_contours : bool
+        Draw the contour lines and the filled contours.
+    no_fill_contours : bool
+        Skip the white base fill.
+    fill_contours : bool
+        Fill the contours (then no density colormap).
+    contour_kwargs : dict or None
+        Keyword arguments of `ax.contour`.
+    contourf_kwargs : dict or None
+        Keyword arguments of the filled `ax.contourf`; `colors` defaults to
+        the shaded contour colormap.
+    pcolor_kwargs : dict or None
+        Keyword arguments of `ax.pcolor`.
+    """
     H2, X2, Y2 = padded
     density_cmap, white_cmap, contour_cmap = colormaps
     if not no_fill_contours:
@@ -1449,8 +2126,8 @@ def plot_contour(
     Raises
     ------
     ValueError
-        If `kde_smooth` and `smooth` are combined, or no finite samples
-        remain.
+        If `kde_smooth` and `smooth` are combined, the weights do not match
+        the samples, or no finite samples remain.
     """
     if ax is None:
         ax = plt.gca()
@@ -1524,8 +2201,13 @@ def plot_heatmap(
 
     Parameters
     ----------
-    x, y, z : array_like
-        Sample coordinates and values; non-finite samples are excluded.
+    x : array_like
+        The x coordinates of the samples.
+    y : array_like
+        The y coordinates of the samples.
+    z : array_like
+        The values averaged in each bin.
+        Non-finite samples (NaN/inf in x, y or z) are excluded.
     weights : array_like, optional
         Unused at present.
     ax : matplotlib.axes.Axes, optional
@@ -1622,8 +2304,37 @@ def _sample_error(
     weights: np.ndarray | None,
     center: tuple[Any, Any],
 ) -> tuple[Any, Any]:
-    """The (x, y) error bars of the sample: the weighted std, the std of the
-    mean, or the distances from the center to the weighted quantiles."""
+    """Return the (x, y) error bars of the sample.
+
+    Parameters
+    ----------
+    weighted_stats : DescrStatsW
+        The statsmodels weighted statistics of the (x, y) sample.
+    x : ndarray
+        The x samples (for the quantile error bars).
+    y : ndarray
+        The y samples.
+    error_type : str
+        'std', 'std_mean' or 'quantile'.
+    quantiles : list of float or None
+        The quantiles of the 'quantile' error bars; [0.16, 0.84] when None.
+    weights : ndarray or None
+        The per-sample weights of the weighted quantiles.
+    center : tuple
+        The (x, y) center; the error bars are its distances to the
+        quantiles.
+
+    Returns
+    -------
+    tuple
+        (x_err, y_err): the weighted std, the std of the mean, or the
+        distances from the center to the weighted quantiles.
+
+    Raises
+    ------
+    ValueError
+        If error_type is none of the three.
+    """
     if error_type == "std":
         return weighted_stats.std[0], weighted_stats.std[1]
     if error_type == "std_mean":
@@ -1649,29 +2360,33 @@ def plot_sample_to_point(
     quantiles: list[float] | None = None,
     errorbar_kwargs: dict[str, Any] | None = None,
 ) -> None:
-    """
-    The function to summarize a sample to a point and then plot it
+    """Summarize a sample as one point with error bars, and plot it.
 
     Parameters
     ----------
-    x : array-like
-        The x-coordinates of the sample.
-    y : array-like
-        The y-coordinates of the sample.
+    x : array_like
+        The x coordinates of the sample.
+    y : array_like
+        The y coordinates of the sample.
     ax : matplotlib.axes.Axes, optional
-        The axes on which to plot the summarized point. If not provided, the current axes will be used.
-    weights : array-like, optional
-        An array of weights associated with each data point. If not provided, all data points are assumed to have equal weight.
+        The axes on which to plot the summarized point; the current axes
+        when None.
+    weights : array_like, optional
+        The weights of the data points; all equal when None (default).
     ddof : int, optional
-        The delta degrees of freedom used in the calculation of standard deviation. Default is 0.
+        The delta degrees of freedom used in the calculation of the standard
+        deviation. Default is 0.
     center_type : str, optional
-        The method used to calculate the center point. Can be either 'mean' or 'median'. Default is 'mean'.
+        The method used to calculate the center point, 'mean' or 'median'.
+        Default is 'mean'.
     error_type : str, optional
-        The method used to calculate the error bars. Can be 'std', 'std_mean', or 'quantile'. Default is 'std'.
-    quantiles : array-like, optional
-        The quantiles used to calculate the error bars when error_type is 'quantile'. Default is None, which uses [0.16, 0.84].
+        The method used to calculate the error bars, 'std', 'std_mean' or
+        'quantile'. Default is 'std'.
+    quantiles : array_like, optional
+        The quantiles used to calculate the error bars when error_type is
+        'quantile'. Default is None, which uses [0.16, 0.84].
     errorbar_kwargs : dict, optional
-        Additional keyword arguments to be passed to the errorbar function.
+        Additional keyword arguments passed to `ax.errorbar`.
 
     Raises
     ------
@@ -1705,10 +2420,27 @@ def plot_sample_to_point(
 def _resolve_norm(
     norm: Any, c: np.ndarray, vmin: float | None, vmax: float | None
 ) -> matplotlib.colors.Normalize:
-    """Normalization mapping c to [0, 1]: None gives a linear Normalize
-    over [vmin, vmax] (default: the c extrema), a str names a matplotlib
-    scale and gives the matching Normalize over [vmin, vmax] (built the way
-    ScalarMappable builds it), anything else is taken as the Normalize object."""
+    """Return the normalization mapping c to [0, 1].
+
+    Parameters
+    ----------
+    norm : matplotlib.colors.Normalize or str or None
+        None gives a linear Normalize over [vmin, vmax]; a str names a
+        matplotlib scale and gives the matching Normalize over [vmin, vmax]
+        (built the way ScalarMappable builds it); anything else is taken as
+        the Normalize object.
+    c : ndarray
+        The color-coding values (the default range).
+    vmin : float or None
+        The lower bound of the range; c.min() when None.
+    vmax : float or None
+        The upper bound of the range; c.max() when None.
+
+    Returns
+    -------
+    matplotlib.colors.Normalize
+        The normalization.
+    """
     vmin = c.min() if vmin is None else vmin
     vmax = c.max() if vmax is None else vmax
     if norm is None:
@@ -1724,8 +2456,14 @@ def _resolve_norm(
 
 
 def _pop_overridden_color(kwargs: dict[str, Any]) -> None:
-    """Drop a 'color' entry from kwargs (with a notice when it was set): the
-    c-based color coding wins."""
+    """Drop a 'color' entry from kwargs: the c-based color coding wins.
+
+    Parameters
+    ----------
+    kwargs : dict
+        The keyword arguments of `ax.errorbar`; a set 'color' entry is
+        dropped with a notice.
+    """
     if "color" in kwargs:
         if kwargs["color"] is not None:
             print(
@@ -1735,9 +2473,28 @@ def _pop_overridden_color(kwargs: dict[str, Any]) -> None:
 
 
 def _per_point_err(err: Any, n: int) -> list[Any]:
-    """Per-point error bars for one ax.errorbar call per point: an asymmetric
-    (2, N) array (matplotlib's convention) becomes a (2, 1) array per point,
-    a 1D array its scalar entry, None a per-point None."""
+    """Split the error bars for one ax.errorbar call per point.
+
+    An asymmetric (2, N) array (matplotlib's convention) becomes a (2, 1)
+    array per point, a 1-D array its scalar entry, None a per-point None.
+
+    Parameters
+    ----------
+    err : ndarray or None
+        The error bars of all the points.
+    n : int
+        The number of points.
+
+    Returns
+    -------
+    list
+        One entry per point.
+
+    Raises
+    ------
+    ValueError
+        For a 2-D array whose first axis is not of length 2.
+    """
     if err is None:
         return [None] * n
     err = np.asarray(err)
@@ -1760,9 +2517,28 @@ def _errorbar_colored(
     colors: np.ndarray,
     kwargs: dict[str, Any],
 ) -> None:
-    """One ax.errorbar call per point in its own color; a missing xerr or
-    yerr becomes a per-point None, an asymmetric (2, N) array per-point
-    [lower, upper] bars."""
+    """Draw one ax.errorbar call per point in its own color.
+
+    A missing xerr or yerr becomes a per-point None, an asymmetric (2, N)
+    array per-point [lower, upper] bars.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The axes drawn on.
+    x : ndarray
+        The x coordinates of the points.
+    y : ndarray
+        The y coordinates of the points.
+    xerr : ndarray or None
+        The x error bars, split by `_per_point_err`.
+    yerr : ndarray or None
+        The y error bars, split by `_per_point_err`.
+    colors : ndarray
+        One color per point.
+    kwargs : dict
+        Keyword arguments of `ax.errorbar`.
+    """
     xerr_each = _per_point_err(xerr, len(x))
     yerr_each = _per_point_err(yerr, len(y))
     for i in range(len(x)):  # pylint: disable-next=consider-using-enumerate
@@ -1787,26 +2563,31 @@ def plot_errorbar(
     matplotlib.container.ErrorbarContainer
     | tuple[matplotlib.axes.Axes, matplotlib.cm.ScalarMappable]
 ):
-    """
-    Plot error bars with color coding based on a third variable 'c'.
+    """Plot error bars with color coding based on a third variable 'c'.
 
     Parameters
     ----------
-    x : array-like
-        The x-coordinates.
-    y : array-like
-        The y-coordinates.
-    xerr, yerr : array-like or list, optional
-        The error bar sizes; with color coding each entry is applied to the
-        matching point. Default is None (no error bars).
-    c : array-like, optional
+    x : array_like
+        The x coordinates.
+    y : array_like
+        The y coordinates.
+    xerr : array_like or list, optional
+        The x error bar sizes; with color coding each entry is applied to
+        the matching point. Default is None (no x error bars).
+    yerr : array_like or list, optional
+        The y error bar sizes, same convention. Default is None (no y error
+        bars).
+    c : array_like, optional
         The values used to color the error bars. If None, the error bars are
         drawn in a single `ax.errorbar` call without color coding.
     ax : matplotlib.axes.Axes, optional
         The axes to plot on. If None, uses the current axes.
-    vmin, vmax : float, optional
-        The data range the color mapping covers; default to `c.min()` and
-        `c.max()`.
+    vmin : float, optional
+        The lower bound of the data range the color mapping covers; `c.min()`
+        when None.
+    vmax : float, optional
+        The upper bound of the data range the color mapping covers; `c.max()`
+        when None.
     cmap : str or Colormap, optional
         The colormap used to map the 'c' values to colors; default is
         `plt.rcParams['image.cmap']`.
@@ -1860,8 +2641,7 @@ def plot_volcano(
     ax: matplotlib.axes.Axes | None = None,
     **kwargs,
 ) -> matplotlib.axes.Axes:
-    """
-    Plot a volcano plot of the correlation between each x and y.
+    """Plot a volcano plot of the correlation between each x and y.
 
     For every array in `x_lst`, the correlation with `y` is computed by
     `get_correlation_coefficients` with the chosen `method`; the statistic
@@ -1884,7 +2664,7 @@ def plot_volcano(
 
     Returns
     -------
-    ax : matplotlib.axes.Axes
+    matplotlib.axes.Axes
         The axes the volcano plot was drawn on.
     """
     if ax is None:

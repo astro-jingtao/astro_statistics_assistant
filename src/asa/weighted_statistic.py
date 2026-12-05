@@ -24,14 +24,23 @@ from asa.utils import broadcast_arrays, flag_bad
 
 
 def xw_asarray_wrapper(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Decorator for weighted-statistic functions: converts the x and w
-    arguments to ndarrays with np.asarray (leaving w as None when not given)
-    before calling func."""
+    """Decorator of the weighted-statistic functions: call func on asarray-converted x and w.
+
+    Parameters
+    ----------
+    func : callable
+        The decorated function; it takes x positionally and w by keyword.
+
+    Returns
+    -------
+    callable
+        The wrapper ``(x, **kwargs)``: x and a given w are converted with
+        np.asarray (w stays None when not given) before func is called.
+    """
 
     @wraps(func)
     def wrapper(x: np.ndarray, **kwargs: Any) -> Any:
-        """Call the decorated function on asarray-converted x and w (w is
-        keyword-only, like every optional parameter)."""
+        """Call func on the asarray-converted x and w (w stays keyword-only)."""
         if kwargs.get("w") is not None:
             kwargs["w"] = np.asarray(kwargs["w"])
         return func(np.asarray(x), **kwargs)
@@ -40,8 +49,25 @@ def xw_asarray_wrapper(func: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _broadcast_weights(x: np.ndarray, w: np.ndarray | None) -> np.ndarray | None:
-    """Weights broadcast to the full shape of x (None stays None); negative
-    weights are rejected."""
+    """Broadcast the weights to the full shape of x.
+
+    Parameters
+    ----------
+    x : array_like
+        The samples.
+    w : array_like or None
+        The per-sample weights; None stays None.
+
+    Returns
+    -------
+    ndarray or None
+        The weights with the shape of x (None when w is None).
+
+    Raises
+    ------
+    ValueError
+        If a weight is negative.
+    """
     if w is None:
         return None
     if np.any(w < 0):
@@ -50,16 +76,44 @@ def _broadcast_weights(x: np.ndarray, w: np.ndarray | None) -> np.ndarray | None
 
 
 def _n_effective(x: np.ndarray, w: np.ndarray | None, axis: int | None) -> Any:
-    """Effective sample size along axis: the number of samples without
-    weights, (sum w)**2 / sum(w**2) with (full-shape) weights."""
+    """Effective sample size along axis.
+
+    Parameters
+    ----------
+    x : ndarray
+        The samples (their count is used without weights).
+    w : ndarray or None
+        The full-shape weights, or None.
+    axis : int or None
+        The reduced axis; None for the whole array.
+
+    Returns
+    -------
+    int or ndarray
+        The number of samples without weights, (sum w)**2 / sum(w**2) with
+        weights.
+    """
     if w is None:
         return x.size if axis is None else x.shape[axis]
     return get_effect_sample_size(w, axis=axis)
 
 
 def _dof_guarded(values: Any, dof: Any) -> Any:
-    """values where the degrees of freedom dof are positive, NaN elsewhere
-    (without RuntimeWarnings from the invalid entries)."""
+    """Keep the values whose degrees of freedom are positive, NaN elsewhere.
+
+    Parameters
+    ----------
+    values : array_like
+        The estimates to guard.
+    dof : array_like
+        The degrees of freedom of each estimate, broadcast against values.
+
+    Returns
+    -------
+    ndarray
+        `values` with NaN in place of every entry whose dof is not positive
+        (the selection raises no RuntimeWarning on the invalid entries).
+    """
     values, dof = np.broadcast_arrays(values, dof)
     return np.where(dof > 0, values, np.nan)
 
@@ -84,9 +138,26 @@ def _quantile_1d(x: np.ndarray, w: np.ndarray | None, q: np.ndarray) -> np.ndarr
 def _iter_slices(
     x: np.ndarray, w: np.ndarray | None, axis: int | None
 ) -> tuple[np.ndarray, np.ndarray | None, tuple]:
-    """Re-arrange x and w (same shape) for a reduction along axis: (n_slices,
-    n_samples) views of both, plus the shape of one slice; axis=None makes
-    the whole array one slice."""
+    """Re-arrange x and w for a reduction along axis.
+
+    Parameters
+    ----------
+    x : ndarray
+        The samples.
+    w : ndarray or None
+        The weights, same shape as x (or None).
+    axis : int or None
+        The reduced axis; None makes the whole array one slice.
+
+    Returns
+    -------
+    ndarray
+        (n_slices, n_samples) view of x.
+    ndarray or None
+        The same view of w.
+    tuple
+        The shape of one slice (empty for axis=None).
+    """
     if axis is None:
         return x.reshape(1, -1), None if w is None else w.reshape(1, -1), ()
     x = np.moveaxis(x, axis, 0)
@@ -301,10 +372,33 @@ def std_mean(
 
 
 def _rule_of_thumb_bandwidth(x: np.ndarray, w: np.ndarray | None, rule: str) -> float:
-    """Scale-aware rule-of-thumb KDE bandwidth of one clean 1-D sample:
-    Silverman's 0.9 min(std, IQR/1.34) N_eff^(-1/5) or Scott's std
-    N_eff^(-1/5), from the (weighted) std and quantiles of the sample
-    (sklearn's own 'scott' / 'silverman' ignore the scale of the data)."""
+    """Scale-aware rule-of-thumb KDE bandwidth of one clean 1-D sample.
+
+    Parameters
+    ----------
+    x : ndarray
+        The (finite) samples of the slice.
+    w : ndarray or None
+        The weights of the samples, or None.
+    rule : str
+        'silverman': 0.9 min(std, IQR/1.34) N_eff^(-1/5); 'scott': std
+        N_eff^(-1/5), from the (weighted) std and quantiles of the sample.
+
+    Returns
+    -------
+    float
+        The bandwidth.
+
+    Raises
+    ------
+    ValueError
+        If rule is neither 'silverman' nor 'scott'.
+
+    Notes
+    -----
+    sklearn's own 'scott' / 'silverman' rules ignore the scale of the data,
+    these do not.
+    """
     factor = float(_n_effective(x, w, None)) ** -0.2
     s = float(std(x, w=w))
     if rule == "scott":
@@ -316,9 +410,28 @@ def _rule_of_thumb_bandwidth(x: np.ndarray, w: np.ndarray | None, rule: str) -> 
 
 
 def _std_median_1d(x: np.ndarray, w: np.ndarray | None, kde_kwargs: dict[str, Any]) -> float:
-    """Standard error of the (weighted) median of one clean 1-D slice from a
-    kernel density fit of x: 1 / (2 f(m) sqrt(N_eff)), with f the fitted
-    PDF at the median m."""
+    """Standard error of the (weighted) median of one clean 1-D slice.
+
+    From a kernel density fit of x: 1 / (2 f(m) sqrt(N_eff)), with f the
+    fitted PDF at the median m.
+
+    Parameters
+    ----------
+    x : ndarray
+        The (finite) samples of the slice.
+    w : ndarray or None
+        The weights of the samples, or None.
+    kde_kwargs : dict
+        Keyword arguments of sklearn.neighbors.KernelDensity; a string
+        `bandwidth` ('silverman' / 'scott') is replaced by the rule-of-thumb
+        bandwidth of the slice.
+
+    Returns
+    -------
+    float
+        The standard error; NaN for an empty slice, a zero bandwidth, an
+        undefined median or a non-positive density at the median.
+    """
     if x.size == 0:
         return np.nan
     bandwidth = kde_kwargs["bandwidth"]
@@ -380,7 +493,8 @@ def std_median(
     Raises
     ------
     ValueError
-        If a weight is negative.
+        If a weight is negative, or `bandwidth` is a string other than
+        'silverman' / 'scott'.
     """
     kde_kwargs.setdefault("bandwidth", "silverman")
     w = _broadcast_weights(x, w)
