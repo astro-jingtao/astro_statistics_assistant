@@ -84,8 +84,8 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   the estimate is about 6 % above the Monte-Carlo standard error.
 - `plot_contour` is built on `asa.binning_methods.density_2d` /
   `contour_levels` and loses its `quiet` parameter: the "too few points
-  to create valid contours" notice is a logged warning (logger
-  `asa.plot_methods.plot_methods`).
+  to create valid contours" notice is a logged warning (emitted by
+  `contour_levels`, logger `asa.binning_methods`).
 - `plot_corner` is the package's own corner plot with the same options
   (weights, truths, quantile lines, titles, `range`, per-dimension
   `bins`, smoothing, `reverse`, ticks, overplot through `fig=`, the
@@ -148,6 +148,20 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   `asa.utils.prepare_data`) or `loess_2d_map` (it lives in
   `asa.loess2d`); the import-time constant `COLOR_CYCLE` is replaced by
   `get_color_cycle()`, which follows a later `plt.style.use(...)`.
+
+### Fixed
+
+- `plot_corner(labels=...)` with a length different from the number of
+  dimensions raises `ValueError` ("Dimension mismatch"); a shorter list
+  used to fail with an `IndexError` in the styling code and a longer one
+  was truncated silently.
+- `contour_levels` (hence `plot_contour` and `plot_corner`) on a density
+  with a single occupied bin, or whose coincident thresholds sit at the
+  maximum, returns an even ladder inside the field instead of failing
+  (`plot_contour` with four samples used to raise "Input array must be
+  sorted"); the spread of coincident thresholds stays below the maximum
+  of the field. A uniform field raises `ValueError` ("no density
+  contrast").
 
 ## 2026-12-03
 

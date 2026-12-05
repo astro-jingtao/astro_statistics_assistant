@@ -1680,7 +1680,8 @@ def plot_corner(
         A matplotlib style color for all histograms. Default is 'k'.
     hist_bin_factor : float or sequence of float, optional
         A factor (one for all dimensions, or one per dimension) on the
-        number of bins of the 1-D histograms. Default is 1.
+        number of bins of the 1-D step histograms; the `kde_smooth1d` and
+        `smooth1d` curves are always built on `bins`. Default is 1.
     kde_smooth : bool, optional
         Estimate each 2-D panel density with a gaussian_kde on the bin grid
         instead of the histogram. Default is False.
@@ -1754,16 +1755,18 @@ def plot_corner(
     ------
     ValueError
         For a samples array that is neither 1- nor 2-D or has more
-        dimensions than samples, mismatched weights, a `range`, `bins` or
-        `hist_bin_factor` of the wrong length, a dimension without finite
-        samples, a provided figure with the wrong number of axes, or
-        `kde_smooth1d` combined with `smooth1d`.
+        dimensions than samples, mismatched weights, a `range`, `bins`,
+        `hist_bin_factor` or `labels` of the wrong length, a dimension
+        without finite samples, a provided figure with the wrong number of
+        axes, or `kde_smooth1d` combined with `smooth1d`.
     """
     if kde_smooth1d and smooth1d is not None:
         raise ValueError("kde_smooth1d and smooth1d cannot be set at the same time")
 
     xs, labels = _corner_samples(xs, labels)
     K = xs.shape[0]
+    if labels is not None and len(labels) != K:
+        raise ValueError(f"Dimension mismatch: {K} dimensions but {len(labels)} labels")
     weights = _corner_weights(weights, xs.shape[1])
     xs_good = ~flag_bad(xs)
     style = _CornerStyle(

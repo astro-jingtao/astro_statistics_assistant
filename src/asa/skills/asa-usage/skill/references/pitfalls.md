@@ -23,10 +23,10 @@ range: a warning is logged (logger `asa.plot_methods.plot_methods`)
 and the dimension gets the default range of +/- 0.5 around its value —
 check the logs when a row of panels collapses to a line. Quantile
 marker values are logged at INFO; nothing is printed (`quiet` /
-`verbose` are gone, `extents` is `range`). The messages of the 2-D
-panels come from `plot_contour` ("too few points to create valid
-contours" at WARNING; no samples inside a panel's range raises
-`ValueError`).
+`verbose` are gone, `extents` is `range`). The 2-D panels come from
+`plot_contour`: "too few points to create valid contours" is logged at
+WARNING by `contour_levels` (logger `asa.binning_methods`), and no
+samples inside a panel's range raises `ValueError`.
 
 ## LOESS periodic mode requires coordinates in `[0, boxsize)`
 

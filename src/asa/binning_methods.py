@@ -318,12 +318,14 @@ def contour_mass_fractions(levels: int | np.ndarray | Sequence[float]) -> np.nda
 def contour_levels(H: np.ndarray, *, levels: int | np.ndarray | Sequence[float] = 5) -> np.ndarray:
     """Density values whose contours enclose the given mass fractions of H.
 
-    Each threshold is the density-weighted quantile of H at
-    `1 - fraction` (asa.weighted_statistic.quantile with the density as
-    weights), so the contour at that value encloses about that fraction of
-    the total mass. The thresholds are sorted and made strictly increasing:
-    equal thresholds (too few distinct density values) are spread by
-    asa.utils.deduplicate and logged.
+    Each threshold is the density-weighted quantile of the occupied bins of
+    H at `1 - fraction` (asa.weighted_statistic.quantile with the density
+    as weights), so the contour at that value encloses about that fraction
+    of the total mass. The thresholds are sorted and made strictly
+    increasing: equal thresholds (too few distinct density values) are
+    spread inside the field by asa.utils.deduplicate and logged; when they
+    sit at the maximum of H (down to a single occupied bin), an even ladder
+    between the minimum and the maximum of H is returned instead.
 
     Parameters
     ----------
@@ -342,17 +344,27 @@ def contour_levels(H: np.ndarray, *, levels: int | np.ndarray | Sequence[float] 
     Raises
     ------
     ValueError
-        If H carries no mass (all zero or non-finite).
+        If H carries no mass (all zero or non-finite) or has no density
+        contrast (a uniform field).
     """
     H = np.asarray(H, dtype=float)
     density_weights = np.maximum(H.ravel(), 0.0)
     if not np.isfinite(H).all() or density_weights.sum() <= 0:
         raise ValueError("H has no mass: the contour levels are undefined")
     fractions = contour_mass_fractions(levels)
-    values = np.sort(w.quantile(H.ravel(), w=density_weights, q=1 - fractions))
-    if np.any(np.diff(values) == 0):
-        logger.warning("Too few points to create valid contours")
-    return deduplicate(values, max_dx=H.max() - H.min())
+    # the empty bins carry no weight: they would leave the weighted quantile undefined
+    occupied = density_weights > 0
+    values = np.sort(
+        w.quantile(H.ravel()[occupied], w=density_weights[occupied], q=1 - fractions, N_min=1)
+    )
+    if not np.any(np.diff(values) == 0):
+        return values
+    logger.warning("Too few points to create valid contours")
+    if values[-1] >= H.max():
+        if H.max() <= H.min():
+            raise ValueError("H has no density contrast: the contour levels are undefined")
+        return np.linspace(H.min(), H.max(), values.size + 2)[1:-1]
+    return deduplicate(values, max_dx=(H.max() - values.min()) / values.size)
 
 
 def _as_statistic_list(statistic: str | list[str] | None, default: list[str]) -> list[str]:

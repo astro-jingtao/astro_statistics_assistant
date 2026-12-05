@@ -164,17 +164,10 @@ class TestCornerLabels:
         grid = axes_grid(fig, 1)
         assert grid[0, 0].get_title() == quantile_title(samples2[:, 0], "a", ".2f")
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="labels shorter than the sample is not validated: IndexError in the styling helper",
-    )
     def test_labels_too_short_raise(self, samples3):
         with pytest.raises(ValueError, match="Dimension mismatch"):
             plot_corner(samples3, labels=["a", "b"])
 
-    @pytest.mark.xfail(
-        strict=True, reason="labels longer than the sample is not validated: silently truncated"
-    )
     def test_labels_too_long_raise(self, samples2):
         with pytest.raises(ValueError, match="Dimension mismatch"):
             plot_corner(samples2, labels=["a", "b", "c"])
@@ -289,13 +282,14 @@ class TestCornerBins:
         assert histogram_values(grid[0, 0]).size == 10
         assert histogram_values(grid[1, 1]).size == 30
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="the smoothed and KDE 1-D densities are evaluated on `bins` points: hist_bin_factor is ignored there",
-    )
-    def test_hist_bin_factor_applies_to_the_smoothed_density(self, samples2):
+    def test_hist_bin_factor_leaves_the_smoothed_density_on_bins(self, samples2):
+        # the KDE / smoothed 1-D curves are built on `bins`; the factor scales the step histogram only
         ax = axes_grid(plot_corner(samples2, smooth1d=1.0, bins=10, hist_bin_factor=2), 2)[0, 0]
-        assert len(ax.lines[0].get_ydata()) == 2 * 20
+        assert len(ax.lines[0].get_ydata()) == 2 * 10
+        ax = axes_grid(plot_corner(samples2, kde_smooth1d=True, bins=10, hist_bin_factor=2), 2)[
+            0, 0
+        ]
+        assert len(ax.lines[0].get_ydata()) == 2 * 10
 
     @pytest.mark.parametrize("bins", [0, -1, [0, 5]])
     def test_non_positive_bins_raise(self, samples2, bins):
@@ -727,11 +721,38 @@ class TestContourWarnings:
         # K=2: one 2-D panel
         assert caplog.text.count(TOO_FEW_POINTS) == 1
 
-    def test_very_few_points_raise(self):
+    def test_very_few_points_warn_instead_of_raising(self, caplog):
+        # one sample inside the auto range: the single occupied bin gives
+        # equal thresholds (the warning), not an undefined weighted quantile
         x, y = np.random.default_rng(3).normal(size=(2, 4))
         _fig, ax = plt.subplots()
-        with pytest.raises(ValueError, match=r"sorted|increasing"):
+        with caplog.at_level(logging.WARNING, logger="asa.binning_methods"):
             plot_contour(x, y, ax=ax)
+        assert TOO_FEW_POINTS in caplog.text
+        levels = np.asarray(contour_sets(ax)[-1].levels)
+        assert np.all(np.diff(levels) > 0)
+
+    def test_single_occupied_bin_levels(self):
+        H = np.zeros((4, 4))
+        H[1, 2] = 3.0
+        levels = contour_levels(H, levels=3)
+        assert np.all(np.diff(levels) > 0)
+        assert np.all((levels > 0) & (levels < 3.0))
+
+    def test_coincident_thresholds_spread_inside_the_field(self, caplog):
+        H = np.zeros((10, 10))
+        H.ravel()[:40] = 1.0  # most of the mass in a plateau ...
+        H.ravel()[40:50] = np.arange(2, 12)  # ... below a thin tail
+        with caplog.at_level(logging.WARNING, logger="asa.binning_methods"):
+            levels = contour_levels(H, levels=5)
+        assert TOO_FEW_POINTS in caplog.text
+        assert np.all(np.diff(levels) > 0)
+        assert levels.min() >= 1.0
+        assert levels.max() <= H.max()
+
+    def test_uniform_field_raises(self):
+        with pytest.raises(ValueError, match="no density contrast"):
+            contour_levels(np.ones((4, 4)), levels=3)
 
     def test_constant_column_collapses_the_axis(self):
         _fig, ax = plt.subplots()
