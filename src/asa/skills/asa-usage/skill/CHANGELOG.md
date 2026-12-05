@@ -99,6 +99,20 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
 - `find_contour_outliers(x, y, level, *, return_checker=True, **kwargs)`
   takes `return_checker` by keyword and logs its messages instead of
   printing.
+- `plot_confusion_matrix(y_true, y_pred, *, labels=None,
+  display_labels=None, normalize=None, ...)` is a general
+  confusion-matrix heatmap: rows are `y_true` and columns `y_pred` (were
+  `y_A` / `y_B`); `normalize` is 'true' (recall), 'pred' (precision),
+  'all' (joint) or None (the raw counts, the new default); `labels` is
+  the class label set and order (sklearn's meaning: a class that never
+  occurs keeps a zero row and column), `display_labels` names the
+  classes on the ticks (what the old `labels` did); the conditionals
+  P(true | pred) / P(pred | true) and the class frequencies are off by
+  default (`show_conditionals`, `show_marginals`), the lift is
+  `show_lift`; `cmap` takes a Colormap, `vmin` / `vmax` / `colorbar`
+  control the color, `xlabel` / `ylabel` / `title` the texts; `figsize`
+  is gone (the figure is the caller's, see `get_subplots`). Example:
+  `example/plot/confusion_matrix_plot.ipynb`.
 
 ### Added
 

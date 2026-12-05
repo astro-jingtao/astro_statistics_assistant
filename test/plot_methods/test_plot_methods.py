@@ -923,8 +923,14 @@ class TestPlotConfusionMatrix:
         y_B = y_A.copy()
         idx = rng.choice(100, 10, replace=False)
         y_B[idx] = 1 - y_B[idx]  # 10% disagreement
-        plot_confusion_matrix(y_A, y_B, labels=["no", "yes"], ax=ax)
+        plot_confusion_matrix(y_A, y_B, display_labels=["no", "yes"], ax=ax)
         assert ax.has_data()
+        assert len(ax.texts) == 4  # the cell texts only
+
+    def test_conditionals(self, ax):
+        rng = np.random.default_rng(14)
+        y_A = rng.integers(0, 2, 100)
+        plot_confusion_matrix(y_A, y_A, show_conditionals=True, ax=ax)
         assert len(ax.texts) == 12  # 4 main + 8 conditional
 
     def test_default_labels_and_axis(self):
@@ -932,6 +938,7 @@ class TestPlotConfusionMatrix:
         y_A = rng.integers(0, 3, 100)
         plot_confusion_matrix(y_A, y_A)  # current axes, generated labels
         assert plt.gca().has_data()
+        assert [t.get_text() for t in plt.gca().get_xticklabels()] == ["0", "1", "2"]
 
 
 class TestDefaultAxesBranches:

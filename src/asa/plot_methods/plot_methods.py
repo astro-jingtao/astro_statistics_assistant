@@ -21,6 +21,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 from scipy.stats import gaussian_kde
 from sklearn.metrics import confusion_matrix
+from sklearn.utils.multiclass import unique_labels
 from statsmodels.stats.weightstats import DescrStatsW
 
 from asa.binning_methods import bin_1d, bin_2d, contour_levels, contour_mass_fractions, density_2d
@@ -1899,106 +1900,257 @@ def plot_volcano(
     return ax
 
 
-# TODO: update it
+class _ConfusionTable(NamedTuple):
+    """The counts of a confusion matrix and the probabilities derived from them."""
+
+    cm: np.ndarray
+    row_sum: np.ndarray
+    col_sum: np.ndarray
+    p_true_given_pred: np.ndarray
+    p_pred_given_true: np.ndarray
+    values: np.ndarray
+    n_total: int
+
+
+def _normalized_values(
+    cm: np.ndarray,
+    p_true_given_pred: np.ndarray,
+    p_pred_given_true: np.ndarray,
+    n_total: int,
+    normalize: str | None,
+) -> np.ndarray:
+    """The displayed values: the counts, or the normalized view selected by `normalize`."""
+    if normalize == "true":
+        return p_pred_given_true
+    if normalize == "pred":
+        return p_true_given_pred
+    if normalize == "all":
+        return cm / n_total if n_total > 0 else np.zeros_like(cm, dtype=float)
+    return cm.astype(float)
+
+
+def _confusion_table(
+    y_true: np.ndarray, y_pred: np.ndarray, labels: list[str] | None, normalize: str | None
+) -> tuple[_ConfusionTable, list[str]]:
+    """Validate the inputs and build the count table; return it with the class names."""
+    if normalize not in (None, "true", "pred", "all"):
+        raise ValueError(f"normalize should be 'true', 'pred', 'all' or None, got {normalize!r}")
+    if labels is not None and len(set(labels)) != len(labels):
+        raise ValueError("labels should not contain duplicates")
+
+    y_true = np.asarray(y_true).ravel()
+    y_pred = np.asarray(y_pred).ravel()
+    if y_true.shape != y_pred.shape:
+        raise ValueError(
+            f"y_true and y_pred should have the same length, got {y_true.size} and {y_pred.size}"
+        )
+
+    cm = confusion_matrix(y_true, y_pred, labels=labels)
+    if labels is None:
+        labels = [str(v) for v in unique_labels(y_true, y_pred)]
+
+    row_sum = cm.sum(axis=1)
+    col_sum = cm.sum(axis=0)
+    n_total = int(cm.sum())
+    # P(true | pred) and P(pred | true); 0 where the conditioning class never occurs
+    p_true_given_pred = np.divide(
+        cm, col_sum[None, :], out=np.zeros_like(cm, dtype=float), where=col_sum[None, :] > 0
+    )
+    p_pred_given_true = np.divide(
+        cm, row_sum[:, None], out=np.zeros_like(cm, dtype=float), where=row_sum[:, None] > 0
+    )
+    values = _normalized_values(cm, p_true_given_pred, p_pred_given_true, n_total, normalize)
+    table = _ConfusionTable(
+        cm, row_sum, col_sum, p_true_given_pred, p_pred_given_true, values, n_total
+    )
+    return table, list(labels)
+
+
+def _confusion_cell_text(
+    table: _ConfusionTable,
+    i: int,
+    j: int,
+    *,
+    normalize: str | None,
+    show_counts: bool,
+    show_lift: bool,
+) -> str:
+    """The text of cell (i, j): the value, the count in parentheses, the lift line."""
+    count = int(table.cm[i, j])
+    if normalize is None:
+        text = f"{count:d}"
+    else:
+        text = f"{table.values[i, j]:.2%}"
+        if show_counts:
+            text += f"\n({count:d})"
+    if show_lift and table.row_sum[i] > 0 and table.col_sum[j] > 0:
+        text += f"\nlift {table.n_total * count / (table.row_sum[i] * table.col_sum[j]):.2f}"
+    return text
+
+
+def _draw_confusion_cells(
+    ax: matplotlib.axes.Axes,
+    table: _ConfusionTable,
+    *,
+    normalize: str | None,
+    vmax: float | None,
+    show_counts: bool,
+    show_lift: bool,
+    show_conditionals: bool,
+) -> None:
+    """Write the text of every cell: light on dark cells, dark on light ones."""
+    value_top = vmax if vmax is not None else (table.values.max() if table.values.size else 0.0)
+    for i in range(table.cm.shape[0]):
+        for j in range(table.cm.shape[1]):
+            dark = table.values[i, j] > 0.5 * value_top
+            ax.text(
+                j,
+                i,
+                _confusion_cell_text(
+                    table, i, j, normalize=normalize, show_counts=show_counts, show_lift=show_lift
+                ),
+                ha="center",
+                va="center",
+                color="white" if dark else "black",
+            )
+            if show_conditionals:
+                # one row below the cell text: left P(true | pred), right P(pred | true)
+                side_text: dict[str, Any] = {
+                    "ha": "center",
+                    "va": "center",
+                    "fontsize": 7,
+                    "color": "black",
+                    "backgroundcolor": "khaki",
+                }
+                ax.text(j - 0.22, i + 0.34, f"{table.p_true_given_pred[i, j]:.1%}", **side_text)
+                ax.text(j + 0.22, i + 0.34, f"{table.p_pred_given_true[i, j]:.1%}", **side_text)
+
+
+def _confusion_tick_labels(
+    labels: list[str], marginal: np.ndarray, n_total: int, show_marginals: bool
+) -> list[str]:
+    """The tick labels of one axis, with the class frequencies appended when asked for."""
+    if not show_marginals or n_total == 0:
+        return list(labels)
+    return [f"{label} ({p:.1%})" for label, p in zip(labels, marginal / n_total)]
+
+
 def plot_confusion_matrix(
-    y_A: np.ndarray,
-    y_B: np.ndarray,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
     *,
     labels: list[str] | None = None,
-    cmap: str = "Blues",
-    figsize: tuple[int, int] = (9, 6),
+    display_labels: list[str] | None = None,
+    normalize: str | None = None,
+    show_counts: bool = True,
+    show_conditionals: bool = False,
+    show_lift: bool = False,
+    show_marginals: bool = False,
+    cmap: str | matplotlib.colors.Colormap = "Blues",
+    vmin: float | None = None,
+    vmax: float | None = None,
+    colorbar: bool = True,
+    xlabel: str | None = "predicted",
+    ylabel: str | None = "true",
+    title: str | None = None,
     ax: matplotlib.axes.Axes | None = None,
 ) -> matplotlib.axes.Axes:
-    """
-    比较两种方法的一致性：混淆矩阵按总样本归一化，
-    右侧给出四种条件概率。
+    """Plot a confusion matrix as a heatmap.
+
+    Rows follow y_true and columns y_pred. Each cell shows the raw count,
+    or the normalized value when `normalize` is given (with the raw count
+    in parentheses unless show_counts is False).
 
     Parameters
     ----------
-    y_A : array-like, shape (n_samples,)
-        方法 A 给出的标签（当成“预测”）
-    y_B : array-like, shape (n_samples,)
-        方法 B 给出的标签（当成“真实”）
-    labels : list of str, optional
-        类别名称，默认 C0, C1, ...
-    cmap : str, optional
-        热力图 colormap
-    figsize : tuple, optional
-        画布大小
+    y_true : array-like
+        True (or reference) class labels, shape (n_samples,).
+    y_pred : array-like
+        Predicted class labels, shape (n_samples,).
+    labels : list, optional
+        The class labels in the order of the matrix (sklearn's
+        confusion_matrix `labels`): they fix the order and the label set,
+        so a class that never occurs keeps a zero row and column. Default:
+        the sorted unique labels of y_true and y_pred.
+    display_labels : list of str, optional
+        Names shown on the ticks, one per class in the order of `labels`.
+        Default: the labels themselves.
+    normalize : str or None, optional
+        'true' normalizes every row (recall, P(pred | true)), 'pred'
+        every column (precision, P(true | pred)), 'all' by the total
+        (the joint probability); None keeps the raw counts.
+    show_counts : bool, optional
+        Add the raw count to the cell text when a normalization is shown.
+    show_conditionals : bool, optional
+        Add the two conditional probabilities P(true | pred) (bottom left
+        of the cell) and P(pred | true) (bottom right) as small side texts
+        in every cell (the agreement view of two classifiers).
+    show_lift : bool, optional
+        Add the lift P(true, pred) / (P(true) P(pred)) to the cell text.
+    show_marginals : bool, optional
+        Append the class frequencies of y_pred (x ticks) and y_true
+        (y ticks) to the tick labels.
+    cmap : str or Colormap, optional
+        Colormap of the heatmap.
+    vmin, vmax : float, optional
+        Color range; by default [0, max] of the displayed values.
+    colorbar : bool, optional
+        Draw a colorbar beside the axes.
+    xlabel, ylabel : str or None, optional
+        Axis labels (default 'predicted' and 'true'); None leaves the
+        current label untouched.
+    title : str or None, optional
+        Axes title.
     ax : matplotlib.axes.Axes, optional
-        画图的坐标轴；若为 None 则使用当前坐标轴
+        The axes to draw on; the current axes when None.
 
     Returns
     -------
-    ax : matplotlib.axes.Axes
-        画了混淆矩阵的坐标轴
+    matplotlib.axes.Axes
+        The axes holding the heatmap.
+
+    Raises
+    ------
+    ValueError
+        If normalize is not one of 'true', 'pred', 'all' or None, if
+        labels contain duplicates, if display_labels does not have one
+        entry per class, or if y_true and y_pred differ in length.
     """
+    table, labels = _confusion_table(y_true, y_pred, labels, normalize)
+    if display_labels is not None:
+        if len(display_labels) != len(labels):
+            raise ValueError(
+                f"display_labels should have one entry per class ({len(labels)}), got {len(display_labels)}"
+            )
+        labels = [str(v) for v in display_labels]
+
     if ax is None:
         ax = plt.gca()
+    image = ax.imshow(table.values, cmap=resolve_cmap(cmap), vmin=vmin, vmax=vmax, aspect="equal")
 
-    cm = confusion_matrix(y_B, y_A)  # 以 B 为“行”，A 为“列”
-    cm_joint = cm.astype(float) / cm.sum()  # 总样本归一化
-
-    n = cm.shape[0]
-    if labels is None:
-        labels = [f"C{i}" for i in range(n)]
-
-    # 1. 热力图
-    ax.imshow(cm_joint, cmap=cmap, aspect="auto")
-
-    # 计算行列求和百分比
-    col_sum = cm_joint.sum(axis=0)  # 每列求和
-    row_sum = cm_joint.sum(axis=1)  # 每行求和
-
-    # 构造带求和百分比的 ticklabels
-    xticklabels = [f"{labels[j]} ({col_sum[j]:.1%})" for j in range(n)]
-    yticklabels = [f"{labels[i]} ({row_sum[i]:.1%})" for i in range(n)]
-
+    n = table.cm.shape[0]
     ax.set_xticks(np.arange(n))
     ax.set_yticks(np.arange(n))
-    ax.set_xticklabels(xticklabels)
-    ax.set_yticklabels(yticklabels)
-    ax.set_xlabel("TAG")
-    ax.set_ylabel("FAVOR")
-    ax.set_title("Joint probability P(B, A)  (sum = 1)")
+    ax.set_xticklabels(_confusion_tick_labels(labels, table.col_sum, table.n_total, show_marginals))
+    ax.set_yticklabels(_confusion_tick_labels(labels, table.row_sum, table.n_total, show_marginals))
+    if xlabel is not None:
+        ax.set_xlabel(xlabel)
+    if ylabel is not None:
+        ax.set_ylabel(ylabel)
+    if title is not None:
+        ax.set_title(title)
 
-    offset = 0.2
+    _draw_confusion_cells(
+        ax,
+        table,
+        normalize=normalize,
+        vmax=vmax,
+        show_counts=show_counts,
+        show_lift=show_lift,
+        show_conditionals=show_conditionals,
+    )
 
-    for i in range(n):
-        for j in range(n):
-            p_enhance = cm_joint[i, j] / (col_sum[j] * row_sum[i])
-            p_c_x = cm_joint[i, j] / col_sum[j]
-            p_c_y = cm_joint[i, j] / row_sum[i]
+    if colorbar:
+        plt.colorbar(image, ax=ax)
 
-            ax.text(
-                j,
-                i,
-                f"{cm_joint[i, j]:.2%} \n ({p_enhance:.3f})",
-                ha="center",
-                va="center",
-                color="black",
-                backgroundcolor="white",
-            )
-
-            ax.text(
-                j - offset,
-                i,
-                f"{p_c_x:.2%}",
-                ha="center",
-                va="center",
-                color="black",
-                backgroundcolor="yellow",
-            )
-
-            ax.text(
-                j,
-                i + offset,
-                f"{p_c_y:.2%}",
-                ha="center",
-                va="center",
-                color="black",
-                backgroundcolor="yellow",
-            )
-
-    plt.tight_layout()
     return ax

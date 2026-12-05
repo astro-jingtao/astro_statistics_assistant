@@ -17,7 +17,7 @@ sensible axis defaults. When a `Dataset` is in hand, prefer the facade.
 | `plot_errorbar(x, y, ...)` | error-bar plot with the shared styling |
 | `plot_sample_to_point(x, y, ...)` | per-point markers for sampled pairs |
 | `plot_volcano(x_lst, y, method='pearsonr', ...)` | volcano plot of association scores against a response |
-| `plot_confusion_matrix(y_A, y_B, ...)` | classified-vs-true confusion matrix |
+| `plot_confusion_matrix(y_true, y_pred, ...)` | confusion-matrix heatmap: counts or a normalized view, optional conditionals, lift and class frequencies |
 
 All accept `ax=` (default `plt.gca()`), `range=`/`auto_p=` for limits,
 and `weights=`. The `range` argument follows the package pattern:
@@ -80,6 +80,35 @@ the logger `asa.plot_methods.plot_methods`: a column without dynamic
 range gets the default range of +/- 0.5 around its value with a warning
 (the former `Bcorner.corner` raised). `quiet` / `verbose` are gone
 (logging) and `extents` is `range`.
+
+## Confusion matrix (`asa.plot_methods.plot_confusion_matrix`)
+
+`plot_confusion_matrix(y_true, y_pred, *, labels=None, display_labels=None,
+normalize=None, show_counts=True, show_conditionals=False, show_lift=False,
+show_marginals=False, cmap="Blues", vmin=None, vmax=None, colorbar=True,
+xlabel="predicted", ylabel="true", title=None, ax=None)` draws the
+confusion matrix as a heatmap: rows are `y_true`, columns are `y_pred`.
+Each cell shows the raw count, or with `normalize=` the normalized value
+(`'true'`: every row, the recall P(pred | true); `'pred'`: every column,
+the precision P(true | pred); `'all'`: the joint probability) plus the
+raw count in parentheses unless `show_counts=False`. `labels=` is the
+class label set in the order of the matrix (sklearn's `confusion_matrix`
+`labels`: a class that never occurs keeps a zero row and column); the
+default is the sorted unique labels. `display_labels=` names the classes
+on the ticks (one per class; the default is the labels themselves, so
+integer classes read 0, 1, ...). `show_conditionals=True` adds the two
+conditional probabilities of every cell as small texts below the cell
+value (bottom left P(true | pred), bottom right P(pred | true)),
+`show_lift` the lift P(true, pred) / (P(true) P(pred)), `show_marginals`
+the class frequencies on the tick labels. `vmin` / `vmax` fix the color
+range (default `[0, max]` of the displayed values), `colorbar=False`
+skips the colorbar, `xlabel` / `ylabel` / `title` are the axis texts
+(None leaves a label untouched). The cell text is white on dark cells
+and black on light ones. The figure is the caller's: create it with
+`get_subplots` and pass `ax=` (the former `figsize` parameter is gone).
+Two classifiers against each other (`y_true` = method A, `y_pred` =
+method B, with `normalize="all"`, `show_conditionals`, `show_lift`,
+`show_marginals`) is the agreement view.
 
 ## Testing plots
 
