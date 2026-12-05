@@ -610,7 +610,7 @@ def remove_bad(
     if report and np.any(bad):
         print(f"Bad sample detected: {np.where(bad)[0]}")
 
-    res_lst = []
+    res_lst: list[np.ndarray | None] = []
     for i, x in enumerate(xs):
         if x is None:
             res_lst.append(None)

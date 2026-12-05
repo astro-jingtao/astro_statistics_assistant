@@ -498,7 +498,8 @@ class BasicDataset:
         The canonical modify-existing-column entry; __setitem__ routes here.
         A Quantity, or a sequence of Quantity scalars, is converted to the
         unit declared for name and stripped to its values; for an undeclared
-        name it raises ValueError. Anything else is stored as is.
+        name it raises ValueError. Anything else replaces the column as is
+        (the column takes the dtype of the value, e.g. bool for a mask).
 
         Parameters
         ----------
@@ -517,7 +518,7 @@ class BasicDataset:
         if _is_quantity_scalar_sequence(value):
             value = self._quantity_sequence_to_quantity(name, value)
         value = self._quantity_to_declared_unit(name, value)
-        self.data.iloc[:, self._name_to_col_idx(name)] = value
+        self.data[name] = value
 
     def _setitem_names(self, key: str | list[str], value: Any) -> None:
         """Assign by column name(s) (helper of __setitem__).

@@ -196,19 +196,19 @@ def plot_log_line(
 
     xx = np.linspace(range[0], range[1], N)
 
-    if (k is None) or (b is None):
-        if p1 is not None:
-            if p2 is not None:
-                k = (p2[1] - p1[1]) / (p2[0] - p1[0])
-                b = p1[1] - k * p1[0]
-            elif k is not None:
-                b = p1[1] - k * p1[0]
-            elif b is not None:
-                k = (p1[1] - b) / p1[0]
-            else:
-                raise ValueError("Only p1 is provided, need p2 or k or b")
-        else:
+    slope, intercept = k, b
+    if slope is None or intercept is None:
+        if p1 is None:
             raise ValueError("A line needs (p1, p2), (p1, k), (p1, b) or (k, b); p1 is missing")
+        if p2 is not None:
+            slope = float((p2[1] - p1[1]) / (p2[0] - p1[0]))
+            intercept = float(p1[1] - slope * p1[0])
+        elif slope is not None:
+            intercept = float(p1[1] - slope * p1[0])
+        elif intercept is not None:
+            slope = float((p1[1] - intercept) / p1[0])
+        else:
+            raise ValueError("Only p1 is provided, need p2 or k or b")
 
-    yy = 10 ** (k * np.log10(xx) + b)
+    yy = 10 ** (slope * np.log10(xx) + intercept)
     ax.plot(xx, yy, **kwargs)

@@ -517,7 +517,11 @@ class TestCornerColors:
         patch = grid[0, 0].patches[0]
         assert mcolors.same_color(patch.get_edgecolor(), "C3")
         assert patch.get_linewidth() == 3
-        assert patch.get_linestyle() == "--"
+        # the reference goes through the same ax.hist path: matplotlib versions return
+        # either the style name or the resolved dash pattern
+        _fig, ref_ax = plt.subplots()
+        reference = ref_ax.hist([0.0, 1.0], histtype="step", linestyle="--")[2][0]
+        assert patch.get_linestyle() == reference.get_linestyle()
 
     def test_contour_kwargs_are_forwarded(self, samples2):
         fig = plot_corner(

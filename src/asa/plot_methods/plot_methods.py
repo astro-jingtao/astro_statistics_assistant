@@ -16,6 +16,7 @@ import matplotlib.container
 import matplotlib.contour
 import matplotlib.figure
 import matplotlib.pyplot as plt
+import matplotlib.scale
 from matplotlib.ticker import MaxNLocator, NullLocator, ScalarFormatter
 import numpy as np
 from scipy.ndimage import gaussian_filter
@@ -2430,8 +2431,8 @@ def _resolve_norm(
     norm : matplotlib.colors.Normalize or str or None
         None gives a linear Normalize over [vmin, vmax]; a str names a
         matplotlib scale and gives the matching Normalize over [vmin, vmax]
-        (built the way ScalarMappable builds it); anything else is taken as
-        the Normalize object.
+        (built the way ScalarMappable builds it; an unknown name raises
+        ValueError); anything else is taken as the Normalize object.
     c : ndarray
         The color-coding values (the default range).
     vmin : float or None
@@ -2449,9 +2450,14 @@ def _resolve_norm(
     if norm is None:
         return plt.Normalize(vmin=vmin, vmax=vmax)
     if isinstance(norm, str):
-        # ScalarMappable validates the scale name and builds its Normalize
-        # (cast: matplotlib types norm as Normalize | None but accepts a str)
-        scale_norm = plt.cm.ScalarMappable(norm=cast(Any, norm)).norm
+        scale_names = matplotlib.scale.get_scale_names()
+        if norm not in scale_names:
+            raise ValueError(f"Unknown norm name {norm!r}; expected one of {sorted(scale_names)}")
+        # ScalarMappable builds the Normalize of the named scale (typed as Norm
+        # but always a Normalize subclass); its range is set afterwards
+        scale_norm = cast(
+            matplotlib.colors.Normalize, plt.cm.ScalarMappable(norm=cast(Any, norm)).norm
+        )
         scale_norm.vmin = vmin
         scale_norm.vmax = vmax
         return scale_norm
@@ -2727,6 +2733,8 @@ def _confusion_table(
         raise ValueError(
             f"y_true and y_pred should have the same length, got {y_true.size} and {y_pred.size}"
         )
+    if y_true.size == 0:
+        raise ValueError("y_true and y_pred should not be empty")
 
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     if labels is None:
@@ -2897,7 +2905,8 @@ def plot_confusion_matrix(
     ValueError
         If normalize is not one of 'true', 'pred', 'all' or None, if
         labels contain duplicates, if display_labels does not have one
-        entry per class, or if y_true and y_pred differ in length.
+        entry per class, or if y_true and y_pred are empty or differ in
+        length.
     """
     table, labels = _confusion_table(y_true, y_pred, labels, normalize)
     if display_labels is not None:

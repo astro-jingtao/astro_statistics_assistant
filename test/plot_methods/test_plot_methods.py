@@ -887,7 +887,7 @@ class TestPlotErrorbar:
 
     def test_unknown_norm_name(self, ax):
         x = np.linspace(0.1, 1, 20)
-        with pytest.raises(ValueError, match="Invalid norm str name"):
+        with pytest.raises(ValueError, match="Unknown norm name"):
             plot_errorbar(x, 2 * x, c=x, norm="nope", ax=ax)
 
     def test_asymmetric_xerr_with_c(self, ax):

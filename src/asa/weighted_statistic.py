@@ -291,10 +291,15 @@ def mean(
     ndarray or np.floating
         The mean along axis (0-d / scalar-like for axis=None).
     """
+    # keepdims is passed as a literal: the numpy stubs type it as a Literal flag
     if w is None:
-        return np.mean(x, axis=axis, keepdims=keepdims)
+        if keepdims:
+            return np.mean(x, axis=axis, keepdims=True)
+        return np.mean(x, axis=axis)
     x, w = broadcast_arrays(x, w)
-    return np.average(x, weights=w, axis=axis, keepdims=keepdims)
+    if keepdims:
+        return np.average(x, weights=w, axis=axis, keepdims=True)
+    return np.average(x, weights=w, axis=axis)
 
 
 @xw_asarray_wrapper

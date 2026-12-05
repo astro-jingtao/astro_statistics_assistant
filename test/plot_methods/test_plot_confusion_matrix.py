@@ -240,11 +240,9 @@ class TestAxes:
         ax = plot_confusion_matrix(*data)
         assert ax.get_aspect() == 1.0
 
-    def test_empty_sample(self):
-        ax = plot_confusion_matrix([], [], labels=["a", "b"])
-        np.testing.assert_array_equal(np.asarray(ax.images[0].get_array()), np.zeros((2, 2)))
-        ax = plot_confusion_matrix([], [], labels=["a", "b"], normalize="all")
-        np.testing.assert_array_equal(np.asarray(ax.images[0].get_array()), np.zeros((2, 2)))
+    def test_empty_sample_raises(self):
+        with pytest.raises(ValueError, match="should not be empty"):
+            plot_confusion_matrix([], [], labels=["a", "b"])
 
 
 class TestValidation:

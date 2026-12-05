@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sklearn.frozen import FrozenEstimator
 from sklearn.mixture import GaussianMixture as SK_GaussianMixture
@@ -137,7 +139,7 @@ class GaussianMixture(SK_GaussianMixture):
             verbose_interval=verbose_interval,
         )
 
-    def _m_step(self, X: np.ndarray, log_resp: np.ndarray) -> None:
+    def _m_step(self, X: np.ndarray, log_resp: np.ndarray, xp: Any = None) -> None:
         """M step: update the weights, means, covariances and precisions.
 
         The weights_ (means_) are left unchanged when fix_weights
@@ -153,6 +155,10 @@ class GaussianMixture(SK_GaussianMixture):
             Shape (n_samples, n_components). Logarithm of the posterior
             probabilities (or responsibilities) of the point of each sample
             in X.
+
+        xp : array namespace or None, optional
+            Accepted for the signature scikit-learn >= 1.7 calls (`_m_step(X,
+            log_resp, xp=xp)`); this step is numpy-only, so it is ignored.
         """
         weights_, self.means_, self.covariances_ = _estimate_gaussian_parameters(
             X,

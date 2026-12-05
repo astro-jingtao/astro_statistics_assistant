@@ -162,6 +162,18 @@ Format follows [keep-a-changelog](https://keepachangelog.com/);
   sorted"); the spread of coincident thresholds stays below the maximum
   of the field. A uniform field raises `ValueError` ("no density
   contrast").
+- pandas 3 compatibility: `ds[name] = value` on an existing column
+  replaces the column, so the column takes the dtype of the value (a bool
+  mask stays bool; pandas 3 refused to write a bool array into a numeric
+  column in place).
+- scikit-learn >= 1.7 compatibility: `GaussianMixture._m_step` accepts
+  the `xp` argument the sklearn fit loop passes (ignored; the step is
+  numpy-only).
+- `plot_errorbar` with a string `norm` raises `ValueError` ("Unknown norm
+  name ...") for a name that is not a matplotlib scale, with the same
+  message on every matplotlib version.
+- `plot_confusion_matrix` raises `ValueError` on empty `y_true` /
+  `y_pred` (scikit-learn 1.9 refused the empty input itself).
 
 ## 2026-12-03
 
